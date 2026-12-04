@@ -190,7 +190,18 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
 
   stadiumNode = boost::intrusive_ptr<Node>(new Node("stadium"));
 
+  // F8: el estadio está modelado para la cancha grande; se escala entero para rodear la de 60 x 40 m
+  const float stadiumScale = pitchHalfW / origPitchHalfW;
   std::list < boost::intrusive_ptr<Geometry> >::iterator iter = stadiumGeoms.begin();
+  while (iter != stadiumGeoms.end()) {
+    std::vector < MaterializedTriangleMesh > &stadiumMesh = (*iter)->GetGeometryData()->GetResource()->GetTriangleMeshesRef();
+    for (unsigned int m = 0; m < stadiumMesh.size(); m++) {
+      int n = stadiumMesh.at(m).verticesDataSize / GetTriangleMeshElementCount();
+      for (int i = 0; i < n; i++) stadiumMesh.at(m).vertices[i] *= stadiumScale;
+    }
+    iter++;
+  }
+  iter = stadiumGeoms.begin();
   while (iter != stadiumGeoms.end()) {
     boost::intrusive_ptr<Node> tmpNode = SplitGeometry(GetScene3D(), *iter, 24);
     tmpNode->SetLocalMode(e_LocalMode_Absolute);
@@ -211,6 +222,20 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
 
   goalsNode = loader.LoadObject(GetScene3D(), "media/objects/stadiums/goals.object");
   goalsNode->SetLocalMode(e_LocalMode_Absolute);
+  {
+    // F8: arcos de 6 x 2 m sobre las líneas de fondo de la cancha chica (la profundidad no cambia)
+    std::vector < MaterializedTriangleMesh > &goalMesh = boost::static_pointer_cast<Geometry>(goalsNode->GetObject("goals"))->GetGeometryData()->GetResource()->GetTriangleMeshesRef();
+    for (unsigned int m = 0; m < goalMesh.size(); m++) {
+      int n = goalMesh.at(m).verticesDataSize / GetTriangleMeshElementCount();
+      for (int i = 0; i < n; i += 3) {
+        float &x = goalMesh.at(m).vertices[i + 0];
+        x += (x > 0 ? -1.0f : 1.0f) * (origPitchHalfW - pitchHalfW);
+        goalMesh.at(m).vertices[i + 1] *= goalHalfWidth / origGoalHalfWidth;
+        goalMesh.at(m).vertices[i + 2] *= goalHeight / origGoalHeight;
+      }
+    }
+    boost::static_pointer_cast<Geometry>(goalsNode->GetObject("goals"))->OnUpdateGeometryData(false);
+  }
   GetScene3D()->AddNode(goalsNode);
   PrepareGoalNetting();
 
@@ -1460,7 +1485,7 @@ bool Match::CheckForGoal(signed int side) {
   }
 
   // extra check: ball could have gone 'in' via the side netting, if line begin == inside pitch, but outside of post, and line end == in goal. disallow!
-  if (fabs(previousBallPos.coords[1]) > 3.7 && fabs(previousBallPos.coords[0]) > pitchHalfW - lineHalfW - 0.11) return false;
+  if (fabs(previousBallPos.coords[1]) > goalHalfWidth && fabs(previousBallPos.coords[0]) > pitchHalfW - lineHalfW - 0.11) return false;
 
   if (intersect) return true; else return false;
 }

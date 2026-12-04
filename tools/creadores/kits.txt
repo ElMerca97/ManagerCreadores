@@ -1,0 +1,16 @@
+pioneros_team|#1b3a6b|#ffffff|#4fa3e0
+los_nonos|#121212|#c9a227|#e8c766
+antigiles|#1f8a4c|#ffffff|#d62828
+team_charrua|#1a1a1a|#f2f2f2|#9aa1ad
+baconeta|#b5262b|#e8b23a|#ffcf66
+penarol|#f2c200|#111111|#ffe066
+deportivo_mtm|#2f78c4|#ffffff|#8cc8ff
+met_fc|#202020|#ffffff|#b0b6c2
+arcadia_futbol|#7a1f3d|#f0e6ea|#e07aa0
+el_requeche|#1a1a1a|#f28c28|#ffb066
+nacional|#1d3f8f|#ffffff|#d52b1e
+la_doble_p|#1a1c3a|#8f7cf0|#b8a8ff
+team_la_costa|#2e7d32|#f2c94c|#ffe08a
+zingaros|#2b2b2b|#f0f0f0|#c8c8c8
+la_corriente|#1e5aa8|#ffffff|#7fb8ff
+maldonado_creadores|#141418|#d4a73a|#f0cd72

@@ -259,22 +259,22 @@ void DrawLines(SDL_PixelFormat *pixelFormat, Uint32 *diffuseBitmap, int resX, in
   BmpRect(pixelFormat, diffuseBitmap, resX, resY, 0, pitchHalfH - lineHalfW, pitchHalfW - lineHalfW, pitchHalfH + lineHalfW, offsetW, offsetH); // sideline
   BmpRect(pixelFormat, diffuseBitmap, resX, resY, 0, 0, lineHalfW * 0.5f, pitchHalfH - lineHalfW, offsetW, offsetH); // middleline // for some reason, the middle line needs to be half-half-width to become the right width. i don't know why either.
 
-  // 16.5m box
-  BmpRect(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - 16.5 - lineHalfW, 0, pitchHalfW - 16.5 + lineHalfW, 20.15 - lineHalfW, offsetW, offsetH); // vert
-  BmpRect(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - 16.5 - lineHalfW, 20.15 - lineHalfW, pitchHalfW - lineHalfW, 20.15 + lineHalfW, offsetW, offsetH); // horiz
+  // penaltyBoxDepthm box
+  BmpRect(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - penaltyBoxDepth - lineHalfW, 0, pitchHalfW - penaltyBoxDepth + lineHalfW, penaltyBoxHalfH - lineHalfW, offsetW, offsetH); // vert
+  BmpRect(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - penaltyBoxDepth - lineHalfW, penaltyBoxHalfH - lineHalfW, pitchHalfW - lineHalfW, penaltyBoxHalfH + lineHalfW, offsetW, offsetH); // horiz
 
-  // keeper box (9.16m half width)
-  BmpRect(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - 5.5 - lineHalfW, 0, pitchHalfW - 5.5 + lineHalfW, 9.16 - lineHalfW, offsetW, offsetH); // vert
-  BmpRect(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - 5.5 - lineHalfW, 9.16 - lineHalfW, pitchHalfW - lineHalfW, 9.16 + lineHalfW, offsetW, offsetH); // horiz
+  // keeper box (keeperBoxHalfHm half width)
+  BmpRect(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - keeperBoxDepth - lineHalfW, 0, pitchHalfW - keeperBoxDepth + lineHalfW, keeperBoxHalfH - lineHalfW, offsetW, offsetH); // vert
+  BmpRect(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - keeperBoxDepth - lineHalfW, keeperBoxHalfH - lineHalfW, pitchHalfW - lineHalfW, keeperBoxHalfH + lineHalfW, offsetW, offsetH); // horiz
 
-  BmpArc(pixelFormat, diffuseBitmap, resX, resY, 0, 0, 9.15, 0.5 * pi, 1 * pi, offsetW, offsetH); // middle circle
-  BmpArc(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - 11, 0, 9.15, 1.208 * pi, 1.5 * pi, offsetW, offsetH); // penalty arc
+  BmpArc(pixelFormat, diffuseBitmap, resX, resY, 0, 0, centerCircleRadius, 0.5 * pi, 1 * pi, offsetW, offsetH); // middle circle
+  BmpArc(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - penaltySpotDist, 0, centerCircleRadius, 1.208 * pi, 1.5 * pi, offsetW, offsetH); // penalty arc
 
   BmpArc(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW, pitchHalfH, 0.5, 1.55 * pi, 2 * pi, offsetW, offsetH); // corner arc
 
   // penalty spot
-  BmpArc(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - 11, 0, 0.08, 0.5 * pi, 1.5 * pi, offsetW, offsetH);
-  BmpArc(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - 11, 0, 0.04, 0.5 * pi, 1.5 * pi, offsetW, offsetH);
+  BmpArc(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - penaltySpotDist, 0, 0.08, 0.5 * pi, 1.5 * pi, offsetW, offsetH);
+  BmpArc(pixelFormat, diffuseBitmap, resX, resY, pitchHalfW - penaltySpotDist, 0, 0.04, 0.5 * pi, 1.5 * pi, offsetW, offsetH);
 
   // center spot
   BmpArc(pixelFormat, diffuseBitmap, resX, resY, 0, 0, 0.08, 0.5 * pi, 1.0 * pi, offsetW, offsetH);

@@ -821,8 +821,8 @@ void TeamAIController::PrepareSetPiece(e_SetPiece setPiece, int takerTeamID) {
 
         // keep distance
         if (!isTakerTeam) {
-          if ((basePos - match->GetBall()->Predict(0).Get2D()).GetLength() < 9.15) {
-            basePos = match->GetBall()->Predict(0).Get2D() + (basePos - match->GetBall()->Predict(0).Get2D()).GetNormalized() * 9.15;
+          if ((basePos - match->GetBall()->Predict(0).Get2D()).GetLength() < centerCircleRadius) {
+            basePos = match->GetBall()->Predict(0).Get2D() + (basePos - match->GetBall()->Predict(0).Get2D()).GetNormalized() * centerCircleRadius;
           }
         }
 
@@ -837,7 +837,7 @@ void TeamAIController::PrepareSetPiece(e_SetPiece setPiece, int takerTeamID) {
           Vector3 toGoal = (Vector3(team->GetSide() * pitchHalfW, 0, 0) - match->GetBall()->Predict(0).Get2D()).GetNormalized(0);
           toGoal += Vector3(0, 1.0 - i, 0) * 0.07;
           toGoal.Normalize();
-          result.at(i)->ResetPosition(match->GetBall()->Predict(0).Get2D() + toGoal * 9.15f, match->GetBall()->Predict(0).Get2D());
+          result.at(i)->ResetPosition(match->GetBall()->Predict(0).Get2D() + toGoal * centerCircleRadius, match->GetBall()->Predict(0).Get2D());
         }
       }
 
@@ -868,7 +868,7 @@ void TeamAIController::PrepareSetPiece(e_SetPiece setPiece, int takerTeamID) {
 
         // outside the box
         signed int penaltySide = (match->GetBall()->Predict(0).coords[0] < 0) ? -1 : 1;
-        if (basePos.coords[0] * penaltySide > pitchHalfW - 16.5 - 0.5) basePos.coords[0] = (pitchHalfW - 16.5 - 0.5) * penaltySide;
+        if (basePos.coords[0] * penaltySide > pitchHalfW - penaltyBoxDepth - 0.5) basePos.coords[0] = (pitchHalfW - penaltyBoxDepth - 0.5) * penaltySide;
 
         // outside penalty arc as well
         if ((basePos - match->GetBall()->Predict(0).Get2D()).GetLength() < 9.15 + 0.5) {

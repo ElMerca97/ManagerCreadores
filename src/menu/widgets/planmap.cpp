@@ -21,7 +21,7 @@ namespace blunted {
     this->AddView(bg);
     bg->Show();
 
-    for (int i = 0; i < 11; i++) {
+    for (int i = 0; i < playerNum; i++) {
       Vector3 pos = teamData->GetFormationEntry(i).databasePosition;
       if (teamData->GetFormationEntry(i).role != e_PlayerRole_GK) { pos.coords[0] *= 0.8f; pos.coords[0] += 0.1f; } // compress field players' depth
       float ex = (pos.coords[0] *  0.44 + 0.5) * width_percent - 1.5;

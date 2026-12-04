@@ -383,7 +383,7 @@ bool Referee::CheckFoul() {
 
   bool penalty = false;
   if (foul.foulType != 0) {
-    if (fabs(foul.foulPosition.coords[1]) < 20.15 - lineHalfW && foul.foulPosition.coords[0] * -foul.foulVictim->GetTeam()->GetSide() > pitchHalfW - 16.5 + lineHalfW) penalty = true;
+    if (fabs(foul.foulPosition.coords[1]) < penaltyBoxHalfH - lineHalfW && foul.foulPosition.coords[0] * -foul.foulVictim->GetTeam()->GetSide() > pitchHalfW - penaltyBoxDepth + lineHalfW) penalty = true;
   }
 
   if (foul.advantage) {
@@ -422,7 +422,7 @@ bool Referee::CheckFoul() {
       buffer.prepareTime = match->GetActualTime_ms() + 2000;
       if (foul.foulType >= 2) buffer.prepareTime += 10000;
       buffer.startTime = buffer.prepareTime + 2000;
-      buffer.restartPos = Vector3((pitchHalfW - 11.0) * foul.foulPlayer->GetTeam()->GetSide(), 0, 0);
+      buffer.restartPos = Vector3((pitchHalfW - penaltySpotDist) * foul.foulPlayer->GetTeam()->GetSide(), 0, 0);
     }
     buffer.teamID = foul.foulVictim->GetTeam()->GetID();
     buffer.active = true;

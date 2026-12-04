@@ -1,0 +1,453 @@
+{
+	"version": 2,
+	"clubs": [
+		{
+			"id": "pioneros_team",
+			"name": "Pioneros Team",
+			"short_name": "PIO",
+			"primary_color": "#1b3a6b",
+			"secondary_color": "#ffffff",
+			"accent_color": "#4fa3e0",
+			"play_style": "Ofensivo",
+			"identity": "Los que abrieron el camino: ataque constante y muchas ganas de protagonismo.",
+			"strengths": [
+				"Mucho gol",
+				"Presencia en el área rival",
+				"Ataque constante"
+			],
+			"crest_path": "res://assets/clubs/pioneros_team.png",
+			"ai_formation": "2-2-2",
+			"ai_tactics": {
+				"style": "direct",
+				"pressing": "high",
+				"passing": "mixed",
+				"attack_width": "both",
+				"tempo": "fast",
+				"defensive_line": "high",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "liso"
+		},
+		{
+			"id": "los_nonos",
+			"name": "Los Nonos F.C.",
+			"short_name": "NON",
+			"primary_color": "#121212",
+			"secondary_color": "#c9a227",
+			"accent_color": "#e8c766",
+			"play_style": "Táctico",
+			"identity": "Experiencia y oficio: saben cuándo acelerar y cuándo dormir el partido.",
+			"strengths": [
+				"Orden táctico",
+				"Bloque compacto",
+				"Contragolpe"
+			],
+			"crest_path": "res://assets/clubs/los_nonos.png",
+			"ai_formation": "3-2-1",
+			"ai_tactics": {
+				"style": "counter",
+				"pressing": "low",
+				"passing": "mixed",
+				"attack_width": "both",
+				"tempo": "slow",
+				"defensive_line": "low",
+				"intensity": "conservative",
+				"offside_trap": "on"
+			},
+			"kit_pattern": "rayas"
+		},
+		{
+			"id": "antigiles",
+			"name": "Antigiles F.C.",
+			"short_name": "ANT",
+			"primary_color": "#1f8a4c",
+			"secondary_color": "#ffffff",
+			"accent_color": "#d62828",
+			"play_style": "Colectivo",
+			"identity": "Juego asociativo y mucha solidaridad entre líneas.",
+			"strengths": [
+				"Juego asociativo",
+				"Posesión",
+				"Solidaridad"
+			],
+			"crest_path": "res://assets/clubs/antigiles.png",
+			"ai_formation": "3-2-1",
+			"ai_tactics": {
+				"style": "possession",
+				"pressing": "medium",
+				"passing": "short",
+				"attack_width": "both",
+				"tempo": "normal",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "mangas"
+		},
+		{
+			"id": "team_charrua",
+			"name": "Team Charrúa",
+			"short_name": "CHA",
+			"primary_color": "#1a1a1a",
+			"secondary_color": "#f2f2f2",
+			"accent_color": "#9aa1ad",
+			"play_style": "Intenso",
+			"identity": "Garra charrúa: presión, entrega y ningún balón perdido.",
+			"strengths": [
+				"Presión alta",
+				"Intensidad",
+				"Recuperación rápida"
+			],
+			"crest_path": "res://assets/clubs/team_charrua.png",
+			"ai_formation": "3-1-2",
+			"ai_tactics": {
+				"style": "direct",
+				"pressing": "high",
+				"passing": "long",
+				"attack_width": "center",
+				"tempo": "fast",
+				"defensive_line": "high",
+				"intensity": "aggressive",
+				"offside_trap": "on"
+			},
+			"kit_pattern": "mitades"
+		},
+		{
+			"id": "baconeta",
+			"name": "Baconeta F.C.",
+			"short_name": "BAC",
+			"primary_color": "#b5262b",
+			"secondary_color": "#e8b23a",
+			"accent_color": "#ffcf66",
+			"play_style": "Veloz",
+			"identity": "Transiciones rápidas y extremos que no paran de correr.",
+			"strengths": [
+				"Velocidad",
+				"Transiciones rápidas",
+				"Juego por bandas"
+			],
+			"crest_path": "res://assets/clubs/baconeta.png",
+			"ai_formation": "2-3-1",
+			"ai_tactics": {
+				"style": "counter",
+				"pressing": "medium",
+				"passing": "mixed",
+				"attack_width": "wings",
+				"tempo": "fast",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "horizontales"
+		},
+		{
+			"id": "penarol",
+			"name": "Peñarol",
+			"short_name": "PEÑ",
+			"primary_color": "#f2c200",
+			"secondary_color": "#111111",
+			"accent_color": "#ffe066",
+			"play_style": "Intenso",
+			"identity": "Carácter ganador, intensidad y empuje hasta el final.",
+			"strengths": [
+				"Presión alta",
+				"Intensidad",
+				"Recuperación rápida"
+			],
+			"crest_path": "res://assets/clubs/penarol.png",
+			"ai_formation": "3-1-2",
+			"ai_tactics": {
+				"style": "direct",
+				"pressing": "high",
+				"passing": "long",
+				"attack_width": "center",
+				"tempo": "fast",
+				"defensive_line": "high",
+				"intensity": "aggressive",
+				"offside_trap": "on"
+			},
+			"kit_pattern": "bastones"
+		},
+		{
+			"id": "deportivo_mtm",
+			"name": "Deportivo MTM",
+			"short_name": "MTM",
+			"primary_color": "#2f78c4",
+			"secondary_color": "#ffffff",
+			"accent_color": "#8cc8ff",
+			"play_style": "Equilibrado",
+			"identity": "Orden y equilibrio: un equipo difícil de desordenar.",
+			"strengths": [
+				"Equilibrio entre líneas",
+				"Defensa sólida",
+				"Regularidad"
+			],
+			"crest_path": "res://assets/clubs/deportivo_mtm.png",
+			"ai_formation": "2-3-1",
+			"ai_tactics": {
+				"style": "balanced",
+				"pressing": "medium",
+				"passing": "mixed",
+				"attack_width": "both",
+				"tempo": "normal",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "bastones"
+		},
+		{
+			"id": "met_fc",
+			"name": "Met F.C.",
+			"short_name": "MET",
+			"primary_color": "#202020",
+			"secondary_color": "#ffffff",
+			"accent_color": "#b0b6c2",
+			"play_style": "Táctico",
+			"identity": "Bloque compacto y contragolpes bien trabajados.",
+			"strengths": [
+				"Orden táctico",
+				"Bloque compacto",
+				"Contragolpe"
+			],
+			"crest_path": "res://assets/clubs/met_fc.png",
+			"ai_formation": "3-2-1",
+			"ai_tactics": {
+				"style": "counter",
+				"pressing": "low",
+				"passing": "mixed",
+				"attack_width": "both",
+				"tempo": "slow",
+				"defensive_line": "low",
+				"intensity": "conservative",
+				"offside_trap": "on"
+			},
+			"kit_pattern": "mangas"
+		},
+		{
+			"id": "arcadia_futbol",
+			"name": "Arcadia Fútbol",
+			"short_name": "ARC",
+			"primary_color": "#7a1f3d",
+			"secondary_color": "#f0e6ea",
+			"accent_color": "#e07aa0",
+			"play_style": "Colectivo",
+			"identity": "Posesión paciente y mucho toque en el medio.",
+			"strengths": [
+				"Juego asociativo",
+				"Posesión",
+				"Solidaridad"
+			],
+			"crest_path": "res://assets/clubs/arcadia_futbol.png",
+			"ai_formation": "3-2-1",
+			"ai_tactics": {
+				"style": "possession",
+				"pressing": "medium",
+				"passing": "short",
+				"attack_width": "both",
+				"tempo": "normal",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "liso"
+		},
+		{
+			"id": "el_requeche",
+			"name": "El Requeche",
+			"short_name": "REQ",
+			"primary_color": "#1a1a1a",
+			"secondary_color": "#f28c28",
+			"accent_color": "#ffb066",
+			"play_style": "Ofensivo",
+			"identity": "Ataque directo y delanteros con hambre de gol.",
+			"strengths": [
+				"Mucho gol",
+				"Presencia en el área rival",
+				"Ataque constante"
+			],
+			"crest_path": "res://assets/clubs/el_requeche.png",
+			"ai_formation": "2-2-2",
+			"ai_tactics": {
+				"style": "direct",
+				"pressing": "high",
+				"passing": "mixed",
+				"attack_width": "both",
+				"tempo": "fast",
+				"defensive_line": "high",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "liso"
+		},
+		{
+			"id": "nacional",
+			"name": "Nacional",
+			"short_name": "NAC",
+			"primary_color": "#1d3f8f",
+			"secondary_color": "#ffffff",
+			"accent_color": "#d52b1e",
+			"play_style": "Ofensivo",
+			"identity": "Tradición de juego ofensivo y vocación de ganar.",
+			"strengths": [
+				"Mucho gol",
+				"Presencia en el área rival",
+				"Ataque constante"
+			],
+			"crest_path": "res://assets/clubs/nacional.png",
+			"ai_formation": "2-2-2",
+			"ai_tactics": {
+				"style": "direct",
+				"pressing": "high",
+				"passing": "mixed",
+				"attack_width": "both",
+				"tempo": "fast",
+				"defensive_line": "high",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "liso"
+		},
+		{
+			"id": "la_doble_p",
+			"name": "La Doble P",
+			"short_name": "DPP",
+			"primary_color": "#1a1c3a",
+			"secondary_color": "#8f7cf0",
+			"accent_color": "#b8a8ff",
+			"play_style": "Veloz",
+			"identity": "Velocidad por las bandas y desmarques constantes.",
+			"strengths": [
+				"Velocidad",
+				"Transiciones rápidas",
+				"Juego por bandas"
+			],
+			"crest_path": "res://assets/clubs/la_doble_p.png",
+			"ai_formation": "2-3-1",
+			"ai_tactics": {
+				"style": "counter",
+				"pressing": "medium",
+				"passing": "mixed",
+				"attack_width": "wings",
+				"tempo": "fast",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "liso"
+		},
+		{
+			"id": "team_la_costa",
+			"name": "Team La Costa",
+			"short_name": "COS",
+			"primary_color": "#2e7d32",
+			"secondary_color": "#f2c94c",
+			"accent_color": "#ffe08a",
+			"play_style": "Equilibrado",
+			"identity": "Juego sencillo y efectivo, con buena defensa.",
+			"strengths": [
+				"Equilibrio entre líneas",
+				"Defensa sólida",
+				"Regularidad"
+			],
+			"crest_path": "res://assets/clubs/team_la_costa.png",
+			"ai_formation": "2-3-1",
+			"ai_tactics": {
+				"style": "balanced",
+				"pressing": "medium",
+				"passing": "mixed",
+				"attack_width": "both",
+				"tempo": "normal",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "liso"
+		},
+		{
+			"id": "zingaros",
+			"name": "Zíngaros F.C.",
+			"short_name": "ZIN",
+			"primary_color": "#2b2b2b",
+			"secondary_color": "#f0f0f0",
+			"accent_color": "#c8c8c8",
+			"play_style": "Veloz",
+			"identity": "Libres e impredecibles: regate, desborde y espectáculo.",
+			"strengths": [
+				"Velocidad",
+				"Transiciones rápidas",
+				"Juego por bandas"
+			],
+			"crest_path": "res://assets/clubs/zingaros.png",
+			"ai_formation": "2-3-1",
+			"ai_tactics": {
+				"style": "counter",
+				"pressing": "medium",
+				"passing": "mixed",
+				"attack_width": "wings",
+				"tempo": "fast",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "rayas"
+		},
+		{
+			"id": "la_corriente",
+			"name": "La Corriente",
+			"short_name": "COR",
+			"primary_color": "#1e5aa8",
+			"secondary_color": "#ffffff",
+			"accent_color": "#7fb8ff",
+			"play_style": "Colectivo",
+			"identity": "Fluyen con el balón: pases cortos y movilidad.",
+			"strengths": [
+				"Juego asociativo",
+				"Posesión",
+				"Solidaridad"
+			],
+			"crest_path": "res://assets/clubs/la_corriente.png",
+			"ai_formation": "3-2-1",
+			"ai_tactics": {
+				"style": "possession",
+				"pressing": "medium",
+				"passing": "short",
+				"attack_width": "both",
+				"tempo": "normal",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "banda"
+		},
+		{
+			"id": "maldonado_creadores",
+			"name": "Selección Maldonado Creadores",
+			"short_name": "MAL",
+			"primary_color": "#141418",
+			"secondary_color": "#d4a73a",
+			"accent_color": "#f0cd72",
+			"play_style": "Equilibrado",
+			"identity": "La selección de creadores de Maldonado: talento, comunidad y pasión.",
+			"strengths": [
+				"Equilibrio entre líneas",
+				"Defensa sólida",
+				"Regularidad"
+			],
+			"crest_path": "res://assets/clubs/maldonado_creadores.png",
+			"ai_formation": "2-3-1",
+			"ai_tactics": {
+				"style": "balanced",
+				"pressing": "medium",
+				"passing": "mixed",
+				"attack_width": "both",
+				"tempo": "normal",
+				"defensive_line": "medium",
+				"intensity": "normal",
+				"offside_trap": "off"
+			},
+			"kit_pattern": "liso"
+		}
+	]
+}
