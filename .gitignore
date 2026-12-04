@@ -5,3 +5,4 @@ Release/
 Debug/
 data/log.txt
 GameplayFootball.vcxproj.user
+out/

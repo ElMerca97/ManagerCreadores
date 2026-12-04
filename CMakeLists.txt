@@ -41,13 +41,13 @@ include_directories(${OPENGL_INCLUDE_DIR})
 FIND_PACKAGE(SDL2 REQUIRED)
 include_directories(${SDL2_INCLUDE_DIR})
 
-FIND_PACKAGE(SDL2-image REQUIRED)
+FIND_PACKAGE(SDL2_image CONFIG REQUIRED)
 include_directories(${SDL2_IMAGE_DIRS})
 
-FIND_PACKAGE(SDL2-ttf REQUIRED)
+FIND_PACKAGE(SDL2_ttf CONFIG REQUIRED)
 include_directories(${SDL2_TTF_DIRS})
 
-FIND_PACKAGE(SDL2-gfx REQUIRED)
+FIND_PACKAGE(SDL2_gfx CONFIG REQUIRED)
 include_directories(${SDL2_GFX_DIRS})
 
 FIND_PACKAGE(Boost REQUIRED COMPONENTS system thread filesystem)
@@ -104,9 +104,12 @@ add_library(menulib ${MENU_SOURCES} ${MENU_HEADERS})
 add_library(datalib ${DATA_SOURCES} ${DATA_HEADERS})
 
 set(LIBRARIES gamelib hidlib menulib datalib leaguelib blunted2
-   ${Boost_LIBRARIES} SDL2::SDL2 SDL2::SDL2main SDL2::SDL2_image SDL2::SDL2_ttf SDL2::SDL2_gfx
+   ${Boost_LIBRARIES} SDL2::SDL2 SDL2::SDL2main SDL2_image::SDL2_image SDL2_ttf::SDL2_ttf SDL2_gfx::SDL2_gfx
    ${OPENAL_LIBRARY} ${OPENGL_LIBRARY})
 
 
 add_executable(gameplayfootball WIN32 ${CORE_SOURCES} ${CORE_HEADERS})
 target_link_libraries(gameplayfootball ${LIBRARIES})
+
+# Ejecutable del mod
+set_target_properties(gameplayfootball PROPERTIES OUTPUT_NAME ManagerCreadores)
