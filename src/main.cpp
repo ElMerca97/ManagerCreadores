@@ -504,13 +504,18 @@ int main(int argc, char** argv) {
   // TTF_Font *defaultFont = TTF_OpenFont("media/fonts/archivonarrow/ArchivoNarrow-Regular.ttf", 28);
   // TTF_Font *defaultOutlineFont = TTF_OpenFont("media/fonts/archivonarrow/ArchivoNarrow-Regular.ttf", 28);
   // menús con la fuente de Final (Bahnschrift, de Windows); si falta, Segoe UI y luego la de siempre
+  // la letra se dibuja al tamaño de la pantalla (32 px en 1080p, 64 en 4K): estirada desde 32 se veía borrosa en monitores grandes
+  int uiH = config->GetInt("context_y", 1080);
+  SDL_DisplayMode uiMode;
+  if (SDL_GetDesktopDisplayMode(0, &uiMode) == 0) uiH = std::max(uiH, uiMode.h);
+  int fontPx = std::min(std::max(uiH * 32 / 1080, 32), 80);
   std::string fontfilename = config->Get("ui_font_filename", "C:/Windows/Fonts/bahnschrift.ttf");
-  TTF_Font *defaultFont = TTF_OpenFont(fontfilename.c_str(), 32);
-  if (!defaultFont) defaultFont = TTF_OpenFont((fontfilename = "C:/Windows/Fonts/segoeuib.ttf").c_str(), 32);
-  if (!defaultFont) defaultFont = TTF_OpenFont((fontfilename = config->Get("font_filename", "media/fonts/alegreya/AlegreyaSansSC-ExtraBold.ttf")).c_str(), 32);
+  TTF_Font *defaultFont = TTF_OpenFont(fontfilename.c_str(), fontPx);
+  if (!defaultFont) defaultFont = TTF_OpenFont((fontfilename = "C:/Windows/Fonts/segoeuib.ttf").c_str(), fontPx);
+  if (!defaultFont) defaultFont = TTF_OpenFont((fontfilename = config->Get("font_filename", "media/fonts/alegreya/AlegreyaSansSC-ExtraBold.ttf")).c_str(), fontPx);
   if (!defaultFont) Log(e_FatalError, "football", "main", "Could not load font " + fontfilename);
-  TTF_Font *defaultOutlineFont = TTF_OpenFont(fontfilename.c_str(), 32);
-  TTF_SetFontOutline(defaultOutlineFont, 2);
+  TTF_Font *defaultOutlineFont = TTF_OpenFont(fontfilename.c_str(), fontPx);
+  TTF_SetFontOutline(defaultOutlineFont, std::max(2, fontPx / 16));
   menuTask = boost::shared_ptr<MenuTask>(new MenuTask(5.0f / 4.0f, 0, defaultFont, defaultOutlineFont));
   if (controllers.size() > 1) menuTask->SetEventJoyButtons(static_cast<HIDGamepad*>(controllers.at(1))->GetControllerMapping(e_ControllerButton_A), static_cast<HIDGamepad*>(controllers.at(1))->GetControllerMapping(e_ControllerButton_B));
 

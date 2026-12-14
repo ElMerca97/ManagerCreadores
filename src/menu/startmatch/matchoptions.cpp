@@ -3,6 +3,7 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "matchoptions.hpp"
+#include "loadingmatch.hpp"
 #include "../../lang.hpp"
 
 #include "main.hpp"
@@ -21,7 +22,8 @@ static const float difficultyValues[5] = { 0.05f, 0.25f, 0.45f, 0.6f, 0.9f };
 static const int durationMinutes[6] = { 5, 8, 10, 12, 15, 20 };
 // estadios: carpeta en media/objects/stadiums (match.cpp la carga) y nombre en el menú. El Faro es de Maldonado
 // Creadores; La Estación y La Torre no son de nadie (cada hinchada tiene su fondo: onthepitch/hinchada.cpp)
-static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La Estación" }, { "torre", "La Torre" } };
+// "test": el estadio original del juego, hecho para F11 (en F8 se achica); los otros en F11 se agrandan (match.cpp)
+static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La Estación" }, { "torre", "La Torre" }, { "test", "Estadio Mundial" } };
 static const int stadiumCount = sizeof(stadiums) / sizeof(stadiums[0]);
 
 // como la previa del FIFA: los dos escudos arriba y las opciones con su valor en palabras
@@ -60,6 +62,12 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   Gui2Grid *grid = new Gui2Grid(windowManager, "matchoptions_grid", 22, 45, 56, 40);
 
   // nombre en el medio y flechas a los lados; se guarda el mismo valor 0..1 que usaba la barra
+  // F8 (la de siempre, la de la carrera) o F11 en la cancha grande; LoadingMatchPage lo aplica con SetMatchFormat
+  formatChoice = new Gui2Choice(windowManager, "matchoptions_choice_format", 0, 0, 56, 5, Tr("Modalidad", "Format"));
+  formatChoice->AddOption(Tr("Fútbol 8", "8-a-side"));
+  formatChoice->AddOption(Tr("Fútbol 11", "11-a-side"));
+  formatChoice->SetIndex(GetConfiguration()->GetInt("match_format", 8) == 11 ? 1 : 0);
+
   difficultyChoice = new Gui2Choice(windowManager, "matchoptions_choice_difficulty", 0, 0, 56, 5, Tr("Dificultad", "Difficulty"));
   const char *levels[5][2] = { { "Principiante", "Beginner" }, { "Amateur", "Amateur" }, { "Profesional", "Professional" }, { "Clase mundial", "World class" }, { "Leyenda", "Legendary" } };
   for (int i = 0; i < 5; i++) difficultyChoice->AddOption(Tr(levels[i][0], levels[i][1]));
@@ -86,11 +94,12 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
 
   buttonStart = new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 56, 5, Tr("Empezar partido", "Start match"));
 
-  grid->AddView(difficultyChoice, 0, 0);
-  grid->AddView(durationChoice, 1, 0);
-  grid->AddView(stadiumChoice, 2, 0);
+  grid->AddView(formatChoice, 0, 0);
+  grid->AddView(difficultyChoice, 1, 0);
+  grid->AddView(durationChoice, 2, 0);
+  grid->AddView(stadiumChoice, 3, 0);
   // equipamiento de cada lado: titular (camiseta 1) o alternativo (2), si el club lo tiene
-  int row = 3;
+  int row = 4;
   for (int side = 0; side < 2; side++) {
     kitChoice[side] = new Gui2Choice(windowManager, "matchoptions_choice_kit" + int_to_str(side), 0, 0, 56, 5, side == 0 ? Tr("Equip. local", "Home kit") : Tr("Equip. visita", "Away kit"));
     kitChoice[side]->AddOption(Tr("Titular", "Home"));
@@ -125,6 +134,8 @@ void MatchOptionsPage::GoLoadingMatchPage() {
   GetConfiguration()->Set("match_difficulty", (real)difficultyValues[difficultyChoice->GetIndex()]);
   GetConfiguration()->Set("match_duration", (real)((durationMinutes[durationChoice->GetIndex()] / 90.0f - 0.05f) / 0.2f));
   GetConfiguration()->Set("match_stadium", std::string(stadiums[stadiumChoice->GetIndex()][0]));
+  GetConfiguration()->Set("match_format", formatChoice->GetIndex() == 1 ? 11 : 8);
+  nextMatchF11 = formatChoice->GetIndex() == 1;
   GetConfiguration()->SaveFile(GetConfigFilename());
   for (int side = 0; side < 2; side++) GetMenuTask()->SetTeamKitNum(side, kitChoice[side]->GetIndex() + 1);
 

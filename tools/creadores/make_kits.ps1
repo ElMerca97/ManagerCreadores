@@ -2,7 +2,9 @@
 # Usa la silueta (canal alfa) de una camiseta original del juego como máscara del atlas UV de 1024 px:
 # camiseta arriba (y < 420), pantalón (420-580), medias (580-770).
 param(
-  [string]$Root = (Resolve-Path "$PSScriptRoot\..\..").Path
+  [string]$Root = (Resolve-Path "$PSScriptRoot\..\..").Path,
+  [string]$KitsFile = (Join-Path $PSScriptRoot "kits.txt"), # tools/reales/imagenes.ps1 pasa la suya
+  [string]$OutSub = "creadores"
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
@@ -46,9 +48,9 @@ public static class KitMaker {
 
 $img = Join-Path $Root "data\databases\default\images_teams"
 $mask = Join-Path $img "eredivisie\afcajax_kit_01.png"
-$out = Join-Path $img "creadores"
+$out = Join-Path $img $OutSub
 New-Item -ItemType Directory -Force $out | Out-Null
-foreach ($line in Get-Content (Join-Path $PSScriptRoot "kits.txt")) {
+foreach ($line in Get-Content $KitsFile) {
   if (-not $line.Trim()) { continue }
   $id, $c1, $c2, $c3 = $line.Split("|")
   $p = [System.Drawing.ColorTranslator]::FromHtml($c1)
@@ -61,5 +63,6 @@ foreach ($line in Get-Content (Join-Path $PSScriptRoot "kits.txt")) {
 }
 
 # cuello y puños de las lisas en su lugar del modelo, y las hechas a partir de fotos (pisan a las generadas arriba)
+if ($OutSub -ne "creadores") { return }
 node (Join-Path $PSScriptRoot "kits_lisas.js")
 node (Join-Path $PSScriptRoot "kit_disenos.js")

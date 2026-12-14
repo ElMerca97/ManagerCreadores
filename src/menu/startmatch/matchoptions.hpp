@@ -30,7 +30,7 @@ class MatchOptionsPage : public Gui2Page {
     void UpdateKits();
 
   protected:
-    Gui2Choice *difficultyChoice, *durationChoice, *stadiumChoice;
+    Gui2Choice *formatChoice, *difficultyChoice, *durationChoice, *stadiumChoice;
     Gui2Choice *kitChoice[2] = { 0, 0 };
     Gui2Image *kitImage[2][2] = { { 0, 0 }, { 0, 0 } }; // [lado][camiseta 1 o 2]
 

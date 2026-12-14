@@ -156,7 +156,12 @@ void Gui2MatchHud::Put() {
     zoneGood->Show();
     zoneOver->Show();
     freeKickShown = Aim::FreeKick();
-    aimHelp->SetCaption(Aim::Ground() ? Tr("Flechas: mover el círculo  ·  Mantené un pase o tiro: comba (y flechas: efecto)", "Arrows: move the circle  ·  Hold pass/shot: loft (arrows: curve)")
+    // la ayuda nombra los controles de quien patea: teclado o mando (con dos jugadores pueden ser distintos)
+    bool pad = false;
+    for (HumanGamer *gamer : match->GetTeam(team)->GetHumanGamers()) pad |= gamer->GetHIDevice()->GetDeviceType() == e_HIDeviceType_Gamepad;
+    if (pad) aimHelp->SetCaption(Aim::Ground() ? Tr("Stick: mover el círculo  ·  Mantené un pase o tiro: comba (y stick: efecto)", "Stick: move the circle  ·  Hold pass/shot: loft (stick: curve)")
+                        : freeKickShown ? Tr("Stick: apuntar  ·  Mantené B: potencia (y stick: efecto)", "Stick: aim  ·  Hold B: power (stick: curve)") : Tr("Stick: apuntar  ·  Mantené B: potencia", "Stick: aim  ·  Hold B: power"));
+    else aimHelp->SetCaption(Aim::Ground() ? Tr("Flechas: mover el círculo  ·  Mantené un pase o tiro: comba (y flechas: efecto)", "Arrows: move the circle  ·  Hold pass/shot: loft (arrows: curve)")
                         : freeKickShown ? Tr("Flechas: apuntar  ·  Mantené D: potencia (y flechas: efecto)", "Arrows: aim  ·  Hold D: power (arrows: curve)") : Tr("Flechas: apuntar  ·  Mantené D: potencia", "Arrows: aim  ·  Hold D: power"));
     curveShown = -9;
     aimHelp->SetPosition(team == 0 ? boxX[0] : boxX[1] + boxW - aimHelp->GetTextWidthPercent(), barY - 3.0f);

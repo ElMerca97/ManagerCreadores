@@ -99,12 +99,16 @@ void main(void) {
   vec3 rgbNE = texture(map_accumulation, uv + vec2( 0.5, -0.5) * px).rgb;
   vec3 rgbSW = texture(map_accumulation, uv + vec2(-0.5,  0.5) * px).rgb;
   vec3 rgbSE = texture(map_accumulation, uv + vec2( 0.5,  0.5) * px).rgb;
-  base = FXAA(uv, base, rgbNW, rgbNE, rgbSW, rgbSE, px);
-
-  // enfoque (máscara de desenfoque): devuelve la nitidez que se come el FXAA. El desenfoque es el 3x3 que dan las 4 diagonales
-  // (antes 4 lecturas más en cruz); 0.8 en vez de 0.5 porque este núcleo incluye el centro
   vec3 blur = 0.25 * (rgbNW + rgbNE + rgbSW + rgbSE);
-  base = max(base + (accum.rgb - blur) * 0.8, vec3(0.0));
+  if (contextWidth * px.x / uvScale.x < 0.9) {
+    // supersampling (Ultra 4K): cada píxel de pantalla junta varios del 3D; el promedio ya deja los bordes limpios, sin FXAA ni enfoque
+    base = blur;
+  } else {
+    base = FXAA(uv, base, rgbNW, rgbNE, rgbSW, rgbSE, px);
+    // enfoque (máscara de desenfoque): devuelve la nitidez que se come el FXAA. El desenfoque es el 3x3 que dan las 4 diagonales
+    // (antes 4 lecturas más en cruz); 0.8 en vez de 0.5 porque este núcleo incluye el centro
+    base = max(base + (accum.rgb - blur) * 0.8, vec3(0.0));
+  }
 
 
   // SSAO blur

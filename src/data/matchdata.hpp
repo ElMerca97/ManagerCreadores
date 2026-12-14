@@ -25,6 +25,10 @@ class MatchData {
     float GetPossessionFactor_60seconds() { return possession60seconds / 60.0f * 0.5f + 0.5f; } // REMEMBER THESE ARE IRL INGAME SECONDS (because, I guess the tactics should be based on irl possession time instead of gametime? not sure yet, think about this)
     void AddShot(int teamID) { shots[teamID] += 1; }
     int GetShots(int teamID) { return shots[teamID]; }
+    // estadísticas del menú de entretiempo (referee.cpp las cuenta)
+    enum Stat { e_Stat_Corners, e_Stat_Fouls, e_Stat_Offsides, e_Stat_Yellow, e_Stat_Red, e_Stat_Count };
+    void AddStat(Stat s, int teamID) { if (teamID == 0 || teamID == 1) stats[s][teamID]++; }
+    int GetStat(Stat s, int teamID) { return stats[s][teamID]; }
 
   protected:
     TeamData *teamData[2];
@@ -34,6 +38,7 @@ class MatchData {
     unsigned long possessionTime_ms[2];
     float possession60seconds; // -600 to 600 for possession of team 1 / 2 respectively
     int shots[2];
+    int stats[e_Stat_Count][2];
 
 };
 

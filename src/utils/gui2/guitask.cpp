@@ -170,7 +170,8 @@ namespace blunted {
 
         // needs windowing event?
         Vector3 stick1Direction = Vector3(axes[0], axes[1], 0);
-        if (j == GetActiveJoystickID() && stick1Direction.GetLength() != 0) {
+        bool menuPad = j == GetActiveJoystickID() || GetActiveJoystickID() == -2; // -2: cualquier mando (en el partido, el del jugador 1 o el 2)
+        if (menuPad && stick1Direction.GetLength() != 0) {
           wEvent->SetDirection(stick1Direction);
           needsWindowingEvent = true;
         }
@@ -179,11 +180,11 @@ namespace blunted {
           bool pressed = UserEventManager::GetInstance().GetJoyButtonState(j, i);
           if (pressed && !prevButtonState[j][i]) {
             event->SetButton(j, i);
-            if (j == GetActiveJoystickID() && i == joyButtonActivate) {
+            if (menuPad && i == joyButtonActivate) {
               wEvent->SetActivate();
               needsWindowingEvent = true;
             }
-            if (j == GetActiveJoystickID() && i == joyButtonEscape) {
+            if (menuPad && i == joyButtonEscape) {
               wEvent->SetEscape();
               needsWindowingEvent = true;
             }

@@ -57,6 +57,37 @@ Vector3 GetDefaultRolePosition(e_PlayerRole role) {
   }
 }
 
+// equipo guardado para la otra modalidad (F8 / F11): formación por defecto y titulares elegidos por su puesto
+static void DefaultFormation(std::vector<PlayerData*> &players, FormationEntry *formation) {
+  struct Slot { e_PlayerRole role; int group; float x, y; }; // group: 0 arquero, 1 defensa, 2 medio, 3 ataque
+  static const Slot f8[] = { { e_PlayerRole_GK, 0, -1, 0 }, { e_PlayerRole_CB, 1, -0.75f, 0.55f }, { e_PlayerRole_CB, 1, -0.8f, 0 }, { e_PlayerRole_CB, 1, -0.75f, -0.55f },
+                             { e_PlayerRole_LM, 2, 0, 0.7f }, { e_PlayerRole_CM, 2, -0.1f, 0 }, { e_PlayerRole_RM, 2, 0, -0.7f }, { e_PlayerRole_CF, 3, 0.8f, 0 } };
+  static const Slot f11[] = { { e_PlayerRole_GK, 0, -1, 0 }, { e_PlayerRole_LB, 1, -0.6f, 0.75f }, { e_PlayerRole_CB, 1, -0.8f, 0.25f }, { e_PlayerRole_CB, 1, -0.8f, -0.25f },
+                              { e_PlayerRole_RB, 1, -0.6f, -0.75f }, { e_PlayerRole_CM, 2, -0.1f, 0.4f }, { e_PlayerRole_DM, 2, -0.35f, 0 }, { e_PlayerRole_CM, 2, -0.1f, -0.4f },
+                              { e_PlayerRole_LM, 3, 0.6f, 0.7f }, { e_PlayerRole_CF, 3, 0.85f, 0 }, { e_PlayerRole_RM, 3, 0.6f, -0.7f } };
+  const Slot *slots = matchF11 ? f11 : f8;
+  auto group = [](PlayerData *p) {
+    e_PlayerRole r = p->GetRoles().empty() ? e_PlayerRole_CM : p->GetRoles().front();
+    return r == e_PlayerRole_GK ? 0 : r == e_PlayerRole_CB || r == e_PlayerRole_LB || r == e_PlayerRole_RB ? 1 : r == e_PlayerRole_CF ? 3 : 2;
+  };
+  std::vector<int> pick(playerNum, -1);
+  std::vector<bool> used(players.size(), false);
+  for (int s = 0; s < playerNum; s++) // por puesto, en el orden del plantel (formationorder)
+    for (int i = 0; i < (int)players.size() && pick[s] < 0; i++) if (!used[i] && group(players[i]) == slots[s].group) { pick[s] = i; used[i] = true; }
+  for (int s = 0; s < playerNum; s++) // lo que falte, con cualquiera que no sea arquero (o el que haya)
+    for (int pass = 0; pass < 2 && pick[s] < 0; pass++)
+      for (int i = 0; i < (int)players.size() && pick[s] < 0; i++) if (!used[i] && (pass == 1 || group(players[i]) != 0)) { pick[s] = i; used[i] = true; }
+  std::vector<PlayerData*> ordered;
+  for (int s = 0; s < playerNum; s++) if (pick[s] >= 0) ordered.push_back(players[pick[s]]);
+  for (int i = 0; i < (int)players.size(); i++) if (!used[i]) ordered.push_back(players[i]);
+  players = ordered;
+  for (int s = 0; s < playerNum; s++) {
+    formation[s].role = slots[s].role;
+    formation[s].databasePosition = Vector3(slots[s].x, slots[s].y, 0);
+    formation[s].position = formation[s].databasePosition * 0.6f + GetDefaultRolePosition(slots[s].role) * 0.4f;
+  }
+}
+
 TeamData::TeamData(int teamDatabaseID) : databaseID(teamDatabaseID) {
 
   DatabaseResult *result = GetDB()->Query("select teams.name, teams.logo_url, teams.kit_url, teams.formation_xml, teams.formation_factory_xml, teams.tactics_xml, teams.tactics_factory_xml, teams.shortname, teams.color1, teams.color2 from teams, leagues where teams.id = " + int_to_str(databaseID) + " and leagues.id = teams.league_id limit 1");
@@ -98,10 +129,30 @@ TeamData::TeamData(int teamDatabaseID) : databaseID(teamDatabaseID) {
   kit_url = "databases/default/" + kit_url;
 
 
+  // load players
+
+  std::string order = "formationorder";
+  if (national) order = "nationalformationorder";
+
+  result = GetDB()->Query("select id from players where team_id = " + int_to_str(teamDatabaseID) + " or nationalteam_id = " + int_to_str(teamDatabaseID) + " order by " + order);
+  for (unsigned int r = 0; r < result->data.size(); r++) {
+    //int playerDatabaseID = atoi(playerQuery.result[r * playerQuery.columns + c]);
+    int playerDatabaseID = atoi(result->data.at(r).at(0).c_str());
+    //printf("loading player %i\n", playerDatabaseID);
+    PlayerData *onePlayerData = new PlayerData(playerDatabaseID);
+    playerData.push_back(onePlayerData);
+  }
+
+  delete result;
+
+
   // team formation
 
   XMLLoader loader;
   XMLTree tree = loader.Load(formationString);
+  int savedSlots = 0;
+  for (auto &c : tree.children) if (c.first.size() > 1 && c.first[0] == 'p' && isdigit((unsigned char)c.first[1])) savedSlots++;
+  if (savedSlots != playerNum) { DefaultFormation(playerData, formation); tree.children.clear(); }
 
   //loader.PrintTree(tree);
 
@@ -133,7 +184,7 @@ TeamData::TeamData(int teamDatabaseID) : databaseID(teamDatabaseID) {
 
   while (changed && iterations < maxIterations) {
 
-    Vector3 offset[playerNum];
+    Vector3 offset[maxPlayerNum];
 
     changed = false;
     for (int p1 = 0; p1 < playerNum - 1; p1++) {
@@ -244,21 +295,6 @@ TeamData::TeamData(int teamDatabaseID) : databaseID(teamDatabaseID) {
   }
 
 
-  // load players
-
-  std::string order = "formationorder";
-  if (national) order = "nationalformationorder";
-
-  result = GetDB()->Query("select id from players where team_id = " + int_to_str(teamDatabaseID) + " or nationalteam_id = " + int_to_str(teamDatabaseID) + " order by " + order);
-  for (unsigned int r = 0; r < result->data.size(); r++) {
-    //int playerDatabaseID = atoi(playerQuery.result[r * playerQuery.columns + c]);
-    int playerDatabaseID = atoi(result->data.at(r).at(0).c_str());
-    //printf("loading player %i\n", playerDatabaseID);
-    PlayerData *onePlayerData = new PlayerData(playerDatabaseID);
-    playerData.push_back(onePlayerData);
-  }
-
-  delete result;
 
 }
 

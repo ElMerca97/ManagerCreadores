@@ -9,3 +9,9 @@ out/
 __pycache__/
 *.pyc
 *.blend1
+
+# escudos oficiales de los clubes reales: marcas registradas, solo para la copia local
+tools/reales/escudos/
+data/databases/default/images_teams/reales/*/*_logo.png
+tools/reales/camisetas_wiki/
+data/databases/default/images_teams/reales/*/*_kit_0*.png

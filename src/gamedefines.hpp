@@ -59,7 +59,11 @@ const unsigned int ballHistorySize_ms = 4000;
 
 const float ballDistanceOptimizeThreshold = 10.0f;
 
-const int playerNum = 8; // fútbol 8: arquero + 7
+// fútbol 8 (arquero + 7) o fútbol 11: lo fija SetMatchFormat antes de cada partido (LoadingMatchPage)
+const int maxPlayerNum = 11;
+extern int playerNum;
+extern bool matchF11;
+void SetMatchFormat(bool f11);
 
 // how far into an animation the ball is usually touched
 const unsigned int defaultTouchOffset_ms = 80;
@@ -273,23 +277,16 @@ struct PlayerImage {
 
 bool PlayerImageDepthSortFunc(const PlayerImage &a, const PlayerImage &b);
 
-const float pitchHalfW = 30; // F7: cancha de 60 x 40 m (antes 55)
-const float pitchHalfH = 20; // antes 36
-const float pitchFullHalfW = 33; // including rim (antes 60)
-const float pitchFullHalfH = 22.5f; // antes 40
+// medidas de la cancha: F8 60 x 40 m, F11 la original de 110 x 72 m (gamedefines.cpp, SetMatchFormat)
+extern float pitchHalfW, pitchHalfH;
+extern float pitchFullHalfW, pitchFullHalfH; // including rim
 const float lineHalfW = 0.06f;
 
 const float goalDepth = 2.55f;
-const float goalHeight = 2.2f; // arco de F7: 6 x 2,2 m (MatchConfig de Final)
-const float goalHalfWidth = 3.0f;
+extern float goalHeight, goalHalfWidth; // F8 6 x 2,2 m; F11 7,4 x 2,5 m
 
-// medidas F8 (las de F11 entre paréntesis)
-const float penaltyBoxDepth = 10.0f;   // (16.5) AREA_DEPTH de Final
-const float penaltyBoxHalfH = 11.0f;   // (20.15)
-const float keeperBoxDepth = 3.0f;     // (5.5)
-const float keeperBoxHalfH = 5.0f;     // (9.16)
-const float penaltySpotDist = 8.0f;    // (11) PENALTY_SPOT de Final
-const float centerCircleRadius = 5.0f; // (9.15) también distancia en tiros libres
+extern float penaltyBoxDepth, penaltyBoxHalfH, keeperBoxDepth, keeperBoxHalfH;
+extern float penaltySpotDist, centerCircleRadius; // centerCircleRadius: también distancia en tiros libres
 // escala del estadio y de los arcos originales (modelados para 110 x 72 m y arco de 7.4 x 2.5 m)
 const float origPitchHalfW = 55.0f;
 const float origGoalHalfWidth = 3.7f;

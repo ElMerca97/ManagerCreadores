@@ -16,6 +16,8 @@
 
 using namespace blunted;
 
+extern bool nextMatchF11;
+
 class LoadingMatchPage : public Gui2Page {
 
   public:

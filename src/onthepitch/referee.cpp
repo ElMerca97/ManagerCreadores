@@ -153,6 +153,7 @@ void Referee::Process() {
         } else if ((ballPos.coords[0] > 0 && lastSide > 0) || (ballPos.coords[0] < 0 && lastSide < 0)) {
           buffer.desiredSetPiece = e_SetPiece_Corner;
           Relator::Event("corner");
+          match->GetMatchData()->AddStat(MatchData::e_Stat_Corners, buffer.teamID);
           buffer.stopTime = match->GetActualTime_ms();
           buffer.prepareTime = match->GetActualTime_ms() + 1200; // reanudación rápida, como en FIFA/PES (antes 2 s + 2 s)
           buffer.startTime = buffer.prepareTime + 1000;
@@ -318,6 +319,7 @@ void Referee::BallTouched() {
           buffer.active = true;
           match->SpamMessage(Tr("¡Fuera de juego!", "Offside!"));
           Relator::Event("offside");
+          match->GetMatchData()->AddStat(MatchData::e_Stat_Offsides, lastTouchTeamID);
           break;
         } else break;
       }
@@ -465,6 +467,10 @@ bool Referee::CheckFoul() {
     else if (buffer.desiredSetPiece == e_SetPiece_Penalty) match->SpamMessage(Tr("¡Penal!", "Penalty!"));
 
     Relator::Event(buffer.desiredSetPiece == e_SetPiece_Penalty ? "penal" : foul.foulType == 3 ? "roja" : foul.foulType == 2 ? "amarilla" : "falta");
+    int foulTeam = foul.foulPlayer->GetTeam()->GetID();
+    match->GetMatchData()->AddStat(MatchData::e_Stat_Fouls, foulTeam);
+    if (foul.foulType == 2) match->GetMatchData()->AddStat(MatchData::e_Stat_Yellow, foulTeam);
+    if (foul.foulType == 3) match->GetMatchData()->AddStat(MatchData::e_Stat_Red, foulTeam);
     foul.hasBeenProcessed = true;
 
     return true;

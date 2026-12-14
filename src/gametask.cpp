@@ -88,6 +88,7 @@ void GameTask::Action(e_GameTaskMessage message) {
         delete match;
         match = 0;
       }
+      SetMatchFormat(false); // los menús (planteles, pizarra) son de F8
       matchPutBufferMutex.unlock();
       matchLifetimeMutex.unlock();
       GetGraphicsSystem()->getPhaseMutex.unlock();
@@ -147,7 +148,7 @@ void GameTask::ProcessPhase() {
       match->SpamMessage(Tr("Velocidad x", "Speed x") + int_to_str(creadoresSpeed), 1000);
     }
     // Enter, espacio o el botón de pase saltean la presentación del partido
-    if (Intro::Active()) {
+    if (Intro::Active() && !match->GetPause()) { // con un menú abierto (pausa, entretiempo) el Enter es del menú
       bool skip = false;
       for (int key : { SDLK_RETURN, SDLK_SPACE }) {
         if (!UserEventManager::GetInstance().GetKeyboardState(key)) continue;

@@ -20,11 +20,12 @@ namespace blunted {
   static const GraphicsPreset presets[e_Quality_Count] = {
     // escala, sombra, muestras, ssao, césped, anisotropía
     // muy baja y baja también a resolución completa: a 0.5/0.75 el juego se veía borroso y pixelado; ahorran en sombras y SSAO
-    { 1.0f,     0, 1, false, 1024,  2 }, // muy baja: PCs de oficina / gráficos integrados viejos
-    { 1.0f,  1024, 1, false, 2048,  4 }, // baja
-    { 1.0f,  2048, 4, true,  2048,  4 }, // media
+    // filtrado de texturas 8x en todas: casi gratis y deja limpias las líneas de la cancha a lo lejos
+    { 1.0f,     0, 1, false, 2048,  8 }, // muy baja: PCs de oficina / gráficos integrados viejos
+    { 1.0f,  1024, 1, false, 2048,  8 }, // baja
+    { 1.0f,  2048, 4, true,  2048,  8 }, // media
     { 1.0f,  2048, 5, true,  2048,  8 }, // alta (5 lecturas con PCF por hardware: casi igual que 9 y cuesta la mitad)
-    { 1.5f,  4096, 5, true,  4096, 16 }, // ultra: supersampling (hasta ~4K internos)
+    { 2.0f,  4096, 9, true,  4096, 16 }, // ultra 4K: en 1080p dibuja 3840x2160 y lo reduce (2x2 exacto, sin dientes); tope ~4K internos
   };
   static GraphicsPreset customPreset = presets[e_Quality_Medium];
 

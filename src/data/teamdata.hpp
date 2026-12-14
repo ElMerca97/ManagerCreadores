@@ -68,7 +68,7 @@ class TeamData {
 
     TeamTactics tactics;
 
-    FormationEntry formation[playerNum];
+    FormationEntry formation[maxPlayerNum];
 
     std::vector<PlayerData*> playerData;
 

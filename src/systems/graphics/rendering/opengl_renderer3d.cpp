@@ -112,6 +112,7 @@ struct GLfunctions {
       if (!v.alive || v.allocWidth <= 0) continue;
       // nunca menos del 75% de la ventana ni de ~1080p: más abajo, en pantallas grandes, se veía como una foto agrandada
       float floor1080 = std::min(1.0f, sqrtf(1920.0f * 1080.0f / float(v.allocWidth * v.allocHeight)));
+      floor1080 = std::min(floor1080, float(v.width) / v.allocWidth); // con supersampling (Ultra 4K) puede bajar hasta la resolución de la ventana
       float d = std::min(1.0f, std::max(dynScale, std::max(0.75f * v.width / v.allocWidth, floor1080)));
       v.renderWidth = std::max(1, int(v.allocWidth * d));
       v.renderHeight = std::max(1, int(v.allocHeight * d));

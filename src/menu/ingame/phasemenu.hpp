@@ -24,8 +24,12 @@ class MatchPhasePage : public Gui2Page {
     MatchPhasePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
     virtual ~MatchPhasePage();
 
-    void GoGamePlan();
-    void GoSubstitutions();
+    void GoGamePlan(int teamID);
+    void GoSubstitutions(int teamID);
+    void GoReplay();
+    void GoCamera();
+    void GoSettings();
+    void GoPreQuit();
 
     Gui2Button *buttonNext;
 

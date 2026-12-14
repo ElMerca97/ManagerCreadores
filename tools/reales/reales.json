@@ -1,0 +1,3442 @@
+[
+ {
+  "name": "Arsenal",
+  "short": "ARS",
+  "wiki": "Arsenal_F.C.",
+  "stadium": "Emirates Stadium",
+  "c1": "#EF0107",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "ESP",
+    "pos": "GK",
+    "name": "David Raya"
+   },
+   {
+    "no": "2",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "William Saliba"
+   },
+   {
+    "no": "3",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Cristhian Mosquera"
+   },
+   {
+    "no": "4",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Ben White"
+   },
+   {
+    "no": "5",
+    "nat": "ECU",
+    "pos": "DF",
+    "name": "Piero Hincapié"
+   },
+   {
+    "no": "6",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Gabriel Magalhães"
+   },
+   {
+    "no": "7",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Bukayo Saka"
+   },
+   {
+    "no": "8",
+    "nat": "NOR",
+    "pos": "MF",
+    "name": "Martin Ødegaard"
+   },
+   {
+    "no": "10",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Eberechi Eze"
+   },
+   {
+    "no": "12",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Jurriën Timber"
+   },
+   {
+    "no": "13",
+    "nat": "ESP",
+    "pos": "GK",
+    "name": "Kepa Arrizabalaga"
+   },
+   {
+    "no": "14",
+    "nat": "SWE",
+    "pos": "FW",
+    "name": "Viktor Gyökeres"
+   },
+   {
+    "no": "15",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Ezri Konsa"
+   },
+   {
+    "no": "17",
+    "nat": "GRE",
+    "pos": "FW",
+    "name": "Christos Tzolis"
+   },
+   {
+    "no": "20",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Noni Madueke"
+   },
+   {
+    "no": "23",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Mikel Merino"
+   },
+   {
+    "no": "29",
+    "nat": "GER",
+    "pos": "FW",
+    "name": "Kai Havertz"
+   },
+   {
+    "no": "30",
+    "nat": "FRA",
+    "pos": "GK",
+    "name": "Illan Meslier"
+   },
+   {
+    "no": "33",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Riccardo Calafiori"
+   },
+   {
+    "no": "36",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Martín Zubimendi"
+   },
+   {
+    "no": "39",
+    "nat": "BRA",
+    "pos": "MF",
+    "name": "Bruno Guimarães"
+   },
+   {
+    "no": "41",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Declan Rice"
+   },
+   {
+    "no": "49",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Myles Lewis-Skelly"
+   }
+  ]
+ },
+ {
+  "name": "Bayern Múnich",
+  "short": "BAY",
+  "wiki": "FC_Bayern_Munich",
+  "stadium": "Allianz Arena",
+  "c1": "#DC052D",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "GER",
+    "pos": "GK",
+    "name": "Manuel Neuer"
+   },
+   {
+    "no": "2",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Dayot Upamecano"
+   },
+   {
+    "no": "3",
+    "nat": "KOR",
+    "pos": "DF",
+    "name": "Kim Min-jae"
+   },
+   {
+    "no": "4",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Jonathan Tah"
+   },
+   {
+    "no": "6",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Joshua Kimmich"
+   },
+   {
+    "no": "7",
+    "nat": "GER",
+    "pos": "FW",
+    "name": "Serge Gnabry"
+   },
+   {
+    "no": "8",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Tom Bischof"
+   },
+   {
+    "no": "9",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Harry Kane"
+   },
+   {
+    "no": "10",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Jamal Musiala"
+   },
+   {
+    "no": "11",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Nathaniel Brown"
+   },
+   {
+    "no": "14",
+    "nat": "COL",
+    "pos": "FW",
+    "name": "Luis Díaz"
+   },
+   {
+    "no": "17",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Michael Olise"
+   },
+   {
+    "no": "19",
+    "nat": "CAN",
+    "pos": "DF",
+    "name": "Alphonso Davies"
+   },
+   {
+    "no": "21",
+    "nat": "JPN",
+    "pos": "DF",
+    "name": "Hiroki Itō"
+   },
+   {
+    "no": "23",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Sacha Boey"
+   },
+   {
+    "no": "26",
+    "nat": "GER",
+    "pos": "GK",
+    "name": "Sven Ulreich"
+   },
+   {
+    "no": "27",
+    "nat": "AUT",
+    "pos": "MF",
+    "name": "Konrad Laimer"
+   },
+   {
+    "no": "34",
+    "nat": "MAR",
+    "pos": "MF",
+    "name": "Ismael Saibari"
+   },
+   {
+    "no": "39",
+    "nat": "SEN",
+    "pos": "MF",
+    "name": "Bara Sapoko Ndiaye"
+   },
+   {
+    "no": "40",
+    "nat": "GER",
+    "pos": "GK",
+    "name": "Jonas Urbig"
+   },
+   {
+    "no": "42",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Lennart Karl"
+   },
+   {
+    "no": "44",
+    "nat": "CRO",
+    "pos": "DF",
+    "name": "Josip Stanišić"
+   },
+   {
+    "no": "45",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Aleksandar Pavlović"
+   },
+   {
+    "no": "47",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "David Santos Daiber"
+   }
+  ]
+ },
+ {
+  "name": "Manchester City",
+  "short": "MCI",
+  "wiki": "Manchester_City_F.C.",
+  "stadium": "Etihad Stadium",
+  "c1": "#6CABDD",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "ITA",
+    "pos": "GK",
+    "name": "Gianluigi Donnarumma"
+   },
+   {
+    "no": "3",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Rúben Dias"
+   },
+   {
+    "no": "5",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Elliot Anderson"
+   },
+   {
+    "no": "6",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Marc Guéhi"
+   },
+   {
+    "no": "7",
+    "nat": "SEN",
+    "pos": "FW",
+    "name": "Iliman Ndiaye"
+   },
+   {
+    "no": "8",
+    "nat": "CRO",
+    "pos": "MF",
+    "name": "Mateo Kovačić"
+   },
+   {
+    "no": "9",
+    "nat": "NOR",
+    "pos": "FW",
+    "name": "Erling Haaland"
+   },
+   {
+    "no": "10",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Rayan Cherki"
+   },
+   {
+    "no": "11",
+    "nat": "BEL",
+    "pos": "FW",
+    "name": "Jérémy Doku"
+   },
+   {
+    "no": "13",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Marcus Bettinelli"
+   },
+   {
+    "no": "17",
+    "nat": "ARG",
+    "pos": "MF",
+    "name": "Enzo Fernández"
+   },
+   {
+    "no": "21",
+    "nat": "ALG",
+    "pos": "DF",
+    "name": "Rayan Aït-Nouri"
+   },
+   {
+    "no": "22",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Vitor Reis"
+   },
+   {
+    "no": "24",
+    "nat": "CRO",
+    "pos": "DF",
+    "name": "Joško Gvardiol"
+   },
+   {
+    "no": "27",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Matheus Nunes"
+   },
+   {
+    "no": "28",
+    "nat": "ARG",
+    "pos": "GK",
+    "name": "Gerónimo Rulli"
+   },
+   {
+    "no": "32",
+    "nat": "MAR",
+    "pos": "MF",
+    "name": "Ayyoub Bouaddi"
+   },
+   {
+    "no": "33",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Nico O'Reilly"
+   },
+   {
+    "no": "37",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Allan"
+   },
+   {
+    "no": "42",
+    "nat": "GHA",
+    "pos": "FW",
+    "name": "Antoine Semenyo"
+   },
+   {
+    "no": "45",
+    "nat": "UZB",
+    "pos": "DF",
+    "name": "Abdukodir Khusanov"
+   },
+   {
+    "no": "47",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Phil Foden"
+   },
+   {
+    "no": "56",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Ryan McAidoo"
+   },
+   {
+    "no": "61",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Kaden Braithwaite"
+   },
+   {
+    "no": "75",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Floyd Samba"
+   },
+   {
+    "no": "82",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Rico Lewis"
+   }
+  ]
+ },
+ {
+  "name": "Barcelona",
+  "short": "BAR",
+  "wiki": "FC_Barcelona",
+  "stadium": "Spotify Camp Nou",
+  "c1": "#A50044",
+  "c2": "#004D98",
+  "players": [
+   {
+    "no": "1",
+    "nat": "ESP",
+    "pos": "GK",
+    "name": "Joan Garcia"
+   },
+   {
+    "no": "2",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "João Cancelo"
+   },
+   {
+    "no": "3",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Alejandro Balde"
+   },
+   {
+    "no": "4",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Brian Fariñas"
+   },
+   {
+    "no": "5",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Pau Cubarsí"
+   },
+   {
+    "no": "6",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Gavi"
+   },
+   {
+    "no": "7",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Fermín López"
+   },
+   {
+    "no": "8",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Pedri"
+   },
+   {
+    "no": "9",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Gabriel Jesus"
+   },
+   {
+    "no": "10",
+    "nat": "ESP",
+    "pos": "FW",
+    "name": "Lamine Yamal"
+   },
+   {
+    "no": "11",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Raphinha"
+   },
+   {
+    "no": "12",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Xavi Espart"
+   },
+   {
+    "no": "13",
+    "nat": "POL",
+    "pos": "GK",
+    "name": "Wojciech Szczęsny"
+   },
+   {
+    "no": "14",
+    "nat": "GER",
+    "pos": "FW",
+    "name": "Karim Adeyemi"
+   },
+   {
+    "no": "15",
+    "nat": "DEN",
+    "pos": "DF",
+    "name": "Andreas Christensen"
+   },
+   {
+    "no": "16",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Rodri"
+   },
+   {
+    "no": "17",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Anthony Gordon"
+   },
+   {
+    "no": "18",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Gerard Martín"
+   },
+   {
+    "no": "19",
+    "nat": "SWE",
+    "pos": "FW",
+    "name": "Roony Bardghji"
+   },
+   {
+    "no": "20",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Dani Olmo"
+   },
+   {
+    "no": "21",
+    "nat": "NED",
+    "pos": "MF",
+    "name": "Frenkie de Jong"
+   },
+   {
+    "no": "22",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Marc Bernal"
+   },
+   {
+    "no": "23",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Jules Koundé"
+   },
+   {
+    "no": "24",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Eric Garcia"
+   },
+   {
+    "no": "25",
+    "nat": "CRO",
+    "pos": "GK",
+    "name": "Dominik Livaković"
+   },
+   {
+    "no": "27",
+    "nat": "BEL",
+    "pos": "FW",
+    "name": "Jesse Bisiwu"
+   },
+   {
+    "no": "29",
+    "nat": "EGY",
+    "pos": "FW",
+    "name": "Hamza Abdelkarim"
+   }
+  ]
+ },
+ {
+  "name": "París Saint-Germain",
+  "short": "PSG",
+  "wiki": "Paris_SaintGermain_F.C.",
+  "stadium": "Parque de los Príncipes",
+  "c1": "#004170",
+  "c2": "#DA291C",
+  "players": [
+   {
+    "no": "2",
+    "nat": "MAR",
+    "pos": "DF",
+    "name": "Achraf Hakimi"
+   },
+   {
+    "no": "4",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Lucas Beraldo"
+   },
+   {
+    "no": "5",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Marquinhos"
+   },
+   {
+    "no": "6",
+    "nat": "UKR",
+    "pos": "DF",
+    "name": "Illia Zabarnyi"
+   },
+   {
+    "no": "7",
+    "nat": "GEO",
+    "pos": "FW",
+    "name": "Khvicha Kvaratskhelia"
+   },
+   {
+    "no": "8",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Fabián Ruiz"
+   },
+   {
+    "no": "9",
+    "nat": "ESP",
+    "pos": "FW",
+    "name": "Ferran Torres"
+   },
+   {
+    "no": "10",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Ousmane Dembélé"
+   },
+   {
+    "no": "11",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Maghnes Akliouche"
+   },
+   {
+    "no": "12",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Lucas Digne"
+   },
+   {
+    "no": "14",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Désiré Doué"
+   },
+   {
+    "no": "16",
+    "nat": "ITA",
+    "pos": "GK",
+    "name": "Alessandro Longoni"
+   },
+   {
+    "no": "17",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "Vitinha"
+   },
+   {
+    "no": "21",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Lucas Hernandez"
+   },
+   {
+    "no": "22",
+    "nat": "BEL",
+    "pos": "FW",
+    "name": "Mika Godts"
+   },
+   {
+    "no": "24",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Senny Mayulu"
+   },
+   {
+    "no": "25",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Nuno Mendes"
+   },
+   {
+    "no": "27",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Dro Fernández"
+   },
+   {
+    "no": "30",
+    "nat": "FRA",
+    "pos": "GK",
+    "name": "Lucas Chevalier"
+   },
+   {
+    "no": "33",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Warren Zaïre-Emery"
+   },
+   {
+    "no": "39",
+    "nat": "RUS",
+    "pos": "GK",
+    "name": "Matvey Safonov"
+   },
+   {
+    "no": "47",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Quentin Ndjantou"
+   },
+   {
+    "no": "51",
+    "nat": "ECU",
+    "pos": "DF",
+    "name": "Willian Pacho"
+   },
+   {
+    "no": "87",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "João Neves"
+   }
+  ]
+ },
+ {
+  "name": "Real Madrid",
+  "short": "RMA",
+  "wiki": "Real_Madrid_CF",
+  "stadium": "Santiago Bernabéu",
+  "c1": "#FFFFFF",
+  "c2": "#1E2A5A",
+  "players": [
+   {
+    "no": "1",
+    "nat": "BEL",
+    "pos": "GK",
+    "name": "Thibaut Courtois"
+   },
+   {
+    "no": "2",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Raúl Asencio"
+   },
+   {
+    "no": "3",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Éder Militão"
+   },
+   {
+    "no": "4",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Dean Huijsen"
+   },
+   {
+    "no": "5",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Jude Bellingham"
+   },
+   {
+    "no": "6",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Eduardo Camavinga"
+   },
+   {
+    "no": "7",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Vinícius Júnior"
+   },
+   {
+    "no": "8",
+    "nat": "URU",
+    "pos": "MF",
+    "name": "Federico Valverde"
+   },
+   {
+    "no": "9",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Endrick"
+   },
+   {
+    "no": "10",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Kylian Mbappé"
+   },
+   {
+    "no": "11",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Rodrygo"
+   },
+   {
+    "no": "12",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Trent Alexander-Arnold"
+   },
+   {
+    "no": "13",
+    "nat": "UKR",
+    "pos": "GK",
+    "name": "Andriy Lunin"
+   },
+   {
+    "no": "14",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Aurélien Tchouaméni"
+   },
+   {
+    "no": "15",
+    "nat": "TUR",
+    "pos": "MF",
+    "name": "Arda Güler"
+   },
+   {
+    "no": "16",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Ibrahima Konaté"
+   },
+   {
+    "no": "17",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Marc Cucurella"
+   },
+   {
+    "no": "18",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Álvaro Carreras"
+   },
+   {
+    "no": "19",
+    "nat": "ESP",
+    "pos": "FW",
+    "name": "Carlos Espí"
+   },
+   {
+    "no": "20",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "Bernardo Silva"
+   },
+   {
+    "no": "21",
+    "nat": "MAR",
+    "pos": "FW",
+    "name": "Brahim Díaz"
+   },
+   {
+    "no": "22",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Antonio Rüdiger"
+   },
+   {
+    "no": "23",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Ferland Mendy"
+   },
+   {
+    "no": "24",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Denzel Dumfries"
+   },
+   {
+    "no": "25",
+    "nat": "CIV",
+    "pos": "FW",
+    "name": "Yan Diomande"
+   },
+   {
+    "no": "27",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Thiago Pitarch"
+   }
+  ]
+ },
+ {
+  "name": "Liverpool",
+  "short": "LIV",
+  "wiki": "Liverpool_F.C.",
+  "stadium": "Anfield",
+  "c1": "#C8102E",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "BRA",
+    "pos": "GK",
+    "name": "Alisson Becker"
+   },
+   {
+    "no": "2",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Joe Gomez"
+   },
+   {
+    "no": "3",
+    "nat": "JPN",
+    "pos": "MF",
+    "name": "Wataru Endo"
+   },
+   {
+    "no": "4",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Virgil van Dijk"
+   },
+   {
+    "no": "5",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Jérémy Jacquet"
+   },
+   {
+    "no": "6",
+    "nat": "HUN",
+    "pos": "DF",
+    "name": "Milos Kerkez"
+   },
+   {
+    "no": "7",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Florian Wirtz"
+   },
+   {
+    "no": "8",
+    "nat": "HUN",
+    "pos": "MF",
+    "name": "Dominik Szoboszlai"
+   },
+   {
+    "no": "9",
+    "nat": "SWE",
+    "pos": "FW",
+    "name": "Alexander Isak"
+   },
+   {
+    "no": "10",
+    "nat": "ARG",
+    "pos": "MF",
+    "name": "Alexis Mac Allister"
+   },
+   {
+    "no": "12",
+    "nat": "NIR",
+    "pos": "DF",
+    "name": "Conor Bradley"
+   },
+   {
+    "no": "14",
+    "nat": "ITA",
+    "pos": "FW",
+    "name": "Federico Chiesa"
+   },
+   {
+    "no": "15",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Giovanni Leoni"
+   },
+   {
+    "no": "18",
+    "nat": "NED",
+    "pos": "FW",
+    "name": "Cody Gakpo"
+   },
+   {
+    "no": "21",
+    "nat": "GRE",
+    "pos": "DF",
+    "name": "Kostas Tsimikas"
+   },
+   {
+    "no": "22",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Hugo Ekitike"
+   },
+   {
+    "no": "23",
+    "nat": "ESP",
+    "pos": "FW",
+    "name": "Víctor Muñoz"
+   },
+   {
+    "no": "25",
+    "nat": "GEO",
+    "pos": "GK",
+    "name": "Giorgi Mamardashvili"
+   },
+   {
+    "no": "28",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Freddie Woodman"
+   },
+   {
+    "no": "29",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Bradley Barcola"
+   },
+   {
+    "no": "30",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Jeremie Frimpong"
+   },
+   {
+    "no": "33",
+    "nat": "URU",
+    "pos": "DF",
+    "name": "Ronald Araújo"
+   },
+   {
+    "no": "38",
+    "nat": "NED",
+    "pos": "MF",
+    "name": "Ryan Gravenberch"
+   },
+   {
+    "no": "42",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Trey Nyoni"
+   },
+   {
+    "no": "44",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Luke Chambers"
+   },
+   {
+    "no": "53",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "James McConnell"
+   },
+   {
+    "no": "56",
+    "nat": "CZE",
+    "pos": "GK",
+    "name": "Vítězslav Jaroš"
+   },
+   {
+    "no": "67",
+    "nat": "WAL",
+    "pos": "FW",
+    "name": "Lewis Koumas"
+   },
+   {
+    "no": "73",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Rio Ngumoha"
+   },
+   {
+    "no": "76",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Jayden Danns"
+   },
+   {
+    "no": "95",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Harvey Davies"
+   }
+  ]
+ },
+ {
+  "name": "Brighton",
+  "short": "BHA",
+  "wiki": "Brighton__Hove_Albion_F.C.",
+  "stadium": "Falmer Stadium",
+  "c1": "#0057B8",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "NED",
+    "pos": "GK",
+    "name": "Bart Verbruggen"
+   },
+   {
+    "no": "3",
+    "nat": "ALG",
+    "pos": "DF",
+    "name": "Jaouen Hadjam"
+   },
+   {
+    "no": "4",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Pascal Struijk"
+   },
+   {
+    "no": "5",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Lewis Dunk"
+   },
+   {
+    "no": "7",
+    "nat": "JPN",
+    "pos": "MF",
+    "name": "Kaoru Mitoma"
+   },
+   {
+    "no": "8",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Jack Hinshelwood"
+   },
+   {
+    "no": "9",
+    "nat": "GRE",
+    "pos": "FW",
+    "name": "Stefanos Tzimas"
+   },
+   {
+    "no": "10",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Georginio Rutter"
+   },
+   {
+    "no": "11",
+    "nat": "GAM",
+    "pos": "MF",
+    "name": "Yankuba Minteh"
+   },
+   {
+    "no": "12",
+    "nat": "CAN",
+    "pos": "FW",
+    "name": "Promise David"
+   },
+   {
+    "no": "13",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Pascal Groß"
+   },
+   {
+    "no": "14",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Chema Andrés"
+   },
+   {
+    "no": "15",
+    "nat": "GHA",
+    "pos": "MF",
+    "name": "Ibrahim Osman"
+   },
+   {
+    "no": "19",
+    "nat": "GRE",
+    "pos": "FW",
+    "name": "Charalampos Kostoulas"
+   },
+   {
+    "no": "20",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Costinha"
+   },
+   {
+    "no": "21",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Olivier Boscagli"
+   },
+   {
+    "no": "23",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Jason Steele"
+   },
+   {
+    "no": "24",
+    "nat": "TUR",
+    "pos": "DF",
+    "name": "Ferdi Kadıoğlu"
+   },
+   {
+    "no": "25",
+    "nat": "PAR",
+    "pos": "MF",
+    "name": "Diego Gómez"
+   },
+   {
+    "no": "26",
+    "nat": "SWE",
+    "pos": "MF",
+    "name": "Yasin Ayari"
+   },
+   {
+    "no": "27",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Mats Wieffer"
+   },
+   {
+    "no": "28",
+    "nat": "IRL",
+    "pos": "FW",
+    "name": "Evan Ferguson"
+   },
+   {
+    "no": "29",
+    "nat": "BEL",
+    "pos": "DF",
+    "name": "Maxim De Cuyper"
+   },
+   {
+    "no": "30",
+    "nat": "AUT",
+    "pos": "DF",
+    "name": "Michael Svoboda"
+   },
+   {
+    "no": "33",
+    "nat": "DEN",
+    "pos": "MF",
+    "name": "Matt O'Riley"
+   },
+   {
+    "no": "35",
+    "nat": "CIV",
+    "pos": "MF",
+    "name": "Malick Yalcouyé"
+   },
+   {
+    "no": "36",
+    "nat": "NGA",
+    "pos": "MF",
+    "name": "Zadok Yohanna"
+   },
+   {
+    "no": "38",
+    "nat": "CAN",
+    "pos": "GK",
+    "name": "Tom McGill"
+   },
+   {
+    "no": "39",
+    "nat": "NGA",
+    "pos": "MF",
+    "name": "Femi Azeez"
+   },
+   {
+    "no": "44",
+    "nat": "CRO",
+    "pos": "DF",
+    "name": "Luka Vušković"
+   }
+  ]
+ },
+ {
+  "name": "Chelsea",
+  "short": "CHE",
+  "wiki": "Chelsea_F.C.",
+  "stadium": "Stamford Bridge",
+  "c1": "#034694",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "ARG",
+    "pos": "GK",
+    "name": "Emiliano Martínez"
+   },
+   {
+    "no": "2",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Marco Palestra"
+   },
+   {
+    "no": "3",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Wesley Fofana"
+   },
+   {
+    "no": "4",
+    "nat": "ARG",
+    "pos": "MF",
+    "name": "Valentín Barco"
+   },
+   {
+    "no": "5",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Maxence Lacroix"
+   },
+   {
+    "no": "6",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Levi Colwill"
+   },
+   {
+    "no": "7",
+    "nat": "POR",
+    "pos": "FW",
+    "name": "Pedro Neto"
+   },
+   {
+    "no": "9",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "João Pedro"
+   },
+   {
+    "no": "10",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Cole Palmer"
+   },
+   {
+    "no": "11",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Jamie Gittens"
+   },
+   {
+    "no": "14",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Jordan Henderson"
+   },
+   {
+    "no": "17",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Morgan Rogers"
+   },
+   {
+    "no": "18",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Danny Welbeck"
+   },
+   {
+    "no": "21",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Jorrel Hato"
+   },
+   {
+    "no": "22",
+    "nat": "NED",
+    "pos": "FW",
+    "name": "Emmanuel Emegha"
+   },
+   {
+    "no": "23",
+    "nat": "POR",
+    "pos": "FW",
+    "name": "Geovany Quenda"
+   },
+   {
+    "no": "24",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Reece James"
+   },
+   {
+    "no": "25",
+    "nat": "ECU",
+    "pos": "MF",
+    "name": "Moisés Caicedo"
+   },
+   {
+    "no": "27",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Malo Gusto"
+   },
+   {
+    "no": "28",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Teddy Sharman-Lowe"
+   },
+   {
+    "no": "29",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Pep Chavarría"
+   },
+   {
+    "no": "30",
+    "nat": "ARG",
+    "pos": "DF",
+    "name": "Aarón Anselmino"
+   },
+   {
+    "no": "31",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Reggie Watson"
+   },
+   {
+    "no": "32",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Mahdi Nicoll-Jazuli"
+   },
+   {
+    "no": "34",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Josh Acheampong"
+   },
+   {
+    "no": "37",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Olutayo Subuloye"
+   },
+   {
+    "no": "39",
+    "nat": "BEL",
+    "pos": "GK",
+    "name": "Mike Penders"
+   },
+   {
+    "no": "41",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Estêvão"
+   },
+   {
+    "no": "44",
+    "nat": "USA",
+    "pos": "GK",
+    "name": "Gabriel Slonina"
+   },
+   {
+    "no": "45",
+    "nat": "BEL",
+    "pos": "MF",
+    "name": "Roméo Lavia"
+   }
+  ]
+ },
+ {
+  "name": "Aston Villa",
+  "short": "AVL",
+  "wiki": "Aston_Villa_F.C.",
+  "stadium": "Villa Park",
+  "c1": "#670E36",
+  "c2": "#95BFE5",
+  "players": [
+   {
+    "no": "1",
+    "nat": "JPN",
+    "pos": "GK",
+    "name": "Zion Suzuki"
+   },
+   {
+    "no": "2",
+    "nat": "POL",
+    "pos": "DF",
+    "name": "Matty Cash"
+   },
+   {
+    "no": "3",
+    "nat": "SWE",
+    "pos": "DF",
+    "name": "Victor Lindelöf"
+   },
+   {
+    "no": "4",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Taylor Harwood-Bellis"
+   },
+   {
+    "no": "5",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Tyrone Mings"
+   },
+   {
+    "no": "6",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Ross Barkley"
+   },
+   {
+    "no": "7",
+    "nat": "SCO",
+    "pos": "MF",
+    "name": "John McGinn"
+   },
+   {
+    "no": "8",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Boubacar Kamara"
+   },
+   {
+    "no": "10",
+    "nat": "ARG",
+    "pos": "FW",
+    "name": "Emiliano Buendía"
+   },
+   {
+    "no": "11",
+    "nat": "SEN",
+    "pos": "FW",
+    "name": "Nicolas Jackson"
+   },
+   {
+    "no": "13",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Matteo Ruggeri"
+   },
+   {
+    "no": "14",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Pau Torres"
+   },
+   {
+    "no": "17",
+    "nat": "ARG",
+    "pos": "FW",
+    "name": "Alejandro Garnacho"
+   },
+   {
+    "no": "18",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Tammy Abraham"
+   },
+   {
+    "no": "19",
+    "nat": "SEN",
+    "pos": "FW",
+    "name": "Ibrahim Mbaye"
+   },
+   {
+    "no": "22",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Ian Maatsen"
+   },
+   {
+    "no": "24",
+    "nat": "BEL",
+    "pos": "MF",
+    "name": "Amadou Onana"
+   },
+   {
+    "no": "26",
+    "nat": "NED",
+    "pos": "MF",
+    "name": "Lamare Bogarde"
+   },
+   {
+    "no": "27",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Leon Goretzka"
+   },
+   {
+    "no": "29",
+    "nat": "COD",
+    "pos": "DF",
+    "name": "Aaron Wan-Bissaka"
+   },
+   {
+    "no": "35",
+    "nat": "BRA",
+    "pos": "MF",
+    "name": "João Gomes"
+   },
+   {
+    "no": "39",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Brian Madjo"
+   },
+   {
+    "no": "40",
+    "nat": "NED",
+    "pos": "GK",
+    "name": "Marco Bizot"
+   },
+   {
+    "no": "42",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "James Wright"
+   },
+   {
+    "no": "44",
+    "nat": "SUI",
+    "pos": "MF",
+    "name": "Johan Manzambi"
+   },
+   {
+    "no": "47",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Alysson"
+   },
+   {
+    "no": "48",
+    "nat": "SEN",
+    "pos": "DF",
+    "name": "Modou Kéba Cissé"
+   },
+   {
+    "no": "53",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "George Hemmings"
+   }
+  ]
+ },
+ {
+  "name": "Manchester United",
+  "short": "MUN",
+  "wiki": "Manchester_United_F.C.",
+  "stadium": "Old Trafford",
+  "c1": "#DA291C",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "BEL",
+    "pos": "GK",
+    "name": "Senne Lammens"
+   },
+   {
+    "no": "2",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Diogo Dalot"
+   },
+   {
+    "no": "3",
+    "nat": "MAR",
+    "pos": "DF",
+    "name": "Noussair Mazraoui"
+   },
+   {
+    "no": "4",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Matthijs de Ligt"
+   },
+   {
+    "no": "5",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Harry Maguire"
+   },
+   {
+    "no": "6",
+    "nat": "ARG",
+    "pos": "DF",
+    "name": "Lisandro Martínez"
+   },
+   {
+    "no": "7",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Mason Mount"
+   },
+   {
+    "no": "8",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "Bruno Fernandes"
+   },
+   {
+    "no": "9",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Marcus Rashford"
+   },
+   {
+    "no": "10",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Matheus Cunha"
+   },
+   {
+    "no": "11",
+    "nat": "NED",
+    "pos": "FW",
+    "name": "Joshua Zirkzee"
+   },
+   {
+    "no": "12",
+    "nat": "WAL",
+    "pos": "GK",
+    "name": "Karl Darlow"
+   },
+   {
+    "no": "13",
+    "nat": "DEN",
+    "pos": "DF",
+    "name": "Patrick Dorgu"
+   },
+   {
+    "no": "15",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Leny Yoro"
+   },
+   {
+    "no": "16",
+    "nat": "CIV",
+    "pos": "FW",
+    "name": "Amad Diallo"
+   },
+   {
+    "no": "17",
+    "nat": "BRA",
+    "pos": "MF",
+    "name": "Andrey Santos"
+   },
+   {
+    "no": "18",
+    "nat": "BEL",
+    "pos": "MF",
+    "name": "Youri Tielemans"
+   },
+   {
+    "no": "19",
+    "nat": "CMR",
+    "pos": "FW",
+    "name": "Bryan Mbeumo"
+   },
+   {
+    "no": "20",
+    "nat": "CMR",
+    "pos": "MF",
+    "name": "Carlos Baleba"
+   },
+   {
+    "no": "22",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Tom Heaton"
+   },
+   {
+    "no": "23",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Luke Shaw"
+   },
+   {
+    "no": "25",
+    "nat": "URU",
+    "pos": "MF",
+    "name": "Manuel Ugarte"
+   },
+   {
+    "no": "26",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Ayden Heaven"
+   },
+   {
+    "no": "30",
+    "nat": "SVN",
+    "pos": "FW",
+    "name": "Benjamin Šeško"
+   },
+   {
+    "no": "31",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Shea Lacey"
+   },
+   {
+    "no": "37",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Kobbie Mainoo"
+   },
+   {
+    "no": "38",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Jack Fletcher"
+   },
+   {
+    "no": "39",
+    "nat": "SCO",
+    "pos": "MF",
+    "name": "Tyler Fletcher"
+   },
+   {
+    "no": "41",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Harry Amass"
+   },
+   {
+    "no": "45",
+    "nat": "NIR",
+    "pos": "GK",
+    "name": "Dermot Mee"
+   }
+  ]
+ },
+ {
+  "name": "Inter de Milán",
+  "short": "INT",
+  "wiki": "Inter_Milan",
+  "stadium": "San Siro",
+  "c1": "#0068A8",
+  "c2": "#000000",
+  "players": [
+   {
+    "no": "1",
+    "nat": "ESP",
+    "pos": "GK",
+    "name": "Josep Martínez"
+   },
+   {
+    "no": "5",
+    "nat": "SRB",
+    "pos": "MF",
+    "name": "Aleksandar Stanković"
+   },
+   {
+    "no": "6",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "John Stones"
+   },
+   {
+    "no": "7",
+    "nat": "POL",
+    "pos": "MF",
+    "name": "Piotr Zieliński"
+   },
+   {
+    "no": "8",
+    "nat": "CRO",
+    "pos": "MF",
+    "name": "Petar Sučić"
+   },
+   {
+    "no": "9",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Marcus Thuram"
+   },
+   {
+    "no": "10",
+    "nat": "ARG",
+    "pos": "FW",
+    "name": "Lautaro Martínez"
+   },
+   {
+    "no": "11",
+    "nat": "BRA",
+    "pos": "MF",
+    "name": "Luis Henrique"
+   },
+   {
+    "no": "12",
+    "nat": "ITA",
+    "pos": "GK",
+    "name": "Raffaele Di Gennaro"
+   },
+   {
+    "no": "14",
+    "nat": "CIV",
+    "pos": "FW",
+    "name": "Ange-Yoan Bonny"
+   },
+   {
+    "no": "17",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Andy Diouf"
+   },
+   {
+    "no": "20",
+    "nat": "TUR",
+    "pos": "MF",
+    "name": "Hakan Çalhanoğlu"
+   },
+   {
+    "no": "21",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Curtis Jones"
+   },
+   {
+    "no": "22",
+    "nat": "ARM",
+    "pos": "MF",
+    "name": "Henrikh Mkhitaryan"
+   },
+   {
+    "no": "23",
+    "nat": "ITA",
+    "pos": "MF",
+    "name": "Nicolò Barella"
+   },
+   {
+    "no": "25",
+    "nat": "SUI",
+    "pos": "DF",
+    "name": "Manuel Akanji"
+   },
+   {
+    "no": "28",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Benjamin Pavard"
+   },
+   {
+    "no": "30",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Carlos Augusto"
+   },
+   {
+    "no": "31",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Yann Bisseck"
+   },
+   {
+    "no": "32",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Federico Dimarco"
+   },
+   {
+    "no": "49",
+    "nat": "ITA",
+    "pos": "GK",
+    "name": "Ivan Provedel"
+   },
+   {
+    "no": "94",
+    "nat": "ITA",
+    "pos": "FW",
+    "name": "Pio Esposito"
+   },
+   {
+    "no": "95",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Alessandro Bastoni"
+   },
+   {
+    "no": "99",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Djed Spence"
+   }
+  ]
+ },
+ {
+  "name": "Bournemouth",
+  "short": "BOU",
+  "wiki": "AFC_Bournemouth",
+  "stadium": "Dean Court",
+  "c1": "#DA291C",
+  "c2": "#000000",
+  "players": [
+   {
+    "no": "1",
+    "nat": "SRB",
+    "pos": "GK",
+    "name": "Đorđe Petrović"
+   },
+   {
+    "no": "2",
+    "nat": "MEX",
+    "pos": "DF",
+    "name": "Julián Araujo"
+   },
+   {
+    "no": "3",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Adrien Truffert"
+   },
+   {
+    "no": "4",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Lewis Cook"
+   },
+   {
+    "no": "5",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "James Hill"
+   },
+   {
+    "no": "6",
+    "nat": "ARG",
+    "pos": "DF",
+    "name": "Julio Soler"
+   },
+   {
+    "no": "7",
+    "nat": "WAL",
+    "pos": "MF",
+    "name": "David Brooks"
+   },
+   {
+    "no": "8",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Alex Scott"
+   },
+   {
+    "no": "9",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Evanilson"
+   },
+   {
+    "no": "10",
+    "nat": "SCO",
+    "pos": "MF",
+    "name": "Ryan Christie"
+   },
+   {
+    "no": "11",
+    "nat": "SCO",
+    "pos": "FW",
+    "name": "Ben Gannon-Doak"
+   },
+   {
+    "no": "12",
+    "nat": "USA",
+    "pos": "MF",
+    "name": "Tyler Adams"
+   },
+   {
+    "no": "14",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "António Silva"
+   },
+   {
+    "no": "15",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Adam Smith"
+   },
+   {
+    "no": "16",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Marcus Tavernier"
+   },
+   {
+    "no": "17",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Fraser Forster"
+   },
+   {
+    "no": "18",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Bafodé Diakité"
+   },
+   {
+    "no": "19",
+    "nat": "NED",
+    "pos": "FW",
+    "name": "Justin Kluivert"
+   },
+   {
+    "no": "20",
+    "nat": "ITA",
+    "pos": "GK",
+    "name": "Michele Di Gregorio"
+   },
+   {
+    "no": "21",
+    "nat": "MAR",
+    "pos": "MF",
+    "name": "Amine Adli"
+   },
+   {
+    "no": "22",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Eli Junior Kroupi"
+   },
+   {
+    "no": "24",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Juanlu Sánchez"
+   },
+   {
+    "no": "27",
+    "nat": "HUN",
+    "pos": "MF",
+    "name": "Alex Tóth"
+   },
+   {
+    "no": "28",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Max Aarons"
+   },
+   {
+    "no": "29",
+    "nat": "CAN",
+    "pos": "FW",
+    "name": "Daniel Jebbison"
+   },
+   {
+    "no": "30",
+    "nat": "URU",
+    "pos": "FW",
+    "name": "Álvaro Rodríguez"
+   },
+   {
+    "no": "37",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Rayan"
+   },
+   {
+    "no": "44",
+    "nat": "SRB",
+    "pos": "DF",
+    "name": "Veljko Milosavljević"
+   }
+  ]
+ },
+ {
+  "name": "Borussia Dortmund",
+  "short": "BVB",
+  "wiki": "Borussia_Dortmund",
+  "stadium": "Signal Iduna Park",
+  "c1": "#FDE100",
+  "c2": "#000000",
+  "players": [
+   {
+    "no": "1",
+    "nat": "SUI",
+    "pos": "GK",
+    "name": "Gregor Kobel"
+   },
+   {
+    "no": "3",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Waldemar Anton"
+   },
+   {
+    "no": "4",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Nico Schlotterbeck"
+   },
+   {
+    "no": "5",
+    "nat": "ALG",
+    "pos": "DF",
+    "name": "Ramy Bensebaini"
+   },
+   {
+    "no": "7",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Jobe Bellingham"
+   },
+   {
+    "no": "8",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Felix Nmecha"
+   },
+   {
+    "no": "9",
+    "nat": "GUI",
+    "pos": "FW",
+    "name": "Serhou Guirassy"
+   },
+   {
+    "no": "14",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Maximilian Beier"
+   },
+   {
+    "no": "17",
+    "nat": "AUT",
+    "pos": "MF",
+    "name": "Carney Chukwuemeka"
+   },
+   {
+    "no": "18",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Ethan Nwaneri"
+   },
+   {
+    "no": "19",
+    "nat": "GRE",
+    "pos": "MF",
+    "name": "Konstantinos Karetsas"
+   },
+   {
+    "no": "20",
+    "nat": "AUT",
+    "pos": "MF",
+    "name": "Marcel Sabitzer"
+   },
+   {
+    "no": "21",
+    "nat": "POR",
+    "pos": "FW",
+    "name": "Fábio Silva"
+   },
+   {
+    "no": "22",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Joane Gadou"
+   },
+   {
+    "no": "23",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Emre Can"
+   },
+   {
+    "no": "24",
+    "nat": "SWE",
+    "pos": "DF",
+    "name": "Daniel Svensson"
+   },
+   {
+    "no": "25",
+    "nat": "NED",
+    "pos": "MF",
+    "name": "Joey Veerman"
+   },
+   {
+    "no": "26",
+    "nat": "NOR",
+    "pos": "DF",
+    "name": "Julian Ryerson"
+   },
+   {
+    "no": "28",
+    "nat": "ECU",
+    "pos": "MF",
+    "name": "Justin Lerma"
+   },
+   {
+    "no": "30",
+    "nat": "GER",
+    "pos": "GK",
+    "name": "Patrick Drewes"
+   },
+   {
+    "no": "33",
+    "nat": "GER",
+    "pos": "GK",
+    "name": "Alexander Meyer"
+   },
+   {
+    "no": "36",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Kauã Prates"
+   },
+   {
+    "no": "39",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Filippo Mane"
+   },
+   {
+    "no": "40",
+    "nat": "ITA",
+    "pos": "FW",
+    "name": "Samuele Inácio"
+   },
+   {
+    "no": "41",
+    "nat": "USA",
+    "pos": "FW",
+    "name": "Mathis Albert"
+   },
+   {
+    "no": "42",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Jan-Luca Riedl"
+   },
+   {
+    "no": "44",
+    "nat": "LUX",
+    "pos": "MF",
+    "name": "Enzo dos Santos"
+   },
+   {
+    "no": "45",
+    "nat": "GRE",
+    "pos": "MF",
+    "name": "Giannis Konstantelias"
+   },
+   {
+    "no": "48",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Mussa Kaba"
+   },
+   {
+    "no": "49",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Luca Reggiani"
+   }
+  ]
+ },
+ {
+  "name": "Newcastle",
+  "short": "NEW",
+  "wiki": "Newcastle_United_F.C.",
+  "stadium": "St James' Park",
+  "c1": "#241F20",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Nick Pope"
+   },
+   {
+    "no": "2",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Tino Livramento"
+   },
+   {
+    "no": "3",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Lewis Hall"
+   },
+   {
+    "no": "4",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Sven Botman"
+   },
+   {
+    "no": "5",
+    "nat": "SUI",
+    "pos": "DF",
+    "name": "Fabian Schär"
+   },
+   {
+    "no": "6",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Nico González"
+   },
+   {
+    "no": "7",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Joelinton"
+   },
+   {
+    "no": "8",
+    "nat": "FRA",
+    "pos": "MF",
+    "name": "Aladji Bamba"
+   },
+   {
+    "no": "9",
+    "nat": "COD",
+    "pos": "FW",
+    "name": "Yoane Wissa"
+   },
+   {
+    "no": "10",
+    "nat": "DEN",
+    "pos": "FW",
+    "name": "William Osula"
+   },
+   {
+    "no": "11",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Harvey Barnes"
+   },
+   {
+    "no": "12",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Malick Thiaw"
+   },
+   {
+    "no": "14",
+    "nat": "NED",
+    "pos": "MF",
+    "name": "Sean Steur"
+   },
+   {
+    "no": "17",
+    "nat": "CIV",
+    "pos": "FW",
+    "name": "Bazoumana Touré"
+   },
+   {
+    "no": "19",
+    "nat": "SWE",
+    "pos": "FW",
+    "name": "Anthony Elanga"
+   },
+   {
+    "no": "20",
+    "nat": "BEL",
+    "pos": "FW",
+    "name": "Matias Fernandez-Pardo"
+   },
+   {
+    "no": "21",
+    "nat": "CZE",
+    "pos": "GK",
+    "name": "Lukáš Horníček"
+   },
+   {
+    "no": "23",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Jacob Murphy"
+   },
+   {
+    "no": "24",
+    "nat": "FRA",
+    "pos": "GK",
+    "name": "Ewen Jaouen"
+   },
+   {
+    "no": "28",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Joe Willock"
+   },
+   {
+    "no": "29",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Mark Gillespie"
+   },
+   {
+    "no": "31",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Aidan Harris"
+   },
+   {
+    "no": "33",
+    "nat": "ENG",
+    "pos": "DF",
+    "name": "Dan Burn"
+   },
+   {
+    "no": "37",
+    "nat": "BIH",
+    "pos": "DF",
+    "name": "Amar Dedić"
+   },
+   {
+    "no": "41",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Jacob Ramsey"
+   },
+   {
+    "no": "67",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Lewis Miley"
+   }
+  ]
+ },
+ {
+  "name": "Sporting de Lisboa",
+  "short": "SCP",
+  "wiki": "Sporting_CP",
+  "stadium": "Estádio José Alvalade",
+  "c1": "#008057",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "POR",
+    "pos": "GK",
+    "name": "Rui Silva"
+   },
+   {
+    "no": "4",
+    "nat": "DEN",
+    "pos": "MF",
+    "name": "Silas Andersen"
+   },
+   {
+    "no": "5",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Sergi Altimira"
+   },
+   {
+    "no": "6",
+    "nat": "BEL",
+    "pos": "DF",
+    "name": "Zeno Debast"
+   },
+   {
+    "no": "7",
+    "nat": "GRE",
+    "pos": "FW",
+    "name": "Fotis Ioannidis"
+   },
+   {
+    "no": "8",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "João Simões"
+   },
+   {
+    "no": "9",
+    "nat": "POR",
+    "pos": "FW",
+    "name": "Rafael Nel"
+   },
+   {
+    "no": "10",
+    "nat": "MOZ",
+    "pos": "FW",
+    "name": "Geny Catamo"
+   },
+   {
+    "no": "11",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Nuno Santos"
+   },
+   {
+    "no": "13",
+    "nat": "GRE",
+    "pos": "DF",
+    "name": "Georgios Vagiannidis"
+   },
+   {
+    "no": "17",
+    "nat": "URU",
+    "pos": "MF",
+    "name": "Rodrigo Zalazar"
+   },
+   {
+    "no": "18",
+    "nat": "MAR",
+    "pos": "DF",
+    "name": "Moncef Zekri"
+   },
+   {
+    "no": "19",
+    "nat": "AUS",
+    "pos": "FW",
+    "name": "Nestory Irankunda"
+   },
+   {
+    "no": "20",
+    "nat": "URU",
+    "pos": "FW",
+    "name": "Maximiliano Araújo"
+   },
+   {
+    "no": "21",
+    "nat": "BRA",
+    "pos": "MF",
+    "name": "Pedro Lima"
+   },
+   {
+    "no": "22",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Iván Fresneda"
+   },
+   {
+    "no": "25",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Gonçalo Inácio"
+   },
+   {
+    "no": "28",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Jesse Derry"
+   },
+   {
+    "no": "30",
+    "nat": "BRA",
+    "pos": "GK",
+    "name": "Kaique Pereira"
+   },
+   {
+    "no": "31",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Luis Guilherme"
+   },
+   {
+    "no": "41",
+    "nat": "BRA",
+    "pos": "GK",
+    "name": "Diego Callai"
+   },
+   {
+    "no": "50",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Rodrigo Dias"
+   },
+   {
+    "no": "55",
+    "nat": "SEN",
+    "pos": "DF",
+    "name": "Ibrahima Ba"
+   },
+   {
+    "no": "58",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "Flávio Gonçalves"
+   },
+   {
+    "no": "72",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Eduardo Quaresma"
+   },
+   {
+    "no": "73",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Eduardo Felicíssimo"
+   },
+   {
+    "no": "77",
+    "nat": "ITA",
+    "pos": "MF",
+    "name": "Issa Doumbia"
+   },
+   {
+    "no": "97",
+    "nat": "COL",
+    "pos": "FW",
+    "name": "Luis Suárez"
+   },
+   {
+    "no": "99",
+    "nat": "POR",
+    "pos": "GK",
+    "name": "Francisco Silva"
+   }
+  ]
+ },
+ {
+  "name": "Brentford",
+  "short": "BRE",
+  "wiki": "Brentford_F.C.",
+  "stadium": "Brentford Community Stadium",
+  "c1": "#E30613",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "IRL",
+    "pos": "GK",
+    "name": "Caoimhín Kelleher"
+   },
+   {
+    "no": "2",
+    "nat": "SCO",
+    "pos": "DF",
+    "name": "Aaron Hickey"
+   },
+   {
+    "no": "3",
+    "nat": "JAM",
+    "pos": "DF",
+    "name": "Rico Henry"
+   },
+   {
+    "no": "4",
+    "nat": "NED",
+    "pos": "DF",
+    "name": "Sepp van den Berg"
+   },
+   {
+    "no": "6",
+    "nat": "UKR",
+    "pos": "MF",
+    "name": "Yehor Yarmolyuk"
+   },
+   {
+    "no": "7",
+    "nat": "GER",
+    "pos": "FW",
+    "name": "Kevin Schade"
+   },
+   {
+    "no": "8",
+    "nat": "DEN",
+    "pos": "MF",
+    "name": "Mathias Jensen"
+   },
+   {
+    "no": "9",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Igor Thiago"
+   },
+   {
+    "no": "10",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Josh Dasilva"
+   },
+   {
+    "no": "11",
+    "nat": "BFA",
+    "pos": "FW",
+    "name": "Dango Ouattara"
+   },
+   {
+    "no": "12",
+    "nat": "ISL",
+    "pos": "GK",
+    "name": "Hákon Valdimarsson"
+   },
+   {
+    "no": "13",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Callum Wilson"
+   },
+   {
+    "no": "14",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "Fábio Carvalho"
+   },
+   {
+    "no": "17",
+    "nat": "NED",
+    "pos": "MF",
+    "name": "Antoni Milambo"
+   },
+   {
+    "no": "18",
+    "nat": "MLI",
+    "pos": "MF",
+    "name": "Mamadou Sangaré"
+   },
+   {
+    "no": "19",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Jaidon Anthony"
+   },
+   {
+    "no": "20",
+    "nat": "NOR",
+    "pos": "DF",
+    "name": "Kristoffer Ajer"
+   },
+   {
+    "no": "22",
+    "nat": "IRL",
+    "pos": "DF",
+    "name": "Nathan Collins"
+   },
+   {
+    "no": "23",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Keane Lewis-Potter"
+   },
+   {
+    "no": "24",
+    "nat": "DEN",
+    "pos": "MF",
+    "name": "Mikkel Damsgaard"
+   },
+   {
+    "no": "25",
+    "nat": "SEN",
+    "pos": "DF",
+    "name": "El Hadji Malick Diouf"
+   },
+   {
+    "no": "27",
+    "nat": "GER",
+    "pos": "MF",
+    "name": "Vitaly Janelt"
+   },
+   {
+    "no": "31",
+    "nat": "ENG",
+    "pos": "GK",
+    "name": "Ellery Balcombe"
+   },
+   {
+    "no": "33",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Michael Kayode"
+   },
+   {
+    "no": "36",
+    "nat": "KOR",
+    "pos": "DF",
+    "name": "Kim Ji-soo"
+   },
+   {
+    "no": "39",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Gustavo Nunes"
+   },
+   {
+    "no": "44",
+    "nat": "AUT",
+    "pos": "DF",
+    "name": "Jannik Schuster"
+   },
+   {
+    "no": "47",
+    "nat": "BEL",
+    "pos": "FW",
+    "name": "Kaye Furo"
+   },
+   {
+    "no": "48",
+    "nat": "NGA",
+    "pos": "DF",
+    "name": "Benjamin Fredrick"
+   }
+  ]
+ },
+ {
+  "name": "Benfica",
+  "short": "BEN",
+  "wiki": "S.L._Benfica",
+  "stadium": "Estádio da Luz",
+  "c1": "#E30613",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "UKR",
+    "pos": "GK",
+    "name": "Anatoliy Trubin"
+   },
+   {
+    "no": "2",
+    "nat": "FRA",
+    "pos": "DF",
+    "name": "Clément Lenglet"
+   },
+   {
+    "no": "3",
+    "nat": "AUS",
+    "pos": "DF",
+    "name": "Alessandro Circati"
+   },
+   {
+    "no": "5",
+    "nat": "ARG",
+    "pos": "MF",
+    "name": "Enzo Barrenechea"
+   },
+   {
+    "no": "6",
+    "nat": "DEN",
+    "pos": "DF",
+    "name": "Alexander Bah"
+   },
+   {
+    "no": "8",
+    "nat": "NOR",
+    "pos": "MF",
+    "name": "Fredrik Aursnes"
+   },
+   {
+    "no": "10",
+    "nat": "UKR",
+    "pos": "MF",
+    "name": "Heorhiy Sudakov"
+   },
+   {
+    "no": "11",
+    "nat": "BEL",
+    "pos": "FW",
+    "name": "Dodi Lukébakio"
+   },
+   {
+    "no": "13",
+    "nat": "POL",
+    "pos": "MF",
+    "name": "Jakub Kamiński"
+   },
+   {
+    "no": "14",
+    "nat": "GRE",
+    "pos": "FW",
+    "name": "Vangelis Pavlidis"
+   },
+   {
+    "no": "16",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "Manu Silva"
+   },
+   {
+    "no": "18",
+    "nat": "LUX",
+    "pos": "MF",
+    "name": "Leandro Barreiro"
+   },
+   {
+    "no": "21",
+    "nat": "NOR",
+    "pos": "FW",
+    "name": "Andreas Schjelderup"
+   },
+   {
+    "no": "22",
+    "nat": "COL",
+    "pos": "FW",
+    "name": "Jhon Durán"
+   },
+   {
+    "no": "24",
+    "nat": "POR",
+    "pos": "GK",
+    "name": "Samuel Soares"
+   },
+   {
+    "no": "25",
+    "nat": "ARG",
+    "pos": "FW",
+    "name": "Gianluca Prestianni"
+   },
+   {
+    "no": "26",
+    "nat": "SWE",
+    "pos": "DF",
+    "name": "Samuel Dahl"
+   },
+   {
+    "no": "27",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "Rafa Silva"
+   },
+   {
+    "no": "30",
+    "nat": "ARG",
+    "pos": "MF",
+    "name": "Claudio Echeverri"
+   },
+   {
+    "no": "33",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Gabriel Índio"
+   },
+   {
+    "no": "34",
+    "nat": "MAR",
+    "pos": "DF",
+    "name": "Souffian El Karouani"
+   },
+   {
+    "no": "36",
+    "nat": "POR",
+    "pos": "MF",
+    "name": "João Palhinha"
+   },
+   {
+    "no": "44",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Tomás Araújo"
+   },
+   {
+    "no": "50",
+    "nat": "POR",
+    "pos": "GK",
+    "name": "Diogo Ferreira"
+   },
+   {
+    "no": "58",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "Daniel Banjaqui"
+   },
+   {
+    "no": "62",
+    "nat": "POR",
+    "pos": "DF",
+    "name": "José Neto"
+   },
+   {
+    "no": "72",
+    "nat": "POR",
+    "pos": "FW",
+    "name": "Anísio Cabral"
+   }
+  ]
+ },
+ {
+  "name": "Nottingham Forest",
+  "short": "NFO",
+  "wiki": "Nottingham_Forest_F.C.",
+  "stadium": "City Ground",
+  "c1": "#DD0000",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "2",
+    "nat": "CIV",
+    "pos": "DF",
+    "name": "Ousmane Diomande"
+   },
+   {
+    "no": "3",
+    "nat": "WAL",
+    "pos": "DF",
+    "name": "Neco Williams"
+   },
+   {
+    "no": "5",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Murillo"
+   },
+   {
+    "no": "6",
+    "nat": "CIV",
+    "pos": "MF",
+    "name": "Ibrahim Sangaré"
+   },
+   {
+    "no": "7",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Callum Hudson-Odoi"
+   },
+   {
+    "no": "8",
+    "nat": "ARG",
+    "pos": "MF",
+    "name": "Nicolás Domínguez"
+   },
+   {
+    "no": "9",
+    "nat": "NZL",
+    "pos": "FW",
+    "name": "Chris Wood"
+   },
+   {
+    "no": "10",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Morgan Gibbs-White"
+   },
+   {
+    "no": "11",
+    "nat": "BRA",
+    "pos": "FW",
+    "name": "Igor Jesus"
+   },
+   {
+    "no": "12",
+    "nat": "BRA",
+    "pos": "GK",
+    "name": "John Victor"
+   },
+   {
+    "no": "14",
+    "nat": "SUI",
+    "pos": "FW",
+    "name": "Dan Ndoye"
+   },
+   {
+    "no": "15",
+    "nat": "FRA",
+    "pos": "FW",
+    "name": "Arnaud Kalimuendo"
+   },
+   {
+    "no": "19",
+    "nat": "ENG",
+    "pos": "FW",
+    "name": "Liam Delap"
+   },
+   {
+    "no": "21",
+    "nat": "AUT",
+    "pos": "MF",
+    "name": "Xaver Schlager"
+   },
+   {
+    "no": "22",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "Ryan Yates"
+   },
+   {
+    "no": "23",
+    "nat": "BRA",
+    "pos": "DF",
+    "name": "Jair Cunha"
+   },
+   {
+    "no": "24",
+    "nat": "ENG",
+    "pos": "MF",
+    "name": "James McAtee"
+   },
+   {
+    "no": "25",
+    "nat": "GER",
+    "pos": "DF",
+    "name": "Luca Netz"
+   },
+   {
+    "no": "26",
+    "nat": "BEL",
+    "pos": "GK",
+    "name": "Matz Sels"
+   },
+   {
+    "no": "27",
+    "nat": "COL",
+    "pos": "DF",
+    "name": "Daniel Muñoz"
+   },
+   {
+    "no": "31",
+    "nat": "SRB",
+    "pos": "DF",
+    "name": "Nikola Milenković"
+   },
+   {
+    "no": "33",
+    "nat": "GER",
+    "pos": "GK",
+    "name": "Steven Benda"
+   },
+   {
+    "no": "34",
+    "nat": "NGA",
+    "pos": "DF",
+    "name": "Ola Aina"
+   },
+   {
+    "no": "37",
+    "nat": "ITA",
+    "pos": "DF",
+    "name": "Nicolò Savona"
+   }
+  ]
+ },
+ {
+  "name": "Atlético de Madrid",
+  "short": "ATM",
+  "wiki": "AtlCAtico_Madrid",
+  "stadium": "Metropolitano",
+  "c1": "#CB3524",
+  "c2": "#FFFFFF",
+  "players": [
+   {
+    "no": "1",
+    "nat": "ARG",
+    "pos": "GK",
+    "name": "Juan Musso"
+   },
+   {
+    "no": "3",
+    "nat": "MEX",
+    "pos": "MF",
+    "name": "Obed Vargas"
+   },
+   {
+    "no": "4",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Rodrigo Mendoza"
+   },
+   {
+    "no": "5",
+    "nat": "USA",
+    "pos": "MF",
+    "name": "Johnny Cardoso"
+   },
+   {
+    "no": "6",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Koke"
+   },
+   {
+    "no": "7",
+    "nat": "KOR",
+    "pos": "MF",
+    "name": "Lee Kang-in"
+   },
+   {
+    "no": "8",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Pablo Barrios"
+   },
+   {
+    "no": "9",
+    "nat": "NOR",
+    "pos": "FW",
+    "name": "Alexander Sørloth"
+   },
+   {
+    "no": "10",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Álex Baena"
+   },
+   {
+    "no": "11",
+    "nat": "NGA",
+    "pos": "FW",
+    "name": "Ademola Lookman"
+   },
+   {
+    "no": "13",
+    "nat": "SVN",
+    "pos": "GK",
+    "name": "Jan Oblak"
+   },
+   {
+    "no": "14",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Marcos Llorente"
+   },
+   {
+    "no": "15",
+    "nat": "CAN",
+    "pos": "FW",
+    "name": "Jonathan David"
+   },
+   {
+    "no": "16",
+    "nat": "ESP",
+    "pos": "MF",
+    "name": "Arnau Ortiz"
+   },
+   {
+    "no": "17",
+    "nat": "SVK",
+    "pos": "DF",
+    "name": "Dávid Hancko"
+   },
+   {
+    "no": "18",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Marc Pubill"
+   },
+   {
+    "no": "19",
+    "nat": "ARG",
+    "pos": "FW",
+    "name": "Julián Alvarez"
+   },
+   {
+    "no": "20",
+    "nat": "ARG",
+    "pos": "MF",
+    "name": "Giuliano Simeone"
+   },
+   {
+    "no": "21",
+    "nat": "ARG",
+    "pos": "DF",
+    "name": "Cristian Romero"
+   },
+   {
+    "no": "22",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Alejandro Grimaldo"
+   },
+   {
+    "no": "23",
+    "nat": "DEN",
+    "pos": "MF",
+    "name": "Morten Hjulmand"
+   },
+   {
+    "no": "24",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Robin Le Normand"
+   },
+   {
+    "no": "25",
+    "nat": "ESP",
+    "pos": "GK",
+    "name": "Salvi Esquivel"
+   },
+   {
+    "no": "30",
+    "nat": "ESP",
+    "pos": "DF",
+    "name": "Dani Martínez"
+   }
+  ]
+ }
+]

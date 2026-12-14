@@ -60,7 +60,17 @@ GamePage::~GamePage() {
 
 }
 
+bool forceHalftimePage = false; // orden "entretiempo" del modo guion (menutask.cpp): abre el menú aunque juegue la CPU
+
 void GamePage::Process() {
+
+  if (match && forceHalftimePage) {
+    forceHalftimePage = false;
+    Properties properties;
+    properties.Set("nextphase", (int)e_MatchPhase_2ndHalf);
+    CreatePage((int)e_PageID_MatchPhase, properties);
+    return;
+  }
 
   if (Cinematic::TakeTourOver()) { // recorrido del estadio: se sale como al abandonar (ingame.cpp), cerrando esta página y su panel
     this->Exit();

@@ -1319,8 +1319,8 @@ namespace {
     const char *optEs[5], *optEn[5];
   };
   const GfxDetail gfxDetails[] = {
-    { "gfx_render_scale", "Resolución 3D", "3D resolution", 5, { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f },
-      { "50 %", "75 %", "100 %", "125 %", "150 %" }, { "50 %", "75 %", "100 %", "125 %", "150 %" } },
+    { "gfx_render_scale", "Resolución 3D", "3D resolution", 5, { 0.5f, 0.75f, 1.0f, 1.5f, 2.0f },
+      { "50 %", "75 %", "100 %", "150 %", "200 % (4K)" }, { "50 %", "75 %", "100 %", "150 %", "200 % (4K)" } },
     { "gfx_shadow_size", "Sombras", "Shadows", 4, { 0, 1024, 2048, 4096 },
       { "No", "Bajas", "Medias", "Altas" }, { "Off", "Low", "Medium", "High" } },
     { "gfx_shadow_samples", "Borde de sombras", "Shadow edges", 3, { 1, 4, 9 },
@@ -1449,14 +1449,14 @@ GraphicsPage::GraphicsPage(Gui2WindowManager *windowManager, const Gui2PageData 
     "3D a 3/4 de resolución, sombras simples (gráficos integrados).",
     "Resolución completa, sombras y oclusión ambiental.",
     "Sombras suaves y texturas más nítidas (tarjeta gráfica).",
-    "Supersampling hasta ~4K, sombras y césped en alta (gama media).",
+    "Imagen 4K reducida a tu pantalla: bordes limpios, sombras y césped al máximo (tarjeta gráfica buena).",
     "Cada detalle a tu gusto: cambialo con izquierda / derecha." };
   static const char *en[e_Quality_Count + 1] = {
     "3D at half resolution, no shadows or occlusion (office PCs).",
     "3D at 3/4 resolution, simple shadows (integrated graphics).",
     "Full resolution, shadows and ambient occlusion.",
     "Soft shadows and sharper textures (graphics card).",
-    "Supersampling up to ~4K, high-res shadows and pitch (mid-range GPU).",
+    "4K image scaled to your screen: clean edges, max shadows and pitch (good GPU).",
     "Every detail your way: change it with left / right." };
   float textY = 14 + rowsH + 6;
   UiStyle::Text(windowManager, this, "graphics_desc", 11, textY, 2.8, Tr(es[graphicsQuality], en[graphicsQuality]), UiStyle::GOLD);
@@ -1524,8 +1524,8 @@ void GraphicsPage::OnDetail(Gui2Choice *choice, int detail) {
 }
 
 std::string GraphicsPage::QualityName(int quality) {
-  static const char *es[e_Quality_Count + 1] = { "Muy baja", "Baja", "Media", "Alta", "Ultra", "Personalizada" };
-  static const char *en[e_Quality_Count + 1] = { "Very low", "Low", "Medium", "High", "Ultra", "Custom" };
+  static const char *es[e_Quality_Count + 1] = { "Muy baja", "Baja", "Media", "Alta", "Ultra 4K", "Personalizada" };
+  static const char *en[e_Quality_Count + 1] = { "Very low", "Low", "Medium", "High", "Ultra 4K", "Custom" };
   quality = std::min(std::max(quality, 0), (int)e_Quality_Custom);
   return Tr(es[quality], en[quality]);
 }

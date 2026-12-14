@@ -17,6 +17,8 @@ MatchData::MatchData(int team1DatabaseID, int team2DatabaseID) {
   shots[0] = 0;
   shots[1] = 0;
 
+  for (int s = 0; s < e_Stat_Count; s++) stats[s][0] = stats[s][1] = 0;
+
   possession60seconds = 0.0f;
 }
 

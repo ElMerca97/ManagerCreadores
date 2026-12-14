@@ -34,7 +34,12 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   float side = px * 100.0f / std::max(pw, 1);
   UiStyle::Image(windowManager, this, "ingame_dim", -side, 0, 100 + side * 2, 100, "media/menu/ui/dim.png");
   UiStyle::Panel(windowManager, this, "ingame_panel", 31, 10, 38, 80);
-  Gui2Caption *title = UiStyle::Text(windowManager, this, "ingame_title", 0, 13, 5, Tr("Pausa", "Paused"), UiStyle::GOLD);
+  // con dos jugadores, de quién es la pausa: los cambios y las tácticas son de ese equipo
+  bool twoPlayers = false;
+  for (const SideSelection &s : GetMenuTask()->GetControllerSetup()) twoPlayers |= s.side != 0 && (s.side > 0 ? 1 : 0) != teamID;
+  std::string pauseTitle = Tr("Pausa", "Paused");
+  if (twoPlayers && !MatchBridge::Active()) pauseTitle += "  ·  " + GetGameTask()->GetMatch()->GetTeam(teamID)->GetTeamData()->GetShortName();
+  Gui2Caption *title = UiStyle::Text(windowManager, this, "ingame_title", 0, 13, 5, pauseTitle, UiStyle::GOLD);
   title->SetPosition(50 - title->GetTextWidthPercent() * 0.5f, 13);
   Match *match = GetGameTask()->GetMatch();
   std::string score = match->GetTeam(0)->GetTeamData()->GetShortName() + "  " + int_to_str(match->GetScore(0)) + " - " + int_to_str(match->GetScore(1)) + "  " + match->GetTeam(1)->GetTeamData()->GetShortName();

@@ -204,10 +204,11 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   std::string stadium = GetConfiguration()->Get("match_stadium", "bombonera");
   if (!Career::MatchStadium().empty()) stadium = Career::MatchStadium(); // carrera: la cancha del club de local, la del rival de visitante
   if (!std::ifstream("media/objects/stadiums/" + stadium + "/" + stadium + ".ase").good()) stadium = "bombonera";
-  const bool custom = std::ifstream("media/objects/stadiums/" + stadium + "/" + stadium + ".ase").good();
-  stadiumDir = custom ? "media/objects/stadiums/" + stadium : "";
+  // "test" es el estadio original del juego (110 x 72 m): en F8 se achica entero, en F11 va tal cual
+  const bool custom = stadium != "test" && std::ifstream("media/objects/stadiums/" + stadium + "/" + stadium + ".ase").good();
+  stadiumDir = custom && !matchF11 ? "media/objects/stadiums/" + stadium : ""; // F11: el túnel y los hinchas del intro quedan fuera de lugar
   if (!SuperDebug()) {
-    tmpStadiumNode = loader.LoadObject(GetScene3D(), custom ? stadiumDir + "/" + stadium + ".object" : "media/objects/stadiums/test/test.object");
+    tmpStadiumNode = loader.LoadObject(GetScene3D(), custom ? "media/objects/stadiums/" + stadium + "/" + stadium + ".object" : "media/objects/stadiums/test/test.object");
     RandomizeAdboards(tmpStadiumNode);
   }
   if (SuperDebug()) tmpStadiumNode = loader.LoadObject(GetScene3D(), "media/objects/stadiums/test/pitchonly.object");
@@ -220,13 +221,15 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   stadiumNode = boost::intrusive_ptr<Node>(new Node("stadium"));
 
   // F8: el estadio está modelado para la cancha grande; se escala entero para rodear la de 60 x 40 m
+  // F11 en un estadio hecho para F8: se estira a lo largo y a lo ancho (no en altura) hasta rodear la cancha grande
   const float stadiumScale = custom ? 1.0f : pitchHalfW / origPitchHalfW;
+  const Vector3 stadiumScaleXYZ = custom && matchF11 ? Vector3(pitchFullHalfW / 33.0f, pitchFullHalfH / 22.5f, 1.0f) : Vector3(stadiumScale);
   std::list < boost::intrusive_ptr<Geometry> >::iterator iter = stadiumGeoms.begin();
   while (iter != stadiumGeoms.end()) {
     std::vector < MaterializedTriangleMesh > &stadiumMesh = (*iter)->GetGeometryData()->GetResource()->GetTriangleMeshesRef();
     for (unsigned int m = 0; m < stadiumMesh.size(); m++) {
       int n = stadiumMesh.at(m).verticesDataSize / GetTriangleMeshElementCount();
-      for (int i = 0; i < n; i++) stadiumMesh.at(m).vertices[i] *= stadiumScale;
+      for (int i = 0; i < n; i++) stadiumMesh.at(m).vertices[i] *= stadiumScaleXYZ.coords[i % 3];
     }
     iter++;
   }

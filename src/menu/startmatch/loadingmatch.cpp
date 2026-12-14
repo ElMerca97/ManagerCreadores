@@ -10,12 +10,17 @@
 
 using namespace blunted;
 
+bool nextMatchF11 = false; // lo marca MatchOptionsPage (partido rápido); carrera, leyenda y el resto juegan F8
+
 LoadingMatchPage::LoadingMatchPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
 
   Gui2Image *loading = new Gui2Image(windowManager, "image_main_loading", 0, 0, 100, 100);
   loading->LoadImage("media/menu/main/loading01.png");
   this->AddView(loading);
   loading->Show();
+
+  SetMatchFormat(nextMatchF11); // antes de MatchData: TeamData arma la formación según la modalidad
+  nextMatchF11 = false;
 
   // logos
   MatchData *matchData = new MatchData(GetMenuTask()->GetTeamID(0), GetMenuTask()->GetTeamID(1));
@@ -48,7 +53,7 @@ LoadingMatchPage::LoadingMatchPage(Gui2WindowManager *windowManager, const Gui2P
 
   this->Show();
 
-  GetMenuTask()->SetActiveJoystickID(0);
+  GetMenuTask()->SetActiveJoystickID(-2); // pausa, entretiempo y cambios: los maneja cualquier mando, no solo el del jugador 1
   GetMenuTask()->EnableKeyboard();
   windowManager->GetPagePath()->Clear();
 

@@ -157,6 +157,8 @@ MenuTask::~MenuTask() {
   if (Verbose()) printf("done\n");
 }
 
+extern bool forceHalftimePage; // ingame/gamepage.cpp
+
 // Modo guion para probar sin nadie delante: CREADORES_SCRIPT=<archivo>, una orden por línea:
 //   wait <ms> · key <tecla SDL: Return, Escape, Down, F2, 3...> · down/up <tecla> · type <texto> · shot <ruta.bmp> · log <texto> · quit
 //   girar <grados|libre> · kit <0|1|2> (vista previa del editor) · drill <0 penales|1 tiros libres|2 córners> (antes de empezar el partido)
@@ -256,6 +258,8 @@ namespace {
       for (int i = atoi(arg.c_str()); i > 0 && Career::IsActive() && !Career::SeasonOver(); i--) Career::SimulateMatchday();
     }
     else if (cmd == "temporada" && Career::IsActive()) Career::NewSeason();
+    else if (cmd == "entretiempo") forceHalftimePage = true; // ingame/gamepage.cpp
+    else if (cmd == "f11") GetConfiguration()->Set("match_format", 11); // las opciones del partido arrancan en Fútbol 11
     else if (cmd == "log") Log(e_Notice, "script", "log", arg);
     else if (cmd == "quit") EnvironmentManager::GetInstance().SignalQuit();
     else Log(e_Warning, "script", "run", "orden desconocida: " + line);
