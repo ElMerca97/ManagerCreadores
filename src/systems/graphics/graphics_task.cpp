@@ -88,7 +88,6 @@ namespace blunted {
 
 
   void GraphicsTask::GetPhase() {
-
     boost::mutex::scoped_lock getPhaseLock(graphicsSystem->getPhaseMutex);
 
     TaskManager *taskManager = TaskManager::GetInstancePtr();
@@ -161,7 +160,6 @@ namespace blunted {
     // render the Overlay2D queue
     boost::intrusive_ptr<Renderer3DMessage_RenderOverlay2D> renderOverlay2D(new Renderer3DMessage_RenderOverlay2D(graphicsSystem->GetOverlay2DQueue()));
     renderer3D->messageQueue.PushMessage(renderOverlay2D, true);
-
   }
 
   void GraphicsTask::PutPhase() {
@@ -190,6 +188,16 @@ namespace blunted {
       if (frameTimes_ms->size() > 100) frameTimes_ms->pop_front();
       frameTimes_ms.Unlock();
       lastSwapTime_ms.SetData(readyTime_ms);
+
+      // FPS en el log cada ~10 s, para medir el rendimiento en PCs flojas
+      static int fpsFrames = 0;
+      static unsigned long fpsStart_ms = readyTime_ms;
+      static const int fpsEvery = getenv("CREADORES_FPS_FRAMES") ? atoi(getenv("CREADORES_FPS_FRAMES")) : 300; // para medir: muestras más seguidas
+      if (++fpsFrames >= fpsEvery || readyTime_ms - fpsStart_ms > 10000) {
+        if (readyTime_ms > fpsStart_ms) Log(e_Notice, "GraphicsTask", "FPS", real_to_str(fpsFrames * 1000.0f / (readyTime_ms - fpsStart_ms)));
+        fpsFrames = 0;
+        fpsStart_ms = readyTime_ms;
+      }
     }
 
 

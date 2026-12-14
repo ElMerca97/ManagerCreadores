@@ -27,6 +27,7 @@
 #include "../misc/hungarian.h"
 
 #include "../main.hpp"
+#include "../menu/teamroles.hpp"
 
 bool ReverseSortTacticalOpponentInfo(const TacticalOpponentInfo &a, const TacticalOpponentInfo &b) {
   return a.dangerFactor > b.dangerFactor;
@@ -667,6 +668,24 @@ void TeamAIController::ApplyOffsideTrap(Vector3 &position) const {
 
 }
 
+// el pateador que eligió el usuario en el editor (menu/teamroles.hpp), si está en cancha; 0 = el más cercano, como siempre
+Player *TeamAIController::RoleTaker(e_SetPiece setPiece) {
+  Vector3 ball = team->GetMatch()->GetBall()->Predict(0).Get2D();
+  float side = team->GetSide(); // se ataca hacia -side en x
+  std::string role;
+  if (setPiece == e_SetPiece_Penalty) role = "penalty";
+  else if (setPiece == e_SetPiece_FreeKick && ball.coords[0] * -side > 0) role = "freekick"; // en campo rival; atrás saca el más cercano
+  // mirando al arco rival (hacia -side en x, z arriba) la izquierda es y * side < 0
+  else if (setPiece == e_SetPiece_Corner) role = ball.coords[1] * side < 0 ? "corner_left" : "corner_right";
+  if (role.empty()) return 0;
+  int id = TeamRoles::Get(team->GetTeamData()->GetDatabaseID(), role);
+  if (!id) return 0;
+  std::vector<Player*> players;
+  team->GetActivePlayers(players);
+  for (Player *p : players) if (p->GetPlayerData()->GetDatabaseID() == id) { Log(e_Notice, "TeamAIController", "RoleTaker", role + ": jugador " + int_to_str(id)); return p; }
+  return 0; // expulsado, cambiado o en el banco
+}
+
 void TeamAIController::PrepareSetPiece(e_SetPiece setPiece, int takerTeamID) {
   setPieceType = setPiece;
 
@@ -890,7 +909,8 @@ void TeamAIController::PrepareSetPiece(e_SetPiece setPiece, int takerTeamID) {
   }
 
   if (isTakerTeam) {
-    taker = AI_GetClosestPlayer(team, match->GetBall()->Predict(0).Get2D(), false);
+    taker = forcedTaker && forcedTaker->IsActive() ? forcedTaker : RoleTaker(setPiece);
+    if (!taker) taker = AI_GetClosestPlayer(team, match->GetBall()->Predict(0).Get2D(), false);
 
     if (setPiece == e_SetPiece_ThrowIn || setPiece == e_SetPiece_KickOff) {
       taker->ResetPosition(match->GetBall()->Predict(0).Get2D() + match->GetBall()->Predict(0).Get2D().GetNormalized(Vector3(0, -team->GetSide(), 0)) * 0.3f, match->GetBall()->Predict(0).Get2D());

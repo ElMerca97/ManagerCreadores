@@ -3,6 +3,9 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "iconselector.hpp"
+#include "button.hpp"
+
+#include <algorithm>
 
 #include "../windowmanager.hpp"
 
@@ -81,7 +84,7 @@ namespace blunted {
 
     int x, y, w, h;
     windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
-    image->DrawRectangle(0, 0, w, h, windowManager->GetStyle()->GetColor(e_DecorationType_Bright2), alpha);
+    DrawMenuTile(image, w, h, alpha / 200.0f, windowManager->GetStyle()->GetColor(e_DecorationType_Bright2)); // estilo del inicio
     image->OnChange();
 
     // calculate sizes and positions for each entry
@@ -94,7 +97,9 @@ namespace blunted {
         float height = 10.0 * size;
         xpos += sin(position) * width_percent * 0.4;
         // only resize internals, for speed (no texture recreate)
-        entries.at(i).icon->SetPosition(xpos - 8.0 * 0.5, height_percent * 0.5 - 10.0 * 0.5);
+        float iw, ih; // el escudo ya tiene su tamaño (LoadLogo): centrado
+        entries.at(i).icon->GetSize(iw, ih);
+        entries.at(i).icon->SetPosition(xpos - iw * 0.5, (2.8f + height_percent * 0.83f) * 0.5f - ih * 0.5);
         entries.at(i).icon->SetZoom(size, size);
       } else {
         entries.at(i).icon->SetPosition(100, 100);
@@ -127,7 +132,8 @@ namespace blunted {
     entry.caption = caption;
     entry.id = id;
     entry.icon = new Gui2Image(windowManager, name + "_entry_" + id, 0, 0, 8, 10);
-    entry.icon->LoadImage(imageFile);
+    // un 25% más grande, salvo que no quepa entre el título (arriba) y el nombre (abajo)
+    entry.icon->LoadLogo(imageFile, std::min(1.25f, (height_percent * 0.83f - 2.8f) / 10.0f));
     AddView(entry.icon);
     entry.icon->Show();
     entries.push_back(entry);

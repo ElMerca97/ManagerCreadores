@@ -11,6 +11,10 @@
 #include "AIsupport/AIfunctions.hpp"
 
 #include "../main.hpp"
+#include "../menu/matchbridge.hpp"
+#include "../menu/career.hpp"
+#include "drill.hpp"
+#include "lang.hpp"
 
 Referee::Referee(Match *match) : match(match) {
   buffer.desiredSetPiece = e_SetPiece_KickOff;
@@ -30,7 +34,7 @@ Referee::Referee(Match *match) : match(match) {
   foul.hasBeenProcessed = true;
 
   afterSetPieceRelaxTime_ms = 0;
-
+  Drill::Reset();
 
   // whistle
 
@@ -72,20 +76,28 @@ void Referee::Process() {
 
     Vector3 ballPos = match->GetBall()->Predict(0);
 
+    // entrenamiento: si la jugada no terminó sola (atajada, rebote), pasar a la siguiente
+    if (!buffer.active && Drill::TimedOut(match->GetActualTime_ms())) {
+      match->StopPlay();
+      buffer.stopTime = match->GetActualTime_ms();
+      buffer.prepareTime = match->GetActualTime_ms() + 1500;
+      buffer.startTime = buffer.prepareTime + 2000;
+      buffer.endPhase = false;
+      buffer.active = true;
+      return;
+    }
 
     // some phase is over :[
 
-    if (((match->GetMatchPhase() == e_MatchPhase_1stHalf && match->GetMatchTime_ms() > 2700000) ||
-         (match->GetMatchPhase() == e_MatchPhase_2ndHalf && match->GetMatchTime_ms() > 5400000) ||
-         (match->GetMatchPhase() == e_MatchPhase_1stExtraTime && match->GetMatchTime_ms() > 6300000) ||
-         (match->GetMatchPhase() == e_MatchPhase_2ndExtraTime && match->GetMatchTime_ms() > 7200000)) &&
-        ballPos.coords[0] < 10 && ballPos.coords[0] > -10) {
+    // se termina al cumplirse el agregado, esté donde esté la pelota (antes esperaba a que pasara por el medio y podía irse al 106')
+    if (match->GetAddedMinutes() > 0 && match->PhaseEnd_ms() && match->GetMatchTime_ms() > match->PhaseEnd_ms()) {
 
       foul.advantage = false;
       if (!CheckFoul()) {
 
         match->StopPlay();
         whistle[3]->SetGain(0.3 * GetConfiguration()->GetReal("audio_volume", 0.5));
+        Recorder::Event("silbato_final");
         whistle[3]->Poke(e_SystemType_Audio);
 
         buffer.desiredSetPiece = e_SetPiece_KickOff;
@@ -192,6 +204,7 @@ void Referee::Process() {
 
       if (buffer.stopTime + 300 == match->GetActualTime_ms() && buffer.endPhase == false && buffer.desiredSetPiece != e_SetPiece_KickOff) {
         whistle[1]->SetGain(0.3 * GetConfiguration()->GetReal("audio_volume", 0.5));
+        Recorder::Event("silbato");
         whistle[1]->Poke(e_SystemType_Audio);
       }
 
@@ -203,7 +216,11 @@ void Referee::Process() {
           } else {
             // game over conditions
             if (match->GetMatchPhase() == e_MatchPhase_1stExtraTime) {
-              if (match->GetScore(0) != match->GetScore(1)) {
+              // partido de liga de ManagerCreadores_Final: el empate vale, termina al final del segundo tiempo
+              // shortcut: sin prórroga ni penales en modo partido; si Final juega copas, leer la regla del MatchInput
+              // como en el FIFA/PES: el empate vale en amistosos, ligas y Ser Leyenda; sólo las eliminatorias de la carrera van a prórroga
+              bool needsWinner = Career::IsActive() && Career::PendingUserMatch() >= 0 && Career::PendingKnockout();
+              if (match->GetScore(0) != match->GetScore(1) || MatchBridge::Active() || !needsWinner) {
                 match->GameOver();
                 return;
               }
@@ -217,12 +234,17 @@ void Referee::Process() {
           buffer.endPhase = false;
         }
 
+        if (Drill::Active() != Drill::None && !Drill::Next(match, buffer.desiredSetPiece, buffer.restartPos, buffer.teamID)) {
+          match->GameOver();
+          return;
+        }
         PrepareSetPiece(buffer.desiredSetPiece);
       }
 
       if (buffer.startTime == match->GetActualTime_ms()) {
         // blow whistle and wait for set piece taker to touch the ball
         whistle[1]->SetGain(0.3 * GetConfiguration()->GetReal("audio_volume", 0.5));
+        Recorder::Event("silbato");
         whistle[1]->Poke(e_SystemType_Audio);
         match->StartPlay();
         match->StartSetPiece();
@@ -235,6 +257,7 @@ void Referee::Process() {
     if (buffer.taker->TouchAnim() && !buffer.taker->TouchPending()) {
       buffer.active = false;
       match->StopSetPiece();
+      Drill::Taken(match->GetActualTime_ms());
       match->GetTeam(0)->GetController()->PrepareSetPiece(e_SetPiece_None);
       match->GetTeam(1)->GetController()->PrepareSetPiece(e_SetPiece_None);
       afterSetPieceRelaxTime_ms = 400;
@@ -289,7 +312,7 @@ void Referee::BallTouched() {
           buffer.restartPos = playerIter->second;
           buffer.teamID = abs(lastTouchTeamID - 1);
           buffer.active = true;
-          match->SpamMessage("offside!");
+          match->SpamMessage(Tr("¡Fuera de juego!", "Offside!"));
           break;
         } else break;
       }
@@ -426,16 +449,15 @@ bool Referee::CheckFoul() {
     }
     buffer.teamID = foul.foulVictim->GetTeam()->GetID();
     buffer.active = true;
-    std::string spamMessage = "foul!";
     if (foul.foulType == 2) {
-      spamMessage.append(" yellow card");
       foul.foulPlayer->GiveYellowCard(match->GetActualTime_ms() + 6000); // need to find out proper moment
     }
     if (foul.foulType == 3) {
-      spamMessage.append(" red card!!!");
       foul.foulPlayer->GiveRedCard(match->GetActualTime_ms() + 6000); // need to find out proper moment
     }
-    match->SpamMessage(spamMessage);
+    // sin textos de falta: con tarjeta sale el cartel con la carta del jugador (menu/ingame/scoreboard.cpp)
+    if (foul.foulType >= 2) { void ShowFoulCard(int, int, bool); ShowFoulCard(foul.foulPlayer->GetPlayerData()->GetDatabaseID(), foul.foulPlayer->GetTeam()->GetSide(), foul.foulType == 3); }
+    else if (buffer.desiredSetPiece == e_SetPiece_Penalty) match->SpamMessage(Tr("¡Penal!", "Penalty!"));
 
     foul.hasBeenProcessed = true;
 
@@ -443,4 +465,22 @@ bool Referee::CheckFoul() {
   }
 
   return false;
+}
+
+void Referee::ForceSetPiece(e_SetPiece setPiece, const Vector3 &restartPos, int teamID, int prepareDelay_ms) {
+  if (match->IsInSetPiece()) match->StopSetPiece();
+  if (match->IsInPlay()) match->StopPlay();
+  foul.foulPlayer = 0;
+  foul.foulType = 0;
+  foul.advantage = false;
+  offsidePlayers.clear();
+  unsigned long now = match->GetActualTime_ms();
+  buffer.desiredSetPiece = setPiece;
+  buffer.stopTime = now;
+  buffer.prepareTime = now + std::max(10, prepareDelay_ms / 10 * 10); // Process compara con ==, en pasos de 10 ms
+  buffer.startTime = buffer.prepareTime + 2000;
+  buffer.restartPos = restartPos;
+  buffer.teamID = teamID;
+  buffer.endPhase = false;
+  buffer.active = true;
 }

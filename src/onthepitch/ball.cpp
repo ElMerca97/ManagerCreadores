@@ -322,6 +322,7 @@ BallSpatialInfo Ball::CalculatePrediction() {
       }
 
       if (woodwork) {
+        Recorder::Event("palo", clamp(momentumPredict.GetLength() * 0.05f, 0.01f, 1.0f));
         goalpostsound->SetGain(clamp(momentumPredict.GetLength() * 0.05f, 0.01f, 1.0f) * 0.5f * GetConfiguration()->GetReal("audio_volume", 0.5f));
         goalpostsound->Poke(e_SystemType_Audio);
       }
@@ -551,6 +552,7 @@ Vector3 Ball::GetAveragePosition(unsigned int duration_ms) const {
 }
 
 void Ball::TriggerBallTouchSound(float gain) {
+  Recorder::Event("toque", gain);
   float finalGain = gain * 0.6f * GetConfiguration()->GetReal("audio_volume", 0.5f);
   if (finalGain > 0.01f) {
     sound->SetPitch(0.9f + random(0.0f, 0.2f));

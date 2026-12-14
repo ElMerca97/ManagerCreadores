@@ -3,8 +3,13 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "gamepage.hpp"
+#include "../../lang.hpp"
 
 #include "../pagefactory.hpp"
+#include "../matchbridge.hpp"
+#include "../career.hpp"
+#include "../legend.hpp"
+#include "../gameplan.hpp"
 
 #include "main.hpp"
 
@@ -13,18 +18,20 @@
 #include "gameover.hpp"
 
 #include "../../onthepitch/match.hpp"
+#include "../../onthepitch/cinematic.hpp"
 
 using namespace blunted;
 
-GamePage::GamePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData), match(0) {
+GamePage::GamePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData), match(0), bench(0) {
 
-  Gui2Caption *betaSign = new Gui2Caption(windowManager, "caption_betasign", 0, 0, 0, 2, "gameplay football public beta 2 v0.2");
+  Gui2Caption *betaSign = new Gui2Caption(windowManager, "caption_betasign", 0, 0, 0, 2, Tr("ManagerCreadores - basado en Gameplay Football", "ManagerCreadores - based on Gameplay Football"));
   betaSign->SetColor(Vector3(180, 180, 180));
   betaSign->SetTransparency(0.3f);
   this->AddView(betaSign);
   float w = betaSign->GetTextWidthPercent();
   betaSign->SetPosition(50 - w * 0.5f, 97.0f);
   betaSign->Show();
+  if (Cinematic::Enabled()) betaSign->Hide(); // el video de presentación va limpio
 
   this->Show();
 
@@ -55,6 +62,13 @@ GamePage::~GamePage() {
 
 void GamePage::Process() {
 
+  if (Cinematic::TakeTourOver()) { // recorrido del estadio: se sale como al abandonar (ingame.cpp), cerrando esta página y su panel
+    this->Exit();
+    GetMenuTask()->SetMenuAction(e_MenuAction_Menu);
+    delete this;
+    return;
+  }
+
   if (!match) {
     GetGameTask()->matchLifetimeMutex.lock();
     if (GetGameTask()->GetMatch() != 0) {
@@ -72,6 +86,17 @@ void GamePage::Process() {
     GetGameTask()->matchLifetimeMutex.unlock();
   }
 
+  if (match && !bench && !Cinematic::Enabled() && !Cinematic::Touring()) {
+    int team = BenchPanel::BenchTeam();
+    if (team >= 0) {
+      bench = new BenchPanel(windowManager, match, team);
+      this->AddView(bench);
+    }
+  }
+
+  if (match && !bench && Legend::MatchPending()) MatchRatingsTick(match); // sin panel del banco: la nota de la leyenda se cuenta igual
+
+  Gui2Page::Process();
 }
 
 void GamePage::GoShortReplayPage() {
@@ -96,6 +121,14 @@ void GamePage::GoExtendedReplayPage() {
 
 void GamePage::GoMatchPhasePage() {
 
+  // mirando desde el banco nadie toca "empezar segundo tiempo": el partido sigue solo
+  if (MatchBridge::Active() && !MatchBridge::UserControls()) return;
+  if (Career::IsActive()) { // carrera dirigida desde el banco: tampoco hay a quién esperar
+    bool controlled = false;
+    for (const SideSelection &side : GetMenuTask()->GetControllerSetup()) controlled |= side.side != 0;
+    if (!controlled) return;
+  }
+
   e_MatchPhase nextPhase = match->GetMatchPhase();
 
   Properties properties;
@@ -117,6 +150,8 @@ void GamePage::ProcessWindowingEvent(WindowingEvent *event) {
 }
 
 void GamePage::ProcessKeyboardEvent(KeyboardEvent *event) {
+
+  if (Cinematic::Touring() && (event->GetKeyOnce(SDLK_ESCAPE) || event->GetKeyOnce(SDLK_RETURN))) { Cinematic::EndTour(); return; } // recorrido del estadio: volver
 
   if (event->GetKeyOnce(SDLK_ESCAPE)) {
 

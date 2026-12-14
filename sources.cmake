@@ -312,6 +312,7 @@ set(UTILS_GUI2_HEADERS
 
 set(UTILS_GUI2_WIDGETS_HEADERS
         src/utils/gui2/widgets/slider.hpp
+        src/utils/gui2/widgets/choice.hpp
         src/utils/gui2/widgets/image.hpp
         src/utils/gui2/widgets/dialog.hpp
         src/utils/gui2/widgets/editline.hpp
@@ -345,6 +346,7 @@ set(UTILS_GUI2_SOURCES
         src/utils/gui2/widgets/capturekey.cpp
         src/utils/gui2/widgets/text.cpp
         src/utils/gui2/widgets/slider.cpp
+        src/utils/gui2/widgets/choice.cpp
         src/utils/gui2/widgets/dialog.cpp
         src/utils/gui2/widgets/pulldown.cpp
         src/utils/gui2/events.cpp
@@ -410,6 +412,7 @@ set(GAME_HEADERS
    src/onthepitch/humangamer.hpp
    src/onthepitch/officials.hpp
    src/onthepitch/player/humanoid/humanoidbase.hpp
+   src/onthepitch/player/humanoid/cara.hpp
    src/onthepitch/player/humanoid/humanoid.hpp
    src/onthepitch/player/humanoid/animcollection.hpp
    src/onthepitch/player/humanoid/humanoid_utils.hpp
@@ -428,6 +431,7 @@ set(GAME_HEADERS
    src/onthepitch/player/controller/strategies/offtheball/goalie_default.hpp
    src/onthepitch/player/controller/refereecontroller.hpp
    src/onthepitch/referee.hpp
+   src/onthepitch/drill.hpp
    src/onthepitch/ball.hpp
    src/onthepitch/team.hpp
    src/onthepitch/match.hpp
@@ -442,6 +446,7 @@ set(GAME_SOURCES
    src/onthepitch/player/humanoid/humanoid_utils.cpp
    src/onthepitch/player/humanoid/animcollection.cpp
    src/onthepitch/player/humanoid/humanoidbase.cpp
+   src/onthepitch/player/humanoid/cara.cpp
    src/onthepitch/player/humanoid/humanoid.cpp
    src/onthepitch/player/playerofficial.cpp
    src/onthepitch/player/player.cpp
@@ -461,6 +466,12 @@ set(GAME_SOURCES
    src/onthepitch/ball.cpp
    src/onthepitch/match.cpp
    src/onthepitch/referee.cpp
+   src/onthepitch/drill.cpp
+   src/onthepitch/aim.cpp
+   src/onthepitch/intro.cpp
+   src/onthepitch/cinematic.cpp
+   src/onthepitch/goalcard.cpp
+   src/onthepitch/hinchada.cpp
    src/onthepitch/AIsupport/mentalimage.cpp
    src/onthepitch/AIsupport/AIfunctions.cpp
    src/onthepitch/proceduralpitch.cpp
@@ -493,6 +504,8 @@ set(MENU_HEADERS
    src/menu/pagefactory.hpp
    src/menu/widgets/gameplansubmenu.hpp
    src/menu/widgets/planmap.hpp
+   src/menu/widgets/playercard.hpp
+   src/menu/editor.hpp
    src/menu/startmatch/matchoptions.hpp
    src/menu/startmatch/loadingmatch.hpp
    src/menu/startmatch/teamselect.hpp
@@ -500,9 +513,17 @@ set(MENU_HEADERS
    src/menu/settings.hpp
    src/menu/controllerselect.hpp
    src/menu/mainmenu.hpp
+   src/menu/introvideo.hpp
+   src/menu/music.hpp
    src/menu/menuscene.hpp
-   src/menu/visualoptions.hpp
+   src/menu/playerpreview.hpp
+   src/menu/uistyle.hpp
    src/menu/credits.hpp
+   src/menu/career.hpp
+   src/menu/matchbridge.hpp
+   src/menu/careerpages.hpp
+   src/menu/legend.hpp
+   src/menu/legendpages.hpp
    src/menu/ingame/phasemenu.hpp
    src/menu/ingame/replaymenu.hpp
    src/menu/ingame/tacticsdebug.hpp
@@ -516,6 +537,11 @@ set(MENU_HEADERS
 
 set(MENU_SOURCES
    src/menu/credits.cpp
+   src/menu/career.cpp
+   src/menu/matchbridge.cpp
+   src/menu/careerpages.cpp
+   src/menu/legend.cpp
+   src/menu/legendpages.cpp
    src/menu/league/league_system.cpp
    src/menu/league/league_team.cpp
    src/menu/league/league_management.cpp
@@ -526,17 +552,22 @@ set(MENU_SOURCES
    src/menu/league/league_standings.cpp
    src/menu/gameplan.cpp
    src/menu/widgets/planmap.cpp
+   src/menu/widgets/playercard.cpp
+   src/menu/editor.cpp
    src/menu/widgets/gameplansubmenu.cpp
    src/menu/startmatch/teamselect.cpp
    src/menu/startmatch/loadingmatch.cpp
    src/menu/startmatch/matchoptions.cpp
-   src/menu/visualoptions.cpp
    src/menu/pagefactory.cpp
    src/menu/menutask.cpp
    src/menu/cameramenu.cpp
    src/menu/menuscene.cpp
+   src/menu/playerpreview.cpp
+   src/menu/uistyle.cpp
    src/menu/controllerselect.cpp
    src/menu/mainmenu.cpp
+   src/menu/introvideo.cpp
+   src/menu/music.cpp
    src/menu/ingame/radar.cpp
    src/menu/ingame/tacticsdebug.cpp
    src/menu/ingame/gamepage.cpp
@@ -545,6 +576,7 @@ set(MENU_SOURCES
    src/menu/ingame/phasemenu.cpp
    src/menu/ingame/ingame.cpp
    src/menu/ingame/scoreboard.cpp
+   src/menu/ingame/matchhud.cpp
    src/menu/ingame/playerhud.cpp
    src/menu/settings.cpp
 )

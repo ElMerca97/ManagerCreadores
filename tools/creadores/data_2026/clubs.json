@@ -1,0 +1,69 @@
+{
+ "version": 2,
+ "clubs": [
+  {
+   "id": "maldonado_creadores",
+   "name": "Maldonado Creadores",
+   "short_name": "MAL",
+   "primary_color": "#141418",
+   "secondary_color": "#d4a73a",
+   "accent_color": "#f0cd72",
+   "ai_formation": "2-3-1",
+   "ai_tactics": {
+    "style": "balanced",
+    "pressing": "medium",
+    "attack_width": "both",
+    "tempo": "normal",
+    "defensive_line": "medium"
+   }
+  },
+  {
+   "id": "club_moda",
+   "name": "Club Moda",
+   "short_name": "MOD",
+   "primary_color": "#151515",
+   "secondary_color": "#ff2d8a",
+   "accent_color": "#ff7ab8",
+   "ai_formation": "2-2-2",
+   "ai_tactics": {
+    "style": "possession",
+    "pressing": "medium",
+    "attack_width": "both",
+    "tempo": "normal",
+    "defensive_line": "medium"
+   }
+  },
+  {
+   "id": "ferrocarril",
+   "name": "Ferrocarril",
+   "short_name": "FER",
+   "primary_color": "#1f9e2f",
+   "secondary_color": "#ffffff",
+   "accent_color": "#7dff4f",
+   "ai_formation": "3-2-1",
+   "ai_tactics": {
+    "style": "direct",
+    "pressing": "high",
+    "attack_width": "both",
+    "tempo": "fast",
+    "defensive_line": "medium"
+   }
+  },
+  {
+   "id": "garra_futbol",
+   "name": "Garra Fútbol",
+   "short_name": "GAR",
+   "primary_color": "#c8102e",
+   "secondary_color": "#ffffff",
+   "accent_color": "#111111",
+   "ai_formation": "3-1-2",
+   "ai_tactics": {
+    "style": "counter",
+    "pressing": "high",
+    "attack_width": "wings",
+    "tempo": "fast",
+    "defensive_line": "low"
+   }
+  }
+ ]
+}

@@ -3,6 +3,7 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "match.hpp"
+#include <fstream>
 
 #include "../main.hpp"
 
@@ -25,11 +26,29 @@
 
 #include "menu/pagefactory.hpp"
 #include "menu/startmatch/loadingmatch.hpp"
+#include "menu/matchbridge.hpp"
+#include "menu/career.hpp"
+#include "menu/legend.hpp"
+#include "menu/ingame/matchhud.hpp"
+#include "aim.hpp"
+#include "intro.hpp"
+#include "cinematic.hpp"
+#include "goalcard.hpp"
+#include "hinchada.hpp"
+#include "lang.hpp"
+
+extern int creadoresMouseWheel; // vueltas de la rueda del ratón, las suma UserEventManager
+extern int creadoresSpeed;      // velocidad x1..x16 (teclas 1-5), gametask.cpp
 
 const unsigned int replaySize_ms = 10000;
 const unsigned int camPosSize = 150;//180; //130
 
+// goles del partido para la pantalla final ("Apellido 23'"), por equipo
+namespace { std::vector<std::string> goalLog[2]; }
+const std::vector<std::string> &MatchGoalLog(int team) { return goalLog[team & 1]; }
+
 Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) : matchData(matchData), controllers(controllers) {
+  goalLog[0].clear(); goalLog[1].clear();
 
   Log(e_Notice, "Match", "Match", "Starting Match");
 
@@ -65,6 +84,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   dynamicNode->AddObject(GetRedDebugPilon());
   dynamicNode->AddObject(GetSmallDebugCircle1());
   dynamicNode->AddObject(GetSmallDebugCircle2());
+  Aim::Attach(this);
   dynamicNode->AddObject(GetLargeDebugCircle());
 
 
@@ -147,6 +167,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   officials = new Officials(this, fullbodyNode, colorCoords, kit, anims);
 
   dynamicNode->AddObject(officials->GetYellowCardGeom());
+  { boost::intrusive_ptr<Geometry> OfficialsPhone(); if (OfficialsPhone()) dynamicNode->AddObject(OfficialsPhone()); } // sólo con el DT (carrera)
   dynamicNode->AddObject(officials->GetRedCardGeom());
 
 
@@ -177,8 +198,15 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   Log(e_Notice, "Match", "Match", "Loading stadium");
 
   boost::intrusive_ptr<Node> tmpStadiumNode;
+  // estadios hechos a medida de la cancha de 60 x 40 (tools/blender/bombonera_gf.py, siglo_gf.py), el que se eligió en
+  // las opciones del partido; si falta, la Bombonera, y si tampoco está, el viejo
+  std::string stadium = GetConfiguration()->Get("match_stadium", "bombonera");
+  if (!Career::MatchStadium().empty()) stadium = Career::MatchStadium(); // carrera: la cancha del club de local, la del rival de visitante
+  if (!std::ifstream("media/objects/stadiums/" + stadium + "/" + stadium + ".ase").good()) stadium = "bombonera";
+  const bool custom = std::ifstream("media/objects/stadiums/" + stadium + "/" + stadium + ".ase").good();
+  stadiumDir = custom ? "media/objects/stadiums/" + stadium : "";
   if (!SuperDebug()) {
-    tmpStadiumNode = loader.LoadObject(GetScene3D(), "media/objects/stadiums/test/test.object");
+    tmpStadiumNode = loader.LoadObject(GetScene3D(), custom ? stadiumDir + "/" + stadium + ".object" : "media/objects/stadiums/test/test.object");
     RandomizeAdboards(tmpStadiumNode);
   }
   if (SuperDebug()) tmpStadiumNode = loader.LoadObject(GetScene3D(), "media/objects/stadiums/test/pitchonly.object");
@@ -191,7 +219,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   stadiumNode = boost::intrusive_ptr<Node>(new Node("stadium"));
 
   // F8: el estadio está modelado para la cancha grande; se escala entero para rodear la de 60 x 40 m
-  const float stadiumScale = pitchHalfW / origPitchHalfW;
+  const float stadiumScale = custom ? 1.0f : pitchHalfW / origPitchHalfW;
   std::list < boost::intrusive_ptr<Geometry> >::iterator iter = stadiumGeoms.begin();
   while (iter != stadiumGeoms.end()) {
     std::vector < MaterializedTriangleMesh > &stadiumMesh = (*iter)->GetGeometryData()->GetResource()->GetTriangleMeshesRef();
@@ -244,11 +272,8 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
 
   Log(e_Notice, "Match", "Match", "Generating pitch");
 
-  if (IsReleaseVersion()) {
-    GeneratePitch(2048, 1024, 1024, 512, 2048, 1024);
-  } else {
-    GeneratePitch(1024, 512, 1024, 512, 2048, 1024);
-  }
+  int pitchSize = IsReleaseVersion() ? GetGraphicsPreset().pitchSize : 1024;
+  GeneratePitch(pitchSize, pitchSize / 2, pitchSize / 2, pitchSize / 4, std::max(pitchSize, 2048), std::max(pitchSize, 2048) / 2);
 
 
   // sun
@@ -257,6 +282,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
 
   sunNode = loader.LoadObject(GetScene3D(), "media/objects/lighting/generic.object");
   GetDynamicNode()->AddNode(sunNode);
+  if (GetGraphicsPreset().shadowMapSize == 0) static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetShadow(false);
   SetRandomSunParams();
 
 
@@ -361,10 +387,18 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   root->AddView(scoreboard);
   scoreboard->Show();
 
+  hud = new Gui2MatchHud(menuTask->GetWindowManager(), this);
+  root->AddView(hud);
+
   messageCaption = new Gui2Caption(menuTask->GetWindowManager(), "game_messages", 0, 0, 80, 8, "");
   messageCaption->SetTransparency(0.3f);
   root->AddView(messageCaption);
   messageCaptionRemoveTime_ms = actualTime_ms + 5000;
+  Cinematic::Start(this); // antes que la intro: en el recorrido del estadio no hay salida de los equipos
+  Intro::Start(this);
+  GoalCard::Start(this);
+  Selfie::Reset(this);
+  Hinchada::Start(this);
 
   // for usage in destructor
   scene3D = GetScene3D();
@@ -461,6 +495,10 @@ void Match::Exit() {
   fullbodyNode.reset();
 
   messageCaption->Hide();
+  Intro::Stop(this);
+  Cinematic::Stop(this);
+  GoalCard::Stop(this);
+  Hinchada::Stop(this);
 
   // remove, don't delete, because main.cpp is owner
   GetDynamicNode()->RemoveObject(GetGreenDebugPilon());
@@ -469,6 +507,7 @@ void Match::Exit() {
   GetDynamicNode()->RemoveObject(GetRedDebugPilon());
   GetDynamicNode()->RemoveObject(GetSmallDebugCircle1());
   GetDynamicNode()->RemoveObject(GetSmallDebugCircle2());
+  Aim::Detach(this);
   GetDynamicNode()->RemoveObject(GetLargeDebugCircle());
 
   scene3D->DeleteNode(GetDynamicNode());
@@ -487,6 +526,8 @@ void Match::Exit() {
 
   scoreboard->Exit();
   delete scoreboard;
+  hud->Exit();
+  delete hud;
 
   animPositionCache.clear();
 
@@ -546,6 +587,10 @@ void Match::SetRandomSunParams() {
   if (Verbose()) randomAddition.Print();
 
   static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(sunColor * brightness);
+  if (Cinematic::Enabled()) { // partido de noche: la luz viene de arriba y es blanca fría, como la de los focos
+    sunNode->GetObject("sun")->SetPosition(Vector3(0.25f, -0.45f, 1.0f).GetNormalized() * 10000.0f);
+    static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(Vector3(0.9f, 0.97f, 1.12f) * 0.85f);
+  }
 }
 
 void Match::RandomizeAdboards(boost::intrusive_ptr<Node> stadiumNode) {
@@ -557,7 +602,8 @@ void Match::RandomizeAdboards(boost::intrusive_ptr<Node> stadiumNode) {
 
   DirectoryParser parser;
   std::vector<std::string> files;
-  parser.Parse("media/textures/adboards", "png", files, false);
+  if (boost::filesystem::exists("media/textures/adboards_creadores")) parser.Parse("media/textures/adboards_creadores", "png", files, false); // sponsors de Maldonado Creadores
+  if (files.empty()) parser.Parse("media/textures/adboards", "png", files, false);
 
   std::vector < boost::intrusive_ptr < Resource<Surface> > > adboardSurfaces;
   for (unsigned int i = 0; i < files.size(); i++) {
@@ -577,6 +623,8 @@ void Match::RandomizeAdboards(boost::intrusive_ptr<Node> stadiumNode) {
 
   // replace
 
+  unsigned int nextAdboard = 0;
+
   std::list < boost::intrusive_ptr<Geometry> >::const_iterator stadiumGeomsIter = stadiumGeoms.begin();
   while (stadiumGeomsIter != stadiumGeoms.end()) {
 
@@ -593,7 +641,7 @@ void Match::RandomizeAdboards(boost::intrusive_ptr<Node> stadiumNode) {
         std::string identString = tmesh.at(i).material.diffuseTexture->GetIdentString();
         //printf("%s\n", identString.c_str());
         if (identString.find("ad_placeholder") == 0) {
-          tmesh.at(i).material.diffuseTexture = adboardSurfaces.at(int(floor(random(0, adboardSurfaces.size() - 1.001f))));
+          tmesh.at(i).material.diffuseTexture = adboardSurfaces.at(nextAdboard++ % adboardSurfaces.size()); // de a uno, para que no se repitan al lado
           tmesh.at(i).material.specular_amount = 0.2f;
           tmesh.at(i).material.shininess = 0.1f;
         }
@@ -624,14 +672,23 @@ void Match::UpdateControllerSetup() {
       //printf("team id %i, %i\n", teamID, sides.at(i).controllerID);
     }
   }
+
+  // Ser Leyenda: el humano queda fijo en el jugador de la leyenda
+  int legendID = Legend::LockedPlayerID();
+  for (int t = 0; t < 2; t++) {
+    teams[t]->SetLockedPlayer(-1);
+    if (legendID < 0) continue;
+    for (Player *p : teams[t]->GetAllPlayers()) if (p->GetPlayerData()->GetDatabaseID() == legendID) teams[t]->SetLockedPlayer(p->GetID());
+    for (HumanGamer *h : teams[t]->GetHumanGamers()) if (h->GetSelectedPlayerID() != -1) h->SetSelectedPlayerID(h->GetSelectedPlayerID());
+  }
 }
 
 void Match::SpamMessage(const std::string &msg, int time_ms) {
   messageCaption->SetCaption(msg);
   float w = messageCaption->GetTextWidthPercent();
-  messageCaption->SetPosition(50 - w * 0.5f, 5);
+  messageCaption->SetPosition(50 - w * 0.5f, 10); // debajo del marcador
   messageCaption->Show();
-  messageCaptionRemoveTime_ms = actualTime_ms + time_ms;
+  messageCaptionRemoveTime_ms = actualTime_ms + time_ms * creadoresSpeed; // el aviso dura lo mismo en tiempo real a cualquier velocidad
 }
 
 Player *Match::GetPlayer(int playerID) {
@@ -676,6 +733,7 @@ void Match::UpdateLatestMentalImageBallPredictions() {
 void Match::ResetSituation(const Vector3 &focusPos) {
   camPos.clear();
   SetBallRetainer(0);
+  if (goalScored) GoalCard::Kickoff(this); // antes de borrar el gol: los jugadores ya quedan ubicados para sacar del medio
   SetGoalScored(false);
   for (unsigned int i = 0; i < mentalImages.size(); i++) {
     delete mentalImages[i];
@@ -709,8 +767,15 @@ void Match::ResetSituation(const Vector3 &focusPos) {
 */
 }
 
+unsigned long Match::PhaseEnd_ms() const {
+  unsigned long end = matchPhase == e_MatchPhase_1stHalf ? 2700000 : matchPhase == e_MatchPhase_2ndHalf ? 5400000 :
+                      matchPhase == e_MatchPhase_1stExtraTime ? 6300000 : matchPhase == e_MatchPhase_2ndExtraTime ? 7200000 : 0;
+  return end ? end + addedMinutes * 60000 : 0;
+}
+
 void Match::SetMatchPhase(e_MatchPhase newMatchPhase) {
   matchPhase = newMatchPhase;
+  addedMinutes = 0;
   if (matchPhase == e_MatchPhase_1stHalf)           matchTime_ms = 0;
   else if (matchPhase == e_MatchPhase_2ndHalf)      matchTime_ms = 2700000;
   else if (matchPhase == e_MatchPhase_1stExtraTime) matchTime_ms = 5400000;
@@ -744,6 +809,47 @@ void Match::SetCameraParams(float zoom, float height, float fov, float angleFact
   cameraUserFOV = fov;
   cameraUserAngleFactor = angleFactor;
 }
+
+// Cámaras al estilo de FIFA/FC (F1-F5) y PES/eFootball (F6-F10), en metros de GF (x a lo largo, -y la tribuna principal):
+// C siguiente (solo desde el banco; jugando la C es del control), +/- o rueda zoom, Retroceso restablece.
+// shortcut: estado de cámara global al archivo (hay un solo partido a la vez); pasarlo a Match si algún día hay dos
+namespace {
+  enum { e_Cam_FcTele, e_Cam_FcCoop, e_Cam_FcDynamic, e_Cam_FcEnd, e_Cam_FcPro,
+         e_Cam_PesWide, e_Cam_PesLong, e_Cam_PesDynWide, e_Cam_PesFan, e_Cam_PesLive, e_Cam_Count };
+  const char *camNames[e_Cam_Count][2] = { { "FC Tele retransmisión", "FC Tele Broadcast" }, { "FC Cooperativa", "FC Co-op" }, { "FC Dinámica", "FC Dynamic" },
+                                           { "FC De fondo a fondo", "FC End to End" }, { "FC Pro (jugador)", "FC Pro" },
+                                           { "PES Ancha", "PES Wide" }, { "PES Larga", "PES Long" }, { "PES Dinámica ancha", "PES Dynamic Wide" },
+                                           { "PES Vista de aficionado", "PES Fan View" }, { "PES TV en directo", "PES Live Broadcast" } };
+  int camMode = e_Cam_FcTele;
+  Match *camMatch = 0;     // Ser Leyenda: la cámara pasa a detrás de tu jugador cuando el control queda fijo en él
+  bool camLegend = false;  // la puso Ser Leyenda: en el próximo partido normal vuelve la de siempre
+  float camZoom = 1.0f; // como zoom_factor de Final: < 1 más cerca
+  bool camCut = true;   // el próximo fotograma salta sin transición
+  Vector3 camEye, camLook;
+  float camFov = 40.0f;
+  Vector3 followDir(1, 0, 0);
+  float endYaw = 0.0f;
+  float dynX = 0.0f; // PES dinámica ancha: la cámara se desliza por la banda detrás de la pelota
+
+  bool KeyOnce(SDL_Keycode key) {
+    if (!UserEventManager::GetInstance().GetKeyboardState(key)) return false;
+    UserEventManager::GetInstance().SetKeyboardState(key, false);
+    return true;
+  }
+  bool KeyHeld(SDL_Keycode key) { return UserEventManager::GetInstance().GetKeyboardState(key); }
+  Vector3 ViewDir(float yaw, float pitch) { return Vector3(cos(pitch) * cos(yaw), cos(pitch) * sin(yaw), -sin(pitch)); }
+  float Damp(float rate) { return 1.0f - exp(-rate * 0.01f); } // UpdateIngameCamera corre cada 10 ms
+  float ApproachAngle(float from, float to, float t) {
+    float d = fmod(to - from + 3.0f * pi, 2.0f * pi) - pi;
+    return from + d * t;
+  }
+}
+
+// orden "camara" de los guiones de prueba (menutask.cpp): cámara fija para fotos; fov 0 la suelta
+namespace { Vector3 scriptEye, scriptLook; float scriptFov = 0; }
+bool BenchPanelShows2D(); // menu/gameplan.cpp
+
+void SetScriptCamera(const Vector3 &eye, const Vector3 &look, float fov) { scriptEye = eye; scriptLook = look; scriptFov = fov; }
 
 void Match::UpdateIngameCamera() {
   // camera
@@ -795,7 +901,7 @@ void Match::UpdateIngameCamera() {
 
   // normal cam
 
-  int camMethod = 1; // 1 == wide, 2 == birds-eye, 3 == tele
+  int camMethod = 4; // 1 == wide, 2 == birds-eye, 3 == tele, 4 == tv (la de ManagerCreadores_Final)
 
   if (!IsGoalScored() || (IsGoalScored() && goalScoredTimer < 1000)) {
 
@@ -826,6 +932,169 @@ void Match::UpdateIngameCamera() {
       cameraNearCap = 40 + height - 5;
       cameraFarCap = 250;//65 + height * 1.2; doesn't work wtf?
 
+    } else if (camMethod == 4) {
+
+      // teclas de cámara
+      bool bench = MatchBridge::Active() && !MatchBridge::UserControls();
+      if (camMatch != this) {
+        bool locked = teams[0]->GetLockedPlayer() >= 0 || teams[1]->GetLockedPlayer() >= 0;
+        if (locked) { camMatch = this; camMode = e_Cam_FcPro; camLegend = true; }
+        else if (camLegend) { camMode = e_Cam_FcTele; camLegend = false; }
+      }
+      int newMode = camMode;
+      for (int m = 0; m < e_Cam_Count; m++) if (KeyOnce(SDLK_F1 + m)) newMode = m;
+      if (bench && KeyOnce(SDLK_c)) newMode = (camMode + 1) % e_Cam_Count;
+      if (newMode != camMode) {
+        camMode = newMode;
+        SpamMessage(Tr("Cámara: ", "Camera: ") + Tr(camNames[camMode][0], camNames[camMode][1]), 1500);
+      }
+      int zoomSteps = creadoresMouseWheel;
+      creadoresMouseWheel = 0;
+      if (KeyOnce(SDLK_EQUALS) || KeyOnce(SDLK_PLUS) || KeyOnce(SDLK_KP_PLUS)) zoomSteps++;
+      if (KeyOnce(SDLK_MINUS) || KeyOnce(SDLK_KP_MINUS)) zoomSteps--;
+      if (zoomSteps != 0) {
+        camZoom = clamp(camZoom * pow(0.9f, (float)zoomSteps), 0.2f, 1.8f); // hasta 500 %
+        SpamMessage("Zoom " + int_to_str(int(round(100.0f / camZoom))) + "%", 1000);
+      }
+      if (KeyOnce(SDLK_BACKSPACE)) {
+        camZoom = 1.0f;
+        SpamMessage(Tr("Cámara restablecida", "Camera reset"), 1000);
+      }
+
+      // a dónde ataca el equipo con la pelota (el lado de cada equipo es el que defiende)
+      Player *carrier = GetDesignatedPossessionPlayer();
+      float attack = carrier->GetTeam()->GetSide() > 0 ? -1.0f : 1.0f;
+
+      int shot = camMode;
+      Vector3 ballNow = ball->Predict(0).Get2D();
+      Vector3 eye, look;
+      float fovDeg = 32.0f;
+      cameraNearCap = 1.5f;
+      float zoomIn = clamp((1.0f - camZoom) / 0.8f, 0.0f, 1.0f); // 0 hasta 100 %, 1 a 500 %: con mucho zoom se centra en la pelota
+      if (shot == e_Cam_FcTele) {
+        // FC Tele retransmisión (la de por defecto): de costado, plano medio, gira y se desliza con la jugada
+        eye = Vector3(clamp(average.coords[0] * 0.75f, -30.0f, 30.0f), -pitchHalfH - 22.0f, 16.0f);
+        look = Vector3(average.coords[0] * 0.95f, average.coords[1] * 0.5f, 0.0f);
+        fovDeg = 34.0f;
+      } else if (shot == e_Cam_FcCoop) {
+        // FC Cooperativa: de costado, más alta y más lejos, se ve más cancha
+        eye = Vector3(clamp(average.coords[0] * 0.6f, -26.0f, 26.0f), -pitchHalfH - 30.0f, 30.0f);
+        look = Vector3(average.coords[0] * 0.9f, average.coords[1] * 0.35f, 0.0f);
+        fovDeg = 40.0f;
+      } else if (shot == e_Cam_FcDynamic) {
+        // FC Dinámica: baja y cerca, pegada a la pelota
+        look = ballNow * 0.75f + average.Get2D() * 0.25f;
+        look.coords[1] *= 0.7f;
+        eye = Vector3(look.coords[0], -pitchHalfH - 12.0f, 9.0f);
+        fovDeg = 36.0f;
+      } else if (shot == e_Cam_FcEnd) {
+        // FC De fondo a fondo: detrás del equipo que ataca, mirando al arco rival
+        endYaw = ApproachAngle(endYaw, attack > 0 ? 0.0f : pi, camCut ? 1.0f : Damp(2.6f));
+        look = Vector3(clamp(average.coords[0] + attack * 8.0f, -26.0f, 26.0f), average.coords[1] * 0.6f, 0);
+        eye = look - ViewDir(endYaw, 0.42f) * 30.0f * camZoom;
+        eye.coords[0] = clamp(eye.coords[0], -pitchHalfW - 6.0f, pitchHalfW + 6.0f);
+        fovDeg = 46.0f;
+      } else if (shot == e_Cam_FcPro) {
+        // FC Pro: detrás de tu jugador (o del que lleva la pelota si nadie controla)
+        Player *pro = carrier;
+        for (int t = 0; t < 2; t++) if (!GetTeam(t)->GetHumanGamers().empty() && GetTeam(t)->GetHumanGamers().at(0)->GetSelectedPlayer()) pro = GetTeam(t)->GetHumanGamers().at(0)->GetSelectedPlayer();
+        Vector3 facing = pro->GetDirectionVec().Get2D();
+        if (facing.GetLength() <= 0.1f || !IsInPlay()) facing = Vector3(pro->GetTeam()->GetSide() > 0 ? -1.0f : 1.0f, 0, 0); // pelota quieta (saque): mirando hacia donde ataca
+        if (facing.GetLength() > 0.1f) followDir = (followDir + (facing.GetNormalized() - followDir) * Damp(1.6f)).GetNormalized(followDir);
+        look = pro->GetPosition().Get2D() + followDir * 4.0f + Vector3(0, 0, 1);
+        eye = look - Vector3(followDir.coords[0] * cos(0.32f), followDir.coords[1] * cos(0.32f), -sin(0.32f)) * 17.0f * camZoom;
+        fovDeg = 50.0f;
+      } else if (shot == e_Cam_PesWide) {
+        // PES Ancha: la clásica de costado, plano abierto
+        eye = Vector3(clamp(average.coords[0] * 0.5f, -24.0f, 24.0f), -pitchHalfH - 42.0f, 25.0f);
+        look = Vector3(average.coords[0], average.coords[1] * 0.4f, 0.0f);
+        fovDeg = 31.0f;
+      } else if (shot == e_Cam_PesLong) {
+        // PES Larga: más lejos y con teleobjetivo, perspectiva más plana
+        eye = Vector3(clamp(average.coords[0] * 0.45f, -24.0f, 24.0f), -pitchHalfH - 72.0f, 36.0f);
+        look = Vector3(average.coords[0], average.coords[1] * 0.4f, 0.0f);
+        fovDeg = 21.0f;
+      } else if (shot == e_Cam_PesDynWide) {
+        // PES Dinámica ancha: no gira, se desliza en paralelo a la banda persiguiendo la pelota
+        float target = clamp(ballNow.coords[0] * 0.65f + average.coords[0] * 0.35f, -pitchHalfW + 12.0f, pitchHalfW - 12.0f);
+        dynX += (target - dynX) * (camCut ? 1.0f : Damp(3.0f));
+        look = Vector3(dynX, average.coords[1] * 0.4f, 0.0f);
+        eye = Vector3(dynX, -pitchHalfH - 34.0f, 22.0f);
+        fovDeg = 31.0f;
+      } else if (shot == e_Cam_PesFan) {
+        // PES Vista de aficionado: desde lo más alto de la tribuna, en la mitad de la cancha; sólo gira
+        eye = Vector3(0, -pitchHalfH - 48.0f, 40.0f);
+        look = Vector3(average.coords[0] * 0.95f, average.coords[1] * 0.4f, 0.0f);
+        fovDeg = 30.0f;
+      } else { // e_Cam_PesLive
+        // PES Retransmisión en directo: cámara de TV fija en la mitad de la cancha que gira y hace zoom para mantener el encuadre
+        eye = Vector3(0, -pitchHalfH - 18.0f, 14.0f);
+        look = Vector3(average.coords[0] * 0.95f, average.coords[1] * 0.5f, 0.0f);
+        float dist = (look - eye).GetLength();
+        fovDeg = clamp(2.0f * atan(20.0f / dist) * 180.0f / pi, 16.0f, 45.0f); // ~40 m de ancho de plano
+      }
+      if (shot != e_Cam_FcEnd && shot != e_Cam_FcPro) {
+        look += (ballNow - look.Get2D()) * zoomIn;
+        fovDeg *= camZoom;
+        // las cámaras de costado quedan detrás o encima de la tribuna: el plano cercano la recorta
+        cameraNearCap = std::max(1.5f, -eye.coords[1] - pitchHalfH - 3.0f);
+      }
+      // penal / tiro libre con aro (aim.cpp): tercera persona detrás de la pelota mirando al arco, como en el FIFA.
+      // Corta al plano al empezar a apuntar; después del tiro se queda 1,5 s siguiendo la pelota y vuelve suave.
+      static int aimCamHold_ms = 0;
+      static Vector3 aimCamEye;
+      static bool aimCamCorner = false; // córner: como en el PES 6, la cámara del saque sólo hasta que se patea; después, corte a la del usuario
+      if (Aim::Active()) {
+        aimCamCorner = IsInSetPiece() && carrier->GetTeam()->GetController()->GetSetPieceType() == e_SetPiece_Corner;
+        Vector3 ballPos = ball->Predict(0).Get2D();
+        Vector3 toGoal = (Vector3(Aim::Target().coords[0], 0, 0) - ballPos).GetNormalized(Vector3(attack, 0, 0));
+        if (aimCamHold_ms <= 0) camCut = true;
+        aimCamHold_ms = 1500;
+        Vector3 side(-toGoal.coords[1], toGoal.coords[0], 0); // un poco al costado, así el que patea no tapa el arco
+        aimCamEye = ballPos - toGoal * 9.0f + side * 1.3f + Vector3(0, 0, 3.4f);
+        eye = aimCamEye;
+        look = Vector3(Aim::Target().coords[0], 0, 0.4f);
+        fovDeg = 42.0f;
+        cameraNearCap = 0.5f;
+      } else if (aimCamHold_ms > 0 && aimCamCorner) {
+        aimCamHold_ms = 0;
+        aimCamCorner = false;
+        camCut = true;
+      } else if (aimCamHold_ms > 0) {
+        aimCamHold_ms -= 10;
+        eye = aimCamEye;
+        look = ball->Predict(0);
+        fovDeg = 42.0f;
+        cameraNearCap = 0.5f;
+      }
+      { // hat-trick: plano de la selfie con el DT (goalcard.cpp); corta al entrar y al salir
+        static bool selfieCam = false;
+        Vector3 se, sl;
+        float sf;
+        bool on = Selfie::Camera(se, sl, sf);
+        if (on != selfieCam) camCut = true;
+        selfieCam = on;
+        if (on) { eye = se; look = sl; fovDeg = sf; cameraNearCap = 0.5f; }
+      }
+      if (eye.coords[2] < 1.0f) eye.coords[2] = 1.0f;
+
+      // transición suave entre cámaras (y entre jugadas); el realizador corta
+      float t = camCut ? 1.0f : Damp(shot == e_Cam_FcDynamic || shot == e_Cam_FcPro ? 5.0f : 8.0f);
+      camCut = false;
+      camEye += (eye - camEye) * t;
+      camLook += (look - camLook) * t;
+      camFov += (clamp(fovDeg, 7.0f, 75.0f) - camFov) * t; // 7°: el 500 % de la retransmisión (40° x 0,2)
+
+      eye = camEye;
+      Vector3 dir = camLook - eye;
+      float horizontal = sqrt(dir.coords[0] * dir.coords[0] + dir.coords[1] * dir.coords[1]);
+      // la cámara sin rotar mira hacia abajo: se inclina hacia +y (alrededor de x) y el nodo gira hacia la jugada (alrededor de z)
+      cameraOrientation.SetAngleAxis(atan2(horizontal, -dir.coords[2]), Vector3(1, 0, 0));
+      cameraNodeOrientation.SetAngleAxis(atan2(-dir.coords[0], dir.coords[1]), Vector3(0, 0, 1));
+      cameraNodePosition = eye;
+      cameraFOV = camFov;
+      cameraFarCap = 260;
+
     } else if (camMethod == 3) {
 
       // tele cam
@@ -846,21 +1115,46 @@ void Match::UpdateIngameCamera() {
 
     // scorer cam
 
+    camCut = true; // al volver del gol, la cámara del usuario entra sin barrido
+    Vector3 selfieEye, selfieLook;
+    float selfieFov;
+    if (Selfie::Camera(selfieEye, selfieLook, selfieFov)) { // hat-trick: la pose con el DT pasa con el gol todavía en pantalla
+      Vector3 dir = selfieLook - selfieEye;
+      float horizontal = sqrt(dir.coords[0] * dir.coords[0] + dir.coords[1] * dir.coords[1]);
+      cameraOrientation.SetAngleAxis(atan2(horizontal, -dir.coords[2]), Vector3(1, 0, 0));
+      cameraNodeOrientation.SetAngleAxis(atan2(-dir.coords[0], dir.coords[1]), Vector3(0, 0, 1));
+      cameraNodePosition = selfieEye;
+      cameraFOV = selfieFov;
+      cameraNearCap = 0.5f;
+      cameraFarCap = 220;
+      return;
+    }
     Vector3 targetPos = ball->Predict(0).Get2D();
     if (lastGoalScorer) {
       targetPos = lastGoalScorer->GetPosition();
     }
 
     radian rot = (float)goalScoredTimer * 0.0005f;
+    // cancha de 60 x 40: girando a 15 m del goleador (que festeja en el banderín) la cámara se metía
+    // detrás de los carteles y dentro de la tribuna. Se queda dentro de la cancha, a 8 m o más, y mira al goleador.
+    targetPos = targetPos.Get2D();
+    Vector3 eye = targetPos + Vector3(0, -1, 0).GetRotated2D(rot) * 15.0f;
+    eye.coords[0] = clamp(eye.coords[0], -pitchHalfW + 1.0f, pitchHalfW - 1.0f);
+    eye.coords[1] = clamp(eye.coords[1], -pitchHalfH + 1.0f, pitchHalfH - 1.0f);
+    if ((targetPos - eye).GetLength() < 8.0f) eye = targetPos - targetPos.GetNormalized(Vector3(0, 1, 0)) * 8.0f; // hacia el centro
+    static Vector3 smoothEye; // sin saltos cuando el borde corta el giro
+    smoothEye = goalScoredTimer <= 1010 ? eye : smoothEye * 0.97f + eye * 0.03f;
+    Vector3 look = targetPos - smoothEye;
+    if (look.GetLength() > 0.5f) rot = std::atan2(-look.coords[0], look.coords[1]); // (0,-1) girado rot apunta del goleador a la cámara
     cameraOrientation.SetAngleAxis(0.45f * pi, Vector3(1, 0, 0));
     cameraNodeOrientation.SetAngleAxis(rot, Vector3(0, 0, 1));
-    cameraNodePosition = targetPos + Vector3(0, -1, 0).GetRotated2D(rot) * 15.0f + Vector3(0, 0, 3);
+    cameraNodePosition = smoothEye + Vector3(0, 0, 3);
     cameraFOV = 35.0f;
 
     cameraNearCap = 1;
     cameraFarCap = 220;
 
-    if (goalScoredTimer == 6000) {
+    if (goalScoredTimer == 6000 && !Cinematic::Active() && !Selfie::Active()) { // en el video no: el menú de repetición frenaba todo
       pause = true;
       sig_OnExtendedReplayMoment(this);
     }
@@ -878,11 +1172,12 @@ void Match::Process() {
   unsigned long time_ms = EnvironmentManager::GetInstance().GetTime_ms() - gameSequenceInfo.startTime_ms;
   timeSincePreviousProcess_ms = time_ms - GetPreviousProcessTime_ms();
   previousProcessTime_ms = time_ms;
-
-  if (UserEventManager::GetInstance().GetKeyboardState(SDLK_F1)) {
-    SetRandomSunParams();
-    UserEventManager::GetInstance().SetKeyboardState(SDLK_F1, false);
-  }
+  Aim::Tick(this);
+  Intro::Tick(this);
+  Cinematic::Tick(this);
+  GoalCard::Tick(this);
+  Selfie::Tick(this);
+  Hinchada::Tick(this);
 
   if (gameOver) {
     // todonow: just once ^
@@ -986,7 +1281,36 @@ void Match::Process() {
     // time
 
     if (IsInPlay() && !IsInSetPiece()) matchTime_ms += 10 * (1.0f / matchDurationFactor);
+    // al cumplirse el tiempo reglamentario se sortea el agregado (1-3 en el 1.º tiempo, 2-5 en el 2.º); el árbitro lo cumple siempre
+    if (addedMinutes == 0 && PhaseEnd_ms() && matchTime_ms > PhaseEnd_ms()) {
+      bool second = matchPhase == e_MatchPhase_2ndHalf || matchPhase == e_MatchPhase_2ndExtraTime;
+      addedMinutes = second ? 2 + rand() % 4 : 1 + rand() % 3;
+      Log(e_Notice, "Match", "agregado", "+" + int_to_str(addedMinutes) + " en el minuto " + int_to_str(matchTime_ms / 60000));
+    }
     actualTime_ms += 10;
+    { // DIAG_QUIETO: pelota en juego clavada 5 s en el mismo lugar, o pelota parada que no se saca en 10 s (CREADORES_DIAG=1)
+      static bool diag = getenv("CREADORES_DIAG") != 0;
+      static unsigned long since = 0, lastReport = 0, spSince = 0;
+      static Vector3 anchor;
+      if (diag) {
+        Vector3 b = ball->Predict(0);
+        bool live = inPlay && !inSetPiece && !IsGoalScored();
+        if (!live || (b - anchor).GetLength() > 2.0f) { anchor = b; since = actualTime_ms; }
+        if (!(inSetPiece && !inPlay) && !(inPlay && inSetPiece)) spSince = actualTime_ms;
+        bool stuck = live && actualTime_ms - since > 5000, spStuck = inSetPiece && actualTime_ms - spSince > 10000;
+        if ((stuck || spStuck) && actualTime_ms - lastReport > 5000) {
+          lastReport = actualTime_ms;
+          Player *d = designatedPossessionPlayer;
+          std::string who;
+          for (int t = 0; t < 2; t++) for (Player *p : teams[t]->GetAllPlayers()) if (p->IsActive() && (p->GetPosition() - b).GetLength() < 6.0f)
+            who += " " + int_to_str(t) + ":" + p->GetPlayerData()->GetLastName() + "(" + real_to_str((p->GetPosition() - b).GetLength()).substr(0, 3) + "m," + real_to_str(p->GetMovement().GetLength()).substr(0, 3) + ")" + (teams[t]->IsHumanControlled(p->GetID()) ? "H" : "");
+          Log(e_Notice, "DIAG", stuck ? "pelota_clavada" : "pelota_parada_sin_sacar", "t=" + int_to_str(matchTime_ms / 1000) + " inPlay=" + int_to_str(inPlay) + " setPiece=" + int_to_str(inSetPiece) +
+              " pelota=" + real_to_str(b.coords[0]).substr(0, 6) + "," + real_to_str(b.coords[1]).substr(0, 6) + "," + real_to_str(b.coords[2]).substr(0, 5) + " vel=" + real_to_str(ball->GetMovement().GetLength()).substr(0, 4) +
+              " designado=" + (d ? int_to_str(d->GetTeamID()) + ":" + d->GetPlayerData()->GetLastName() + (d->HasPossession() ? "(pos)" : "") : std::string("-")) + " cerca:" + who);
+          fflush(stdout);
+        }
+      }
+    }
     if (IsGoalScored()) goalScoredTimer += 10; else goalScoredTimer = 0;
 
     if (IsInPlay() && !IsInSetPiece()) GetMatchData()->AddPossessionTime_10ms(designatedPossessionPlayer->GetTeamID());
@@ -1014,28 +1338,30 @@ void Match::Process() {
         teams[0]->GetController()->UpdateTactics();
       }
       if (t1goal || t2goal) {
+        Recorder::Event("gol");
+        Hinchada::Goal(GetLastGoalTeamID());
 
         // find out who scored
         bool ownGoal = true;
         if (GetLastTouchTeamID(e_TouchType_Intentional_Kicked) == GetLastGoalTeamID() || GetLastTouchTeamID(e_TouchType_Intentional_Nonkicked) == GetLastGoalTeamID()) ownGoal = false;
 
+        Log(e_Notice, "Match", "gol", "equipo " + int_to_str(GetLastGoalTeamID()) + " ultimo toque: pie " + int_to_str(GetLastTouchTeamID(e_TouchType_Intentional_Kicked)) + " cabeza " + int_to_str(GetLastTouchTeamID(e_TouchType_Intentional_Nonkicked)) +
+            " cualquiera " + int_to_str(GetLastTouchTeamID()) + " jugador " + (teams[GetLastGoalTeamID()]->GetLastTouchPlayer() ? "si" : "no") + (ownGoal ? " en contra" : ""));
         if (!ownGoal) {
           lastGoalScorer = teams[GetLastGoalTeamID()]->GetLastTouchPlayer();
-          if (lastGoalScorer) {
-            SpamMessage("GOAL for " + matchData->GetTeamData(GetLastGoalTeamID())->GetName() + "! " + lastGoalScorer->GetPlayerData()->GetLastName() + " scores!", 4000);
-          } else {
-            SpamMessage("GOAL!!!", 4000);
-          }
+          // sin cartel: la carta del goleador sale en 3D antes del saque del medio (goalcard.cpp)
+          if (lastGoalScorer) GoalCard::Scored(lastGoalScorer->GetPlayerData()->GetDatabaseID(), GetLastGoalTeamID());
+          Selfie::Goal(this, lastGoalScorer); // el 3.º del mismo jugador: selfie con el DT
         }
 
         else { // own goal
           lastGoalScorer = teams[abs(GetLastGoalTeamID() - 1)]->GetLastTouchPlayer();
-          if (lastGoalScorer) {
-            SpamMessage("OWN GOAL! " + lastGoalScorer->GetPlayerData()->GetLastName() + " is so unlucky!", 4000);
-          } else {
-            SpamMessage("It's an OWN GOAL! oh noes!", 4000);
-          }
+          // sin texto de gol (también en contra)
         }
+
+        MatchBridge::OnGoal(GetLastGoalTeamID(), lastGoalScorer ? lastGoalScorer->GetPlayerData()->GetDatabaseID() : -1, ownGoal, matchTime_ms);
+        Career::OnGoal(GetLastGoalTeamID(), lastGoalScorer ? lastGoalScorer->GetPlayerData()->GetDatabaseID() : -1, ownGoal); // goleadores del modo carrera
+        goalLog[GetLastGoalTeamID() & 1].push_back((lastGoalScorer ? lastGoalScorer->GetPlayerData()->GetLastName() : std::string("Gol")) + " " + int_to_str(matchTime_ms / 60000 + 1) + "'" + (ownGoal ? " (e/c)" : ""));
 
       }
     }
@@ -1073,7 +1399,20 @@ void Match::Process() {
 
   if (autoUpdateIngameCamera) UpdateIngameCamera();
 
-  if (!pause) {
+  Vector3 introEye, introLook;
+  float introFov;
+  const bool scripted = scriptFov > 0; // la de los guiones manda sobre todas, también sobre la presentación
+  if (scripted) { introEye = scriptEye; introLook = scriptLook; introFov = scriptFov; }
+  if (scripted || Cinematic::Camera(this, introEye, introLook, introFov) || Intro::Camera(this, introEye, introLook, introFov)) { // presentación del partido
+    Vector3 dir = introLook - introEye;
+    float horizontal = sqrt(dir.coords[0] * dir.coords[0] + dir.coords[1] * dir.coords[1]);
+    cameraOrientation.SetAngleAxis(atan2(horizontal, -dir.coords[2]), Vector3(1, 0, 0));
+    cameraNodeOrientation.SetAngleAxis(atan2(-dir.coords[0], dir.coords[1]), Vector3(0, 0, 1));
+    cameraNodePosition = introEye;
+    cameraFOV = introFov;
+    cameraNearCap = 0.5f;
+    cameraFarCap = 700;
+  } else if (!pause) {
     unsigned int zoomTime = 2000;
     unsigned int startTime = 0;
     if (actualTime_ms < zoomTime + startTime) { // nice effect at the start
@@ -1312,15 +1651,23 @@ void Match::Put() {
       timeStr += ":";
       if (seconds < 10) timeStr += "0";
       timeStr += int_to_str(seconds);
+      if (addedMinutes > 0) timeStr += "  +" + int_to_str(addedMinutes);
+      if (creadoresSpeed > 1) timeStr += "  x" + int_to_str(creadoresSpeed);
       scoreboard->SetTimeStr(timeStr);
     //}
 
     if (messageCaptionRemoveTime_ms <= fetchedbuf_actualTime_ms) messageCaption->Hide();
+    { void FoulCardTick(); FoulCardTick(); } // menu/ingame/scoreboard.cpp
 
 
-    // radar
-
+    // radar: en penales y tiros libres se oculta, como en el FIFA (con la cámara detrás del pateador lo tapaba)
+    bool hideRadar = Aim::Active() || Intro::Active() || Cinematic::Active() || BenchPanelShows2D() || Selfie::Active(); // y en la presentación del partido
+    if (hideRadar == radar->IsVisible()) { if (hideRadar) radar->Hide(); else radar->Show(); }
+    bool hideHud = Intro::Active() || Cinematic::Active() || BenchPanelShows2D();
+    if (hideHud == hud->IsVisible()) { if (hideHud) hud->Hide(); else hud->Show(); }
+    if (Cinematic::Active()) { if (scoreboard->IsVisible()) scoreboard->Hide(); messageCaption->Hide(); } // el video va limpio
     radar->Put();
+    hud->Put();
 
 
     if (tacticsDebug) {
@@ -2083,11 +2430,14 @@ void Match::SetReplayCamera(int camType, const Vector3 &target, float modifierVa
     case 0:
       {
       float zoom = 1.0f + modifierValue * 0.5f;
-      cameraFOV = 30 * zoom;
-      cameraNodePosition = Vector3(target.coords[0], target.coords[1] - 50.0f, 20.0f);
-      cameraOrientation.SetAngleAxis(0.37f * pi, Vector3(1, 0, 0));
-      cameraNodeOrientation = QUATERNION_IDENTITY;
-      cameraNearCap = 20.0f;
+      cameraFOV = 34 * zoom;
+      // las cámaras de repetición venían de la cancha de 110 x 72 y quedaban dentro de la tribuna: esta es la de TV del partido
+      Vector3 eye(clamp(target.coords[0] * 0.85f, -22.0f, 22.0f), -pitchHalfH - 20.0f, 17.0f);
+      Vector3 dir = Vector3(target.coords[0] * 0.9f, target.coords[1] * 0.4f, 0) - eye;
+      cameraNodePosition = eye;
+      cameraOrientation.SetAngleAxis(atan2(sqrt(dir.coords[0] * dir.coords[0] + dir.coords[1] * dir.coords[1]), -dir.coords[2]), Vector3(1, 0, 0));
+      cameraNodeOrientation.SetAngleAxis(atan2(-dir.coords[0], dir.coords[1]), Vector3(0, 0, 1));
+      cameraNearCap = 15.0f; // recorta la tribuna que queda entre la cámara y la cancha
       cameraFarCap = 250.0f;
       }
       break;
@@ -2098,12 +2448,12 @@ void Match::SetReplayCamera(int camType, const Vector3 &target, float modifierVa
       signed int side = -1;
       if (target.coords[0] > 0) side = 1;
       float zoom = 1.0f + modifierValue * 0.5f;
-      cameraNodePosition = Vector3(70 * side, -30, 20);
+      cameraNodePosition = Vector3((pitchHalfW - 1) * side, -pitchHalfH - 3, 10); // en alto junto al banderín, del lado de la TV (antes 70, -30: dentro de la tribuna)
       float targetDist = clamp((cameraNodePosition - target).GetLength() / 100.0f, 0.2f, 1.0f);
       cameraFOV = (56 - targetDist * 50) * zoom;
       cameraOrientation.SetAngleAxis((0.3f + targetDist * 0.15f) * pi, Vector3(1, 0, 0));
       cameraNodeOrientation.SetAngleAxis((target - cameraNodePosition).GetAngle2D() + 1.5f * pi, Vector3(0, 0, 1));
-      cameraNearCap = 20.0;
+      cameraNearCap = 2.0;
       cameraFarCap = 250.0;
       }
       break;
@@ -2113,6 +2463,8 @@ void Match::SetReplayCamera(int camType, const Vector3 &target, float modifierVa
       {
       radian rot = modifierValue * pi;
       cameraNodePosition = target + Vector3(sin(rot), cos(rot), 0.18f) * 10;
+      cameraNodePosition.coords[0] = clamp(cameraNodePosition.coords[0], -pitchHalfW - 1.0f, pitchHalfW + 1.0f); // no detrás de los carteles
+      cameraNodePosition.coords[1] = clamp(cameraNodePosition.coords[1], -pitchHalfH - 1.0f, pitchHalfH + 1.0f);
       cameraFOV = 30;
       cameraOrientation.SetAngleAxis(0.45f * pi, Vector3(1, 0, 0));
       cameraNodeOrientation.SetAngleAxis((target - cameraNodePosition).GetAngle2D() + 1.5f * pi, Vector3(0, 0, 1));
@@ -2255,3 +2607,6 @@ void Match::AddMissingAnim(const MissingAnim &someAnim) {
   }
 }
 */
+
+// para la puntería (aim.cpp): el aro gira hacia la cámara, si no con la de costado se ve de canto
+Vector3 CreadoresCameraEye() { return camEye; }

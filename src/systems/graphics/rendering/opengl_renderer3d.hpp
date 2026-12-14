@@ -33,6 +33,8 @@ namespace blunted {
       virtual ~OpenGLRenderer3D();
 
       virtual void SwapBuffers();
+      virtual void ProfileMark(const char *name);
+      void DynamicResolution();
 
       virtual void SetMatrix(const std::string &shaderUniformName, const Matrix4 &matrix);
 
@@ -50,6 +52,9 @@ namespace blunted {
       virtual int CreateView(float x_percent, float y_percent, float width_percent, float height_percent);
       virtual View &GetView(int viewID);
       virtual void DeleteView(int viewID);
+      virtual void ResizeContext(int width, int height, bool fullscreen);
+      void InitViewBuffers(View &view);
+      void FreeViewBuffers(View &view);
 
       // general
       virtual void SetCullingMode(e_CullingMode cullingMode);

@@ -43,7 +43,10 @@ namespace blunted {
 
     Object::Exit();
 
+    // con el candado del AABB: el hilo de dibujo puede estar calculándolo con esta malla (GetAABB)
+    aabb.Lock();
     if (geometryData) geometryData.reset();
+    aabb.Unlock();
 
     subjectMutex.unlock();
 
@@ -54,7 +57,9 @@ namespace blunted {
     subjectMutex.lock();
 
     // todo: check if already pointing to existing data and maybe delete?
+    aabb.Lock();
     this->geometryData = geometryData;
+    aabb.Unlock();
 
     int observersSize = observers.size();
     for (int i = 0; i < observersSize; i++) {
@@ -146,7 +151,7 @@ namespace blunted {
 
     aabb.Lock();
 
-    if (aabb.data.dirty == true) {
+    if (aabb.data.dirty == true && geometryData) {
       geometryData->resourceMutex.lock();
       assert(geometryData->GetResource());
       aabb.data.aabb = geometryData->GetResource()->GetAABB() * GetDerivedRotation() + GetDerivedPosition();

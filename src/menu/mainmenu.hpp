@@ -74,9 +74,14 @@ class IntroPage : public Gui2Page {
 
     virtual void ProcessWindowingEvent(WindowingEvent *event);
     virtual void ProcessKeyboardEvent(KeyboardEvent *event);
+    virtual void ProcessJoystickEvent(JoystickEvent *event);
+    virtual void Process();
 
   protected:
+    void Leave();
+
     Gui2Image *bg;
+    class IntroVideo *video = 0;
 
 };
 
@@ -102,6 +107,8 @@ class MainMenuPage : public Gui2Page {
 
     void GoControllerSelect();
     void GoLeague();
+    void GoLegend();
+    void GoEditor();
     void GoSettings();
     void GoCredits();
     void GoOutro();
@@ -110,9 +117,21 @@ class MainMenuPage : public Gui2Page {
     //XX void Import_ProcessAgeValueStats();
 
     virtual void ProcessWindowingEvent(WindowingEvent *event);
+    virtual void Process();
 
   protected:
-    Gui2Grid *grid;
+    void OnTileFocus(int index);
+
+    Gui2Caption *description = 0, *nowPlaying = 0;
+    std::vector<std::string> descriptions;
+    std::vector<Gui2Button*> tabs;
+    std::vector<Gui2View*> cards;
+    int shownCard = -1; // la que está subiendo
+    unsigned long riseStart = 0;
+    float cardX = 0;
+    std::vector<Gui2Image*> backgrounds;
+    Gui2Grid *row = 0;
+    std::string shownTrack;
 
     std::vector<Gui2Button*> buttons;
 

@@ -15,6 +15,9 @@
 #include "utils/gui2/widgets/grid.hpp"
 #include "utils/gui2/widgets/caption.hpp"
 #include "utils/gui2/widgets/capturekey.hpp"
+#include "utils/gui2/widgets/pulldown.hpp"
+#include "music.hpp"
+#include "utils/gui2/widgets/choice.hpp"
 
 #include "../hid/ihidevice.hpp"
 #include "SDL2/SDL_keycode.h"
@@ -31,6 +34,7 @@ class SettingsPage : public Gui2Page {
     void GoController();
     void GoGraphics();
     void GoAudio();
+    void GoLanguage();
 
   protected:
 
@@ -66,8 +70,17 @@ class ControllerPage : public Gui2Page {
 
     void GoKeyboard();
     void GoGamepads();
+    void GoList();
 
   protected:
+
+};
+
+// todas las acciones y combinaciones (habilidades, tiros especiales, ayudas), con la tecla configurada y el botón del mando
+class ControlsListPage : public Gui2Page {
+
+  public:
+    ControlsListPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
 
 };
 
@@ -202,14 +215,20 @@ class GraphicsPage : public Gui2Page {
     GraphicsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
     virtual ~GraphicsPage();
 
+    virtual void Process();
+
   protected:
-    void SetResolution(int resIndex);
+    // todo se aplica al momento (ApplyVideo); la página se rehace en Process cuando cambia qué filas hay
+    void OnResolution(Gui2Pulldown *pulldown);
+    void OnMode(Gui2Choice *choice);
+    void OnQuality(Gui2Pulldown *pulldown);
+    void OnDetail(Gui2Choice *choice, int detail);
+    void ApplyVideo();
+    void Rebuild(int focusRow) { rebuildFocus = focusRow; }
+    static std::string QualityName(int quality);
 
     std::vector<Resolution> resolutions;
-
-    Gui2Image *bg;
-    Gui2Caption *restartCaption1, *restartCaption2, *restartCaption3;
-    Gui2CaptureKey *captureKey;
+    int rebuildFocus; // -1: nada pendiente
 };
 
 class AudioPage : public Gui2Page {
@@ -221,8 +240,24 @@ class AudioPage : public Gui2Page {
     virtual void Exit();
 
   protected:
-    Gui2Slider *sliderVolume;
+    void OnVolume(Gui2Slider *slider, const std::string &key);
+    void OnMusic(Gui2Choice *choice, const std::string &key);
 
+    Gui2Slider *sliderVolume;
+    std::vector<Music::Track> tracks;
+
+};
+
+// Elegir idioma: al abrir el juego por primera vez (firstrun) y desde Opciones.
+class LanguagePage : public Gui2Page {
+
+  public:
+    LanguagePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
+    virtual ~LanguagePage() {}
+
+  protected:
+    void Choose(const std::string &code);
+    bool firstRun;
 };
 
 #endif

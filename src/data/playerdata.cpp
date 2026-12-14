@@ -4,18 +4,21 @@
 
 #include "playerdata.hpp"
 
+#include <algorithm>
+
 #include "utils/database.hpp"
 
 #include "base/utils.hpp"
 
 #include "../main.hpp"
+#include "../onthepitch/player/humanoid/cara.hpp"
 
 PlayerData::PlayerData(int playerDatabaseID) : databaseID(playerDatabaseID) {
 
   //std::string test = "select * from players where id = " + int_to_str(databaseID) + " limit 1";
   //printf("test: %s\n", test.c_str());
 
-  DatabaseResult *result = GetDB()->Query("select firstname, lastname, role, base_stat, profile_xml, age, skincolor, hairstyle, haircolor, height from players where id = " + int_to_str(databaseID) + " limit 1");
+  DatabaseResult *result = GetDB()->Query("select firstname, lastname, role, base_stat, profile_xml, age, skincolor, hairstyle, haircolor, height, nickname, celebration, eyes, eyecolor, nose, lips from players where id = " + int_to_str(databaseID) + " limit 1");
 
   std::string roleString;
   std::string profileString;
@@ -24,12 +27,15 @@ PlayerData::PlayerData(int playerDatabaseID) : databaseID(playerDatabaseID) {
 
   skinColor = int(round(random(1, 4)));
   hairStyle = "short01";
+  celebration = 0;
+  for (int i = 0; i < 4; i++) face[i] = 0;
   hairColor = "darkblonde";
   height = 1.8f;
 
   for (unsigned int c = 0; c < result->data.at(0).size(); c++) {
     if (result->header.at(c).compare("firstname") == 0) firstName = result->data.at(0).at(c);
     if (result->header.at(c).compare("lastname") == 0) lastName = result->data.at(0).at(c);
+    if (result->header.at(c).compare("nickname") == 0) nickname = result->data.at(0).at(c);
     if (result->header.at(c).compare("role") == 0) roleString = result->data.at(0).at(c);
     if (result->header.at(c).compare("base_stat") == 0) baseStat = atof(result->data.at(0).at(c).c_str());
     if (result->header.at(c).compare("profile_xml") == 0) profileString = result->data.at(0).at(c);
@@ -38,9 +44,16 @@ PlayerData::PlayerData(int playerDatabaseID) : databaseID(playerDatabaseID) {
     if (result->header.at(c).compare("hairstyle") == 0) hairStyle = result->data.at(0).at(c);
     if (result->header.at(c).compare("haircolor") == 0) hairColor = result->data.at(0).at(c);
     if (result->header.at(c).compare("height") == 0) height = atof(result->data.at(0).at(c).c_str());
+    if (result->header.at(c).compare("celebration") == 0) celebration = atoi(result->data.at(0).at(c).c_str());
+    const char *faceCols[4] = { "eyes", "eyecolor", "nose", "lips" };
+    for (int i = 0; i < 4; i++) if (result->header.at(c).compare(faceCols[i]) == 0) face[i] = atoi(result->data.at(0).at(c).c_str());
   }
 
   delete result;
+
+  if (const Cara::Scan *scan = Cara::FindScan(firstName, lastName)) { // cara escaneada: manda sobre la base
+    skinColor = scan->skin; hairStyle = scan->hairstyle; hairColor = scan->haircolor; face[faceEyeColor] = scan->eyeColor + 1;
+  }
 
   std::vector<std::string> roleStrings;
   tokenize(roleString, roleStrings);
@@ -69,10 +82,12 @@ PlayerData::PlayerData(int playerDatabaseID) : databaseID(playerDatabaseID) {
 
 }
 
-PlayerData::PlayerData() {
+PlayerData::PlayerData() : databaseID(0) {
   // officials, for example, use this constructor
   skinColor = int(round(random(1, 4)));
   hairStyle = "short01";
+  celebration = 0;
+  for (int i = 0; i < 4; i++) face[i] = 0;
   hairColor = "darkblonde";
   height = 1.8f;
 
@@ -112,4 +127,20 @@ float PlayerData::GetStat(const char *name) {
   if (!exists) printf("Stat named '%s' does not exist!\n", name);
   assert(exists);
   return stats.GetReal(name, 1.0f);
+}
+
+const int PlayerData::faceCounts[4] = { 20, 8, 10, 12 }; // como OJOS, COLORES, LABIOS de tools/creadores/cuerpo/cara.js y NOSES de cara.cpp
+
+int PlayerData::ResolveFace(int part, int stored, int id, int skin) {
+  if (part < 0 || part > 3) return 0;
+  if (stored > 0) return std::min(stored, faceCounts[part]) - 1;
+  // automático: siempre igual para el mismo jugador
+  unsigned int h = (unsigned int)id * 2654435761u + (unsigned int)part * 40503u;
+  h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+  if (part == faceEyeColor) {
+    static const int light[20] = { 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 4, 4, 5, 6 }; // mayoría marrones
+    static const int dark[5] = { 0, 0, 0, 1, 7 };
+    return skin >= 3 ? dark[h % 5] : light[h % 20];
+  }
+  return int(h % faceCounts[part]);
 }

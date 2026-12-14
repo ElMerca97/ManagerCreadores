@@ -45,6 +45,7 @@ namespace blunted {
 
       virtual void Process();
       virtual void Redraw() {}
+      virtual void OnContextResize(); // ajusta sus imágenes al nuevo tamaño en píxeles, redibuja y sigue con los hijos
 
       virtual bool ProcessEvent(Gui2Event *event);
 

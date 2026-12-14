@@ -24,10 +24,11 @@ class IngamePage : public Gui2Page {
     IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
     virtual ~IngamePage();
 
+    void Resume(); // como Esc: vuelve al partido
     void GoGamePlan();
+    void GoSubstitutions();
     void GoControllerSelect();
     void GoCameraSettings();
-    void GoVisualOptions();
     void GoSystemSettings();
     void GoReplay();
     void GoPreQuit();

@@ -22,6 +22,21 @@
 
 namespace blunted {
 
+  // Calidad gráfica: clave "graphics_quality" del config (0 muy baja .. 4 ultra), se aplica en caliente (SetVideoMode). 5 = personalizada (claves gfx_*).
+  enum { e_Quality_VeryLow, e_Quality_Low, e_Quality_Medium, e_Quality_High, e_Quality_Ultra, e_Quality_Count, e_Quality_Custom = e_Quality_Count };
+  struct GraphicsPreset {
+    float renderScale;  // resolución interna del 3D respecto de la ventana (<1 más rápido y borroso, >1 supersampling)
+    int shadowMapSize;  // 0 = sin sombras
+    int shadowSamples;  // 1..9, suavizado del borde de las sombras
+    bool ssao;          // oclusión ambiental
+    int pitchSize;      // ancho de la textura del césped
+    float anisotropy;   // filtrado de texturas en ángulo (1 = no)
+  };
+  extern int graphicsQuality;
+  const GraphicsPreset &GetGraphicsPreset();
+  const GraphicsPreset &GetQualityPreset(int quality); // los fijos, para mostrar sus valores
+  void LoadGraphicsQuality(const Properties &config); // graphics_quality y, si es personalizada, las claves gfx_*
+
   class Renderer3D;
 
   class GraphicsSystem : public ISystem {
@@ -47,6 +62,7 @@ namespace blunted {
 
       void GetContextSize(int &width, int &height, int &bpp) { width = this->width; height = this->height; bpp = this->bpp; }
       Vector3 GetContextSize() { return Vector3(width, height, bpp); }
+      void SetVideoMode(int width, int height, bool fullscreen); // en caliente; también rehace el 3D con la calidad actual
 
       int GetAverageFrameTime_ms(unsigned int frameCount) const { assert(task); return task->GetAverageFrameTime_ms(frameCount); };
       unsigned long GetLastSwapTime_ms() const { assert(task); return task->GetLastSwapTime_ms(); }

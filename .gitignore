@@ -6,3 +6,6 @@ Debug/
 data/log.txt
 GameplayFootball.vcxproj.user
 out/
+__pycache__/
+*.pyc
+*.blend1

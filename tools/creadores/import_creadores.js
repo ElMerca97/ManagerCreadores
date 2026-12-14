@@ -2,10 +2,13 @@
 // Uso: node tools/creadores/import_creadores.js <carpeta con clubs.json y players.json> <carpeta con escudos .png>
 // Escribe tools/creadores/creadores.sql y copia los escudos a data/databases/default/images_teams/creadores/.
 // Las camisetas las genera make_kits.ps1 a partir de los colores (kits.txt).
+// --agregar N: no borra nada; los clubes se numeran desde N y van a creadores_agregar.sql (escudos y camisetas ya hechos).
+//   node tools/creadores/import_creadores.js tools/creadores/data_2027 - --agregar 5
 const fs = require("fs");
 const path = require("path");
 
 const [dataDir, crestDir] = process.argv.slice(2);
+const ai = process.argv.indexOf("--agregar"), firstId = ai > 0 ? Number(process.argv[ai + 1]) : 1, adding = ai > 0;
 if (!dataDir || !crestDir) {
   console.error("uso: node import_creadores.js <carpeta json> <carpeta escudos>");
   process.exit(1);
@@ -17,15 +20,17 @@ fs.mkdirSync(IMG, { recursive: true });
 const clubs = JSON.parse(fs.readFileSync(path.join(dataDir, "clubs.json"), "utf8")).clubs;
 const players = JSON.parse(fs.readFileSync(path.join(dataDir, "players.json"), "utf8")).players;
 
-// Formaciones F8 (arquero + 7). x: 0 arco propio .. 1 arco rival; y: 0 izquierda .. 1 derecha.
+// Formaciones F8 (arquero + 7, el playerNum del juego), las mismas de career.cpp.
+// x: 0 arco propio .. 1 arco rival; y: 0 izquierda .. 1 derecha.
 const FORMATIONS = {
+  "3-2-2": [["CB", 0.22, 0.2], ["CB", 0.20, 0.5], ["CB", 0.22, 0.8], ["CM", 0.45, 0.35], ["CM", 0.45, 0.65], ["CF", 0.72, 0.33], ["CF", 0.72, 0.67]],
   "3-3-1": [["CB", 0.22, 0.2], ["CB", 0.20, 0.5], ["CB", 0.22, 0.8], ["LM", 0.47, 0.18], ["CM", 0.44, 0.5], ["RM", 0.47, 0.82], ["CF", 0.74, 0.5]],
   "2-3-2": [["CB", 0.22, 0.32], ["CB", 0.22, 0.68], ["LM", 0.46, 0.15], ["CM", 0.42, 0.5], ["RM", 0.46, 0.85], ["CF", 0.72, 0.35], ["CF", 0.72, 0.65]],
-  "3-2-2": [["CB", 0.22, 0.2], ["CB", 0.20, 0.5], ["CB", 0.22, 0.8], ["CM", 0.45, 0.35], ["CM", 0.45, 0.65], ["CF", 0.72, 0.33], ["CF", 0.72, 0.67]],
   "3-1-3": [["CB", 0.22, 0.2], ["CB", 0.20, 0.5], ["CB", 0.22, 0.8], ["DM", 0.42, 0.5], ["LM", 0.68, 0.15], ["CF", 0.72, 0.5], ["RM", 0.68, 0.85]],
+  "2-4-1": [["CB", 0.22, 0.32], ["CB", 0.22, 0.68], ["LM", 0.46, 0.12], ["CM", 0.42, 0.38], ["CM", 0.42, 0.62], ["RM", 0.46, 0.88], ["CF", 0.74, 0.5]],
 };
-// Formación F7 de ManagerCreadores -> equivalente F8 (la misma tabla que usaba la versión anterior)
-const AI_FORMATION = { "2-2-2": "2-3-2", "3-2-1": "3-3-1", "2-3-1": "3-2-2", "1-3-2": "2-3-2", "3-1-2": "3-1-3" };
+// las formaciones F7 de ManagerCreadores_Final -> la F8 más parecida
+const AI_FORMATION = { "2-3-1": "3-2-2", "3-2-1": "3-3-1", "2-2-2": "2-3-2", "3-1-2": "3-1-3", "1-3-2": "2-4-1" };
 const ROLE = { POR: "GK", DEF: "CB", MED: "CM", DEL: "CF" };
 const SLOT_POS = { GK: "POR", CB: "DEF", DM: "MED", CM: "MED", LM: "MED", RM: "MED", CF: "DEL" };
 
@@ -88,14 +93,16 @@ const HAIR = ["short01", "short02", "medium01", "medium02", "long01", "bald"];
 const HAIRCOL = ["black", "darkblonde", "blonde", "black"];
 
 let sql = "begin transaction;\n";
+if (!adding) {
 sql += "delete from players; delete from teams; delete from leagues; delete from tournamentdata; delete from tournaments;\n";
 sql += "delete from sqlite_sequence where name in ('players','teams','leagues');\n";
 sql += `insert into leagues (id, country_id, name, logo_url) values (1, 1, 'Liga Creadores', 'images_teams/creadores/maldonado_creadores/maldonado_creadores_logo.png');\n`;
+}
 
 const kits = [];
 clubs.forEach((c, ci) => {
-  const teamId = ci + 1;
-  const form = AI_FORMATION[c.ai_formation] || "3-2-2";
+  const teamId = ci + firstId;
+  const form = FORMATIONS[c.ai_formation] ? c.ai_formation : AI_FORMATION[c.ai_formation] || "3-2-2";
   const slots = FORMATIONS[form];
   const xml = formationXml(slots);
   const tac = tacticsXml(c.ai_tactics);
@@ -104,16 +111,19 @@ clubs.forEach((c, ci) => {
   kits.push(`${c.id}|${c.primary_color}|${c.secondary_color}|${c.accent_color || c.secondary_color}`);
 
   const crest = path.join(crestDir, c.id + ".png");
+  if (!adding) {
   fs.mkdirSync(path.join(IMG, c.id), { recursive: true });
   if (fs.existsSync(crest)) fs.copyFileSync(crest, path.join(IMG, c.id, c.id + "_logo.png"));
   else console.warn("sin escudo:", c.id);
+  }
 
   // Titulares: arquero + el mejor disponible para cada puesto de la formación; luego el resto (suplentes)
   const squad = players.filter((p) => p.club_id === c.id).sort((a, b) => b.overall - a.overall);
   const order = [];
   const take = (pos) => {
-    const p = squad.find((x) => !order.includes(x) && (x.position === pos || (x.secondary_positions || []).includes(pos)))
-      || squad.find((x) => !order.includes(x) && x.position !== "POR");
+    const free = (x) => !order.includes(x);
+    const p = squad.find((x) => free(x) && x.position === pos) || squad.find((x) => free(x) && (x.secondary_positions || []).includes(pos))
+      || squad.find((x) => free(x) && x.position !== "POR");
     if (p) order.push(p);
   };
   take("POR");
@@ -125,11 +135,11 @@ clubs.forEach((c, ci) => {
     const h = hash(p.id);
     const roles = [ROLE[p.position] || "CM", ...(p.secondary_positions || []).map((r) => ROLE[r]).filter(Boolean)];
     const baseStat = Math.min(0.85, Math.max(0.4, 0.45 + (p.overall - 50) * 0.01));
-    sql += `insert into players (team_id, nationalteam_id, firstname, lastname, role, age, base_stat, profile_xml, skincolor, hairstyle, haircolor, height, weight, formationorder, nationalteamformationorder) values (${teamId}, -1, ${q(p.first_name)}, ${q(p.last_name)}, ${q([...new Set(roles)].join(", "))}, ${p.age}, ${baseStat.toFixed(6)}, ${q(profileXml(p.attributes))}, ${1 + (h % 4)}, ${q(HAIR[(h >>> 3) % HAIR.length])}, ${q(HAIRCOL[(h >>> 6) % HAIRCOL.length])}, ${(1.68 + ((h >>> 9) % 20) / 100).toFixed(2)}, ${70 + ((h >>> 12) % 15)}.0, ${i}, -1);\n`;
+    sql += `insert into players (team_id, nationalteam_id, firstname, lastname, role, age, base_stat, profile_xml, skincolor, hairstyle, haircolor, height, weight, formationorder, nationalteamformationorder) values (${teamId}, -1, ${q(p.first_name)}, ${q(p.last_name)}, ${q([...new Set(roles)].join(", "))}, ${p.age}, ${baseStat.toFixed(6)}, ${q(profileXml(p.attributes))}, ${1 + (h % 4)}, ${q(HAIR[(h >>> 3) % HAIR.length])}, ${q(HAIRCOL[(h >>> 6) % HAIRCOL.length])}, ${(1.68 + ((h >>> 9) % 20) / 100).toFixed(2)}, ${70 + ((h >>> 12) % 15)}.0, ${i}, ${p.number || -1});\n`;
   });
 });
 sql += "commit;\n";
 
-fs.writeFileSync(path.join(__dirname, "creadores.sql"), sql);
-fs.writeFileSync(path.join(__dirname, "kits.txt"), kits.join("\n") + "\n");
+fs.writeFileSync(path.join(__dirname, adding ? "creadores_agregar.sql" : "creadores.sql"), sql);
+if (!adding) fs.writeFileSync(path.join(__dirname, "kits.txt"), kits.join("\n") + "\n");
 console.log(`${clubs.length} clubes, ${players.length} jugadores -> creadores.sql`);

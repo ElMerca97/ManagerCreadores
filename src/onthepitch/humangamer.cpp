@@ -39,6 +39,10 @@ int HumanGamer::GetSelectedPlayerID() const {
 }
 
 void HumanGamer::SetSelectedPlayerID(int id) {
+  if (id != -1 && team->GetLockedPlayer() != -1) { // Ser Leyenda: el control no se mueve de tu jugador
+    Player *locked = team->GetPlayer(team->GetLockedPlayer());
+    id = locked && locked->IsActive() ? locked->GetID() : -1;
+  }
   if (selectedPlayer) {
     if (selectedPlayer->GetID() == id) return;
     selectedPlayer->SetExternalController(0);

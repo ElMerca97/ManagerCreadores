@@ -18,6 +18,12 @@
 #include "usereventmanager.hpp"
 
 #include "environmentmanager.hpp"
+#include "base/log.hpp"
+#include "base/utils.hpp"
+
+#include <algorithm>
+
+int creadoresMouseWheel = 0; // la lee (y pone a cero) la cámara del partido, onthepitch/match.cpp
 
 namespace blunted {
 
@@ -51,27 +57,157 @@ namespace blunted {
 
     // init the joy!
 
-    SDL_Init(SDL_INIT_JOYSTICK);
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-      joystick[i] = SDL_JoystickOpen(i);
-    }
+    // con la API de mandos de SDL2, los de Xbox, PlayStation, Switch y los genéricos conocidos dan los mismos botones;
+    // se pasan a la distribución de Xbox (A0 B1 X2 Y3 LB4 RB5 Back6 Start7) que esperan los valores por defecto (hid/gamepad.cpp)
+    // RawInput solo entrega los botones con la ventana al frente y en algunos mandos de Xbox no llegaban: se usa XInput.
+    // Y el mando se lee aunque la ventana no tenga el foco
+    SDL_SetHint(SDL_HINT_JOYSTICK_RAWINPUT, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
+    joystickCount = 0;
+    for (int d = 0; d < SDL_NumJoysticks(); d++) OpenDevice(d);
     //SDL_JoystickEventState(SDL_IGNORE); // doesn't seem to work? bug?
     SDL_JoystickEventState(SDL_ENABLE);
     //printf("JOYSTICK EVENT STATE: %i (%i = ignore, %i = enable)\n", SDL_JoystickEventState(SDL_QUERY), SDL_IGNORE, SDL_ENABLE);
   }
 
   UserEventManager::~UserEventManager() {
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-      SDL_JoystickClose(joystick[i]);
+    for (int i = 0; i < joystickCount; i++) {
+      if (controller[i]) SDL_GameControllerClose(controller[i]); else if (joystick[i]) SDL_JoystickClose(joystick[i]);
+      controller[i] = 0; joystick[i] = 0;
     }
   }
 
   void UserEventManager::Exit() {
   }
 
+  // Abre el mando con ese índice de SDL en un casillero: al arrancar y cuando se enchufa uno con el juego abierto.
+  // Uno que se desenchufa y se vuelve a enchufar recupera su casillero (y con él su configuración y su lado en el partido)
+  void UserEventManager::OpenDevice(int d) {
+    SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(d);
+    if (id >= 0 && Slot(id) >= 0) return; // ya abierto (SDL avisa al arrancar también de los que ya estaban)
+    std::string name = SDL_JoystickNameForIndex(d) ? SDL_JoystickNameForIndex(d) : "?";
+    // Windows muestra cada mando de Xbox por XInput y además por DirectInput ("Controller (XBOX 360 For Windows)"):
+    // esas copias no responden, se descartan
+    // shortcut: se reconocen por el nombre; un mando DirectInput de verdad con ese nombre quedaría fuera
+    if (name.find("For Windows)") != std::string::npos) { Log(e_Notice, "UserEventManager", "mando", "copia DirectInput descartada: " + name); return; }
+    int i = -1;
+    for (int s = 0; s < joystickCount && i < 0; s++) if (!joystick[s] && names[s] == name) i = s;
+    if (i < 0 && joystickCount < _JOYSTICK_MAX) i = joystickCount;
+    for (int s = 0; s < joystickCount && i < 0; s++) if (!joystick[s]) i = s;
+    if (i < 0) { Log(e_Warning, "UserEventManager", "mando", "demasiados mandos, no entra: " + name); return; }
+    SDL_GameController *c = SDL_IsGameController(d) ? SDL_GameControllerOpen(d) : 0;
+    SDL_Joystick *j = c ? SDL_GameControllerGetJoystick(c) : SDL_JoystickOpen(d);
+    if (!j) { Log(e_Warning, "UserEventManager", "mando", "no se pudo abrir " + name + ": " + SDL_GetError()); return; }
+    joyButtonPressedMutex.lock();
+    names[i] = name;
+    controller[i] = c;
+    joystick[i] = j;
+    instanceID[i] = SDL_JoystickInstanceID(j);
+    ClearSlot(i);
+    if (i == joystickCount) joystickCount++; // al final: GetJoystickCount() solo cuenta casilleros ya listos
+    joyButtonPressedMutex.unlock();
+    Log(e_Notice, "UserEventManager", "mando", int_to_str(i) + ": " + name + (c ? " (reconocido)" : " (genérico: configurar botones en Opciones)"));
+  }
+
+  void UserEventManager::CloseDevice(SDL_JoystickID id) {
+    int i = Slot(id);
+    if (i < 0) return;
+    if (controller[i]) SDL_GameControllerClose(controller[i]); else SDL_JoystickClose(joystick[i]);
+    joyButtonPressedMutex.lock();
+    controller[i] = 0;
+    joystick[i] = 0;
+    instanceID[i] = -1;
+    ClearSlot(i); // que no quede un botón apretado
+    joyButtonPressedMutex.unlock();
+    Log(e_Notice, "UserEventManager", "mando", int_to_str(i) + " desconectado: " + names[i]);
+  }
+
+  void UserEventManager::ClearSlot(int i) {
+    stick[i][0] = stick[i][1] = trigger[i][0] = trigger[i][1] = 0;
+    for (int k = 0; k < 4; k++) dpad[i][k] = false;
+    for (int k = 0; k < _JOYSTICK_MAXBUTTONS; k++) joyButtonPressed[i][k] = false;
+    for (int k = 0; k < _JOYSTICK_MAXAXES; k++) joyAxis[i][k] = controller[i] ? 0 : joyAxisCalibration[i][k][2];
+  }
+
+  int UserEventManager::Slot(SDL_JoystickID instance) const {
+    for (int i = 0; i < joystickCount; i++) if (joystick[i] && instanceID[i] == instance) return i;
+    return -1;
+  }
+
+  // ejes 0/1: stick izquierdo (o la cruceta, si está apretada); 2: gatillos combinados (LT positivo, RT negativo, como el
+  // eje Z de los mandos viejos que esperan L2/R2 por defecto); 3/4: stick derecho; 5/6: cada gatillo
+  void UserEventManager::PutControllerAxis(int j) {
+    joyAxis[j][0] = dpad[j][2] ? -32767 : dpad[j][3] ? 32767 : stick[j][0];
+    joyAxis[j][1] = dpad[j][0] ? -32767 : dpad[j][1] ? 32767 : stick[j][1];
+    joyAxis[j][2] = trigger[j][0] - trigger[j][1];
+    joyAxis[j][5] = trigger[j][0];
+    joyAxis[j][6] = trigger[j][1];
+  }
+
   void UserEventManager::InputSDLEvent(const SDL_Event &event) {
     int joyID = 0;
+    // diagnóstico: los primeros eventos de mando quedan en log.txt (para saber si llegan aunque el menú no reaccione)
+    static int logged = 0;
+    static bool axisLogged[2][_JOYSTICK_MAXAXES + 8] = {}; // cada eje una sola vez: uno con ruido llenaba el registro
+    if (logged < 80) {
+      std::string what;
+      if (event.type == SDL_CONTROLLERBUTTONDOWN) what = "boton " + int_to_str(event.cbutton.button) + " (mando reconocido)";
+      else if (event.type == SDL_JOYBUTTONDOWN) what = "boton crudo " + int_to_str(event.jbutton.button);
+      else if (event.type == SDL_JOYHATMOTION && event.jhat.value) what = "cruceta cruda " + int_to_str(event.jhat.value);
+      else if (event.type == SDL_CONTROLLERAXISMOTION && abs(event.caxis.value) > 20000 && !axisLogged[0][event.caxis.axis]) axisLogged[0][event.caxis.axis] = true, what = "eje " + int_to_str(event.caxis.axis) + " = " + int_to_str(event.caxis.value) + " (mando reconocido)";
+      else if (event.type == SDL_JOYAXISMOTION && abs(event.jaxis.value) > 20000 && event.jaxis.axis < _JOYSTICK_MAXAXES + 8 && !axisLogged[1][event.jaxis.axis]) axisLogged[1][event.jaxis.axis] = true, what = "eje crudo " + int_to_str(event.jaxis.axis) + " = " + int_to_str(event.jaxis.value);
+      else if (event.type == SDL_JOYDEVICEADDED) what = "conectado (indice " + int_to_str(event.jdevice.which) + ")";
+      if (!what.empty()) {
+        SDL_JoystickID id = event.type == SDL_JOYDEVICEADDED ? -1 : event.type == SDL_CONTROLLERBUTTONDOWN ? event.cbutton.which : event.type == SDL_CONTROLLERAXISMOTION ? event.caxis.which : event.jbutton.which;
+        Log(e_Notice, "UserEventManager", "mando", "evento: " + what + "  id " + int_to_str(id) + " -> casillero " + int_to_str(Slot(id)));
+        logged++;
+      }
+    }
     switch (event.type) {
+      case SDL_JOYDEVICEADDED: OpenDevice(event.jdevice.which); break;
+      case SDL_JOYDEVICEREMOVED: CloseDevice(event.jdevice.which); break;
+      case SDL_CONTROLLERAXISMOTION:
+        joyID = Slot(event.caxis.which);
+        if (joyID < 0 || !controller[joyID]) break;
+        joyButtonPressedMutex.lock();
+        switch (event.caxis.axis) {
+          case SDL_CONTROLLER_AXIS_LEFTX: stick[joyID][0] = event.caxis.value; break;
+          case SDL_CONTROLLER_AXIS_LEFTY: stick[joyID][1] = event.caxis.value; break;
+          case SDL_CONTROLLER_AXIS_RIGHTX: joyAxis[joyID][3] = event.caxis.value; break;
+          case SDL_CONTROLLER_AXIS_RIGHTY: joyAxis[joyID][4] = event.caxis.value; break;
+          case SDL_CONTROLLER_AXIS_TRIGGERLEFT: trigger[joyID][0] = event.caxis.value; break;
+          case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: trigger[joyID][1] = event.caxis.value; break;
+        }
+        PutControllerAxis(joyID);
+        joyButtonPressedMutex.unlock();
+        break;
+      case SDL_CONTROLLERBUTTONDOWN:
+      case SDL_CONTROLLERBUTTONUP: {
+        joyID = Slot(event.cbutton.which);
+        if (joyID < 0 || !controller[joyID]) break;
+        bool down = event.type == SDL_CONTROLLERBUTTONDOWN;
+        int b = event.cbutton.button, slot = -1;
+        switch (b) {
+          case SDL_CONTROLLER_BUTTON_A: slot = 0; break;
+          case SDL_CONTROLLER_BUTTON_B: slot = 1; break;
+          case SDL_CONTROLLER_BUTTON_X: slot = 2; break;
+          case SDL_CONTROLLER_BUTTON_Y: slot = 3; break;
+          case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: slot = 4; break;
+          case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: slot = 5; break;
+          case SDL_CONTROLLER_BUTTON_BACK: slot = 6; break;
+          case SDL_CONTROLLER_BUTTON_START: slot = 7; break;
+          case SDL_CONTROLLER_BUTTON_LEFTSTICK: slot = 8; break;
+          case SDL_CONTROLLER_BUTTON_RIGHTSTICK: slot = 9; break;
+          case SDL_CONTROLLER_BUTTON_GUIDE: slot = 10; break;
+        }
+        joyButtonPressedMutex.lock();
+        if (slot >= 0) joyButtonPressed[joyID][slot] = down;
+        int d = b == SDL_CONTROLLER_BUTTON_DPAD_UP ? 0 : b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1 : b == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? 2 : b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 3 : -1;
+        if (d >= 0) { dpad[joyID][d] = down; PutControllerAxis(joyID); }
+        joyButtonPressedMutex.unlock();
+        break;
+      }
       case SDL_KEYDOWN:
         keyPressedMutex.lock();
         keyPressed[event.key.keysym.sym].pressTime_ms = EnvironmentManager::GetInstance().GetTime_ms();
@@ -88,26 +224,27 @@ namespace blunted {
         mousePressed[event.button.button] = true;
         mousePressedMutex.unlock();
         break;
+      case SDL_MOUSEWHEEL:
+        creadoresMouseWheel += event.wheel.y;
+        break;
       case SDL_MOUSEBUTTONUP:
         mousePressedMutex.lock();
         mousePressed[event.button.button] = false;
         mousePressedMutex.unlock();
         break;
       case SDL_JOYAXISMOTION:
+        joyID = Slot(event.jaxis.which);
+        if (joyID < 0 || controller[joyID] || event.jaxis.axis >= _JOYSTICK_MAXAXES) break;
         joyButtonPressedMutex.lock();
-        joyAxis[event.jaxis.which][event.jaxis.axis] = event.jaxis.value;
+        joyAxis[joyID][event.jaxis.axis] = event.jaxis.value;
         joyButtonPressedMutex.unlock();
         break;
       case SDL_JOYBUTTONDOWN:
-        joyButtonPressedMutex.lock();
-        joyID = event.jaxis.which;
-        joyButtonPressed[joyID][event.jbutton.button] = true;
-        joyButtonPressedMutex.unlock();
-        break;
       case SDL_JOYBUTTONUP:
+        joyID = Slot(event.jbutton.which);
+        if (joyID < 0 || controller[joyID] || event.jbutton.button >= _JOYSTICK_MAXBUTTONS) break;
         joyButtonPressedMutex.lock();
-        joyID = event.jaxis.which;
-        joyButtonPressed[joyID][event.jbutton.button] = false;
+        joyButtonPressed[joyID][event.jbutton.button] = event.type == SDL_JOYBUTTONDOWN;
         joyButtonPressedMutex.unlock();
         break;
     }

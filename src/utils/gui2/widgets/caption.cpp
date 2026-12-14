@@ -8,7 +8,15 @@
 
 #include "SDL2/SDL2_rotozoom.h"
 
+#include <boost/thread/mutex.hpp>
+
+#include <algorithm>
+
 namespace blunted {
+
+  // SDL_ttf/FreeType no son seguros entre hilos: Match::Put (hilo gráfico) y Match::Process/menús (hilo de juego)
+  // escriben textos a la vez; sin esto TTF_SizeUTF8 fallaba y el aviso "Córner N de 5" tiraba el juego
+  boost::mutex textMutex;
 
   Gui2Caption::Gui2Caption(Gui2WindowManager *windowManager, const std::string &name, float x_percent, float y_percent, float width_percent, float height_percent, const std::string &caption) : Gui2View(windowManager, name, x_percent, y_percent, width_percent, height_percent) {
     renderedTextHeightPix = 0;
@@ -58,21 +66,26 @@ namespace blunted {
     windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
     int x_margin = 0;
     int y_margin = 0;
-    int outlineWidth = TTF_GetFontOutline(windowManager->GetStyle()->GetFont(e_TextType_DefaultOutline));
-
     Vector3 textColor = color;
     SDL_Color textColorSDL = { Uint8(textColor.coords[0]), Uint8(textColor.coords[1]), Uint8(textColor.coords[2]) };
     Vector3 textOutlineColor = outlineColor;
     SDL_Color textOutlineColorSDL = { Uint8(textOutlineColor.coords[0]), Uint8(textOutlineColor.coords[1]), Uint8(textOutlineColor.coords[2]) };
 
+    textMutex.lock();
+    int outlineWidth = TTF_GetFontOutline(windowManager->GetStyle()->GetFont(e_TextType_DefaultOutline));
     SDL_Surface *textSurfTmp = TTF_RenderUTF8_Blended(windowManager->GetStyle()->GetFont(e_TextType_Caption), caption.c_str(), textColorSDL);
     SDL_Surface *textOutlineSurfTmp = TTF_RenderUTF8_Blended(windowManager->GetStyle()->GetFont(e_TextType_DefaultOutline), caption.c_str(), textOutlineColorSDL);
 
-    int resW, resH;
+    int resW = 0, resH = 0;
     TTF_SizeUTF8(windowManager->GetStyle()->GetFont(e_TextType_DefaultOutline), caption.c_str(), &resW, &resH);
+    // la escala sale de la altura normal de la letra: las mayúsculas con tilde (Ú, Í, Ñ) agrandan la superficie
+    // y achicaban todo el texto (PEÑAROL más chico que NACIONAL); ahora sólo ocupan un poco más arriba
+    int refW = 0, refH = 0;
+    TTF_SizeUTF8(windowManager->GetStyle()->GetFont(e_TextType_DefaultOutline), "A", &refW, &refH);
+    textMutex.unlock();
 
     float zoomy;
-    renderedTextHeightPix = (float)textOutlineSurfTmp->h;
+    renderedTextHeightPix = (float)std::max(1, std::min(refH, textOutlineSurfTmp->h));
     zoomy = (float)(h - y_margin * 2) / renderedTextHeightPix;
     SDL_Surface *textOutlineSurf = zoomSurface(textOutlineSurfTmp, zoomy, zoomy, 1);
     SDL_Surface *textSurf = zoomSurface(textSurfTmp, zoomy, zoomy, 1);
@@ -87,7 +100,7 @@ namespace blunted {
       image->Resize(resW * zoomy, resH * zoomy);
       //printf("RESIZING\n");
       width_percent = windowManager->GetWidthPercent(resW * zoomy);
-      height_percent = windowManager->GetHeightPercent(resH * zoomy);
+      // height_percent no se toca: la escala sale de él, y si crecía con cada nombre con tilde el texto se agrandaba sin fin hasta tirar el juego
     }
 
     boost::intrusive_ptr < Resource<Surface> > surfaceRes = image->GetImage();
@@ -124,7 +137,12 @@ namespace blunted {
     if (adaptedCaption.compare("") == 0) adaptedCaption = " ";
     if (caption.compare(adaptedCaption) != 0) {
       caption = adaptedCaption;
-      std::transform(caption.begin(), caption.end(), caption.begin(), ::toupper);
+      // mayúsculas también para las letras con tilde/ñ en UTF-8 (á = C3 A1 -> Á = C3 81); toupper solo sabe de ASCII
+      for (size_t i = 0; i < caption.size(); i++) {
+        unsigned char c = caption[i];
+        if (c < 0x80) caption[i] = (char)toupper(c);
+        else if (c == 0xC3 && i + 1 < caption.size() && (unsigned char)caption[i + 1] >= 0xA0 && (unsigned char)caption[i + 1] <= 0xBE && (unsigned char)caption[i + 1] != 0xB7) caption[++i] -= 0x20;
+      }
       Redraw();
     }
   }
@@ -133,8 +151,10 @@ namespace blunted {
     int x, y, w, h;
     windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
 
-    int resW, resH;
+    int resW = 0, resH = 0;
+    textMutex.lock();
     TTF_SizeUTF8(windowManager->GetStyle()->GetFont(e_TextType_DefaultOutline), caption.substr(0, subStrLength).c_str(), &resW, &resH);
+    textMutex.unlock();
 
     float zoomy;
     zoomy = (float)h / (float)renderedTextHeightPix;

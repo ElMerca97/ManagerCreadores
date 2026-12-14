@@ -18,6 +18,9 @@
 #include "../../../main.hpp"
 
 #include "elizacontroller.hpp"
+#include "../../intro.hpp"
+#include "../../cinematic.hpp"
+#include "../../goalcard.hpp"
 
 #include <cmath>
 
@@ -58,6 +61,8 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
   _CalculateSituation();
 
   _Preprocess(); // calculate some variables
+  if (Intro::Command(CastPlayer(), commandQueue)) return; // presentación del partido: salen del túnel y van a sus puestos
+  if (Cinematic::Command(CastPlayer(), commandQueue)) return; // video de presentación: barrida y chilena armadas
 
 
   FormationEntry entry = CastPlayer()->GetDynamicFormationEntry();
@@ -320,7 +325,9 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
   if (match->IsInPlay() && !match->IsInSetPiece()) {
 
     // ball control?
+    size_t ballControlIndex = commandQueue.size();
     _BallControlCommand(commandQueue, false, false, false); // last param true == enable sticky run direction.
+    if (commandQueue.size() > ballControlIndex) _AddSkill(commandQueue, ballControlIndex);
 
     // trap?
     _TrapCommand(commandQueue);
@@ -938,14 +945,33 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
     }
   }
 
+  // quieto con la pelota (nadie "mejor" para pasarla y la gambeta sale en 0): el rival tampoco presiona y el partido se congela.
+  // Pasado 2.5 s parado, se la da al compañero con mejor chance de pase (sin pedirle ventaja táctica)
+  if (bestMateRating.player == 0 && CastPlayer()->GetFormationEntry().role != e_PlayerRole_GK &&
+      CastPlayer()->GetPossessionDuration_ms() > 2500 && CastPlayer()->GetAverageVelocity(10) < dribbleVelocity * 0.5f) {
+    float best = 0.15f;
+    for (Player *mate : mates) {
+      if (mate == CastPlayer()) continue;
+      float odds = _GetPassingOdds(mate, e_FunctionType_ShortPass, opponentPlayerImages) * (mate->GetFormationEntry().role == e_PlayerRole_GK ? 0.6f : 1.0f);
+      if (odds > best) { best = odds; bestMateRating.player = mate; bestMateRating.passType = e_FunctionType_ShortPass; }
+    }
+    if (bestMateRating.player && Verbose()) printf("destrabe: pase tras %d ms quieto\n", CastPlayer()->GetPossessionDuration_ms());
+  }
+
   if (bestMateRating.player != 0) {
     _AddPass(commandQueue, bestMateRating.player, bestMateRating.passType);
   }
 
   // shoot?
+  // tácticas del banco (gameplan.cpp): shoot_zone 0 desde fuera / 0.5 cuando se pueda / 1 desde dentro; mentality 0 disciplinados / 1 aventureros
+  const Properties &userTactics = team->GetTeamData()->GetTactics().userProperties;
+  float shootZone = userTactics.GetReal("shoot_zone", 0.5f), mentality = userTactics.GetReal("mentality", 0.5f);
+  bool inBox = player->GetPosition().coords[0] * -team->GetSide() > pitchHalfW - penaltyBoxDepth && std::fabs(player->GetPosition().coords[1]) < penaltyBoxHalfH;
+  float shotThreshold = 0.5f - (mentality - 0.5f) * 0.12f - (shootZone < 0.25f && !inBox ? 0.12f : 0.0f);
   float goalDist = NormalizedClamp((Vector3(pitchHalfW * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), 0.0f, 32.0f);
-  float idealShotPosFactor = 1.0f - NormalizedClamp((Vector3((pitchHalfW - 7.0f) * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), 0.0f, 16.0f);
+  float idealShotPosFactor = 1.0f - NormalizedClamp((Vector3((pitchHalfW - 7.0f) * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), 0.0f, shootZone < 0.25f ? 24.0f : 16.0f);
   idealShotPosFactor = curve(idealShotPosFactor, 1.0f);
+  if (shootZone > 0.75f && !inBox) idealShotPosFactor = 0;
   if (idealShotPosFactor > 0.1f) {
     float odds1 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(), -3.6f, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
     float odds2 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(),  0.0f, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
@@ -957,7 +983,7 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
     odds = std::pow(odds, 0.5f);
     if (Verbose()) printf("ODDS: %f\n", odds);
 
-    if (odds + random(0.0f, 0.5f) > 0.5f) {
+    if (odds + random(0.0f, 0.5f) > shotThreshold) {
       PlayerCommand command;
       command.desiredFunctionType = e_FunctionType_Shot;
       command.useDesiredMovement = false;
@@ -1076,7 +1102,37 @@ float ElizaController::_GetPassingOdds(const Vector3 &target, e_FunctionType pas
   return odds;
 }
 
+// skills de regate (ballcontrol/skills, specialvar1 = 50; tools/creadores/cuerpo/skills.js): caminando con la pelota y un rival
+// delante a 1.5-4 m, a veces (más con buen regate) se pide el mismo control con firulete, 45° hacia el lado contrario al
+// rival. Va antes del control normal en la cola: si ninguna skill encaja con la pelota, queda el normal
+void ElizaController::_AddSkill(std::vector<PlayerCommand> &commandQueue, size_t index) {
+  unsigned long now = match->GetActualTime_ms();
+  if (now >= skillUntil_ms) {
+    if (now < skillNextTry_ms || !CastPlayer()->HasPossession() || CastPlayer()->GetEnumVelocity() == e_Velocity_Idle || CastPlayer()->GetEnumVelocity() == e_Velocity_Sprint) return;
+    Player *opp = AI_GetClosestPlayer(match->GetTeam(abs(team->GetID() - 1)), player->GetPosition(), false);
+    if (!opp) return;
+    Vector3 toOpp = (opp->GetPosition() - player->GetPosition()).Get2D();
+    float dist = toOpp.GetLength();
+    if (dist < 1.5f || dist > 4.0f || toOpp.GetNormalized(0).GetDotProduct(CastPlayer()->GetDirectionVec()) < 0.5f) return;
+    skillNextTry_ms = now + 3000; // una tirada por jugada, no una por cuadro
+    float mentality = team->GetTeamData()->GetTactics().userProperties.GetReal("mentality", 0.5f); // aventureros: más skills
+    if (random(0, 1) > (CastPlayer()->GetStat("technical_dribble") - 0.3f) * 0.6f * (0.4f + mentality * 1.2f)) return;
+    skillUntil_ms = now + 400; // el humanoide elige anim cuando termina la actual: se la sigue pidiendo un rato
+    skillSide = toOpp.GetAngle2D(CastPlayer()->GetDirectionVec()) > 0 ? -1 : 1;
+  }
+  PlayerCommand skill = commandQueue.at(index);
+  skill.useSpecialVar1 = true;
+  skill.specialVar1 = (skillNextTry_ms / 1000) % 4 == 0 ? 52 : 50; // una de cada cuatro, la ruleta (que tiene su propio valor para que la pida la persona)
+  skill.desiredDirection = CastPlayer()->GetDirectionVec().GetRotated2D(skillSide * 0.25f * pi);
+  skill.desiredVelocityFloat = walkVelocity;
+  skill.useDesiredLookAt = true;
+  skill.desiredLookAt = player->GetPosition() + skill.desiredDirection * 10.0f;
+  commandQueue.insert(commandQueue.begin() + index, skill);
+}
+
 void ElizaController::_AddCelebration(std::vector<PlayerCommand> &commandQueue) {
+
+  if (Selfie::PlayerCommand(CastPlayer(), commandQueue)) return; // hat-trick: va al banco a sacarse la selfie con el DT
 
   signed int xSide = (match->GetBall()->Predict(0).Get2D().coords[0] > 0) ? 1 : -1;
   signed int ySide = team->GetSide();
@@ -1116,9 +1172,28 @@ void ElizaController::_AddCelebration(std::vector<PlayerCommand> &commandQueue) 
   }
 
 
+  if (Selfie::Active()) desiredVelocityFloat = idleVelocity; // que no se amontonen delante de la foto
+
   // celebration
 
   if (match->GetActualTime_ms() - match->GetReferee()->GetBuffer().stopTime > 2000 && match->GetActualTime_ms() - match->GetReferee()->GetBuffer().stopTime < 4000) {
+    // goleador: su festejo del editor (celebration/creadores, specialvar2 10+); 0 = uno al azar, fijo durante este gol.
+    // Va primero en la cola: si ese no entra (otra velocidad de llegada) queda el de GF de abajo
+    if (madeGoal == 2) {
+      int own = CastPlayer()->GetPlayerData()->GetCelebration();
+      if (own <= 0) own = (int)((unsigned int)(match->GetReferee()->GetBuffer().stopTime / 10 + player->GetID() * 7) % (PlayerData::celebrationCount + 1)); // 0 = el de GF
+      if (own > 0 && own <= PlayerData::celebrationCount) {
+        PlayerCommand command;
+        command.desiredFunctionType = e_FunctionType_Special;
+        command.useSpecialVar1 = true;
+        command.specialVar1 = 1;
+        command.useSpecialVar2 = true;
+        command.specialVar2 = 9 + own;
+        command.useDesiredMovement = false;
+        command.useDesiredLookAt = false;
+        commandQueue.push_back(command);
+      }
+    }
     PlayerCommand command;
     command.desiredFunctionType = e_FunctionType_Special;
     command.useSpecialVar1 = true;

@@ -25,6 +25,7 @@ class MatchPhasePage : public Gui2Page {
     virtual ~MatchPhasePage();
 
     void GoGamePlan();
+    void GoSubstitutions();
 
     Gui2Button *buttonNext;
 

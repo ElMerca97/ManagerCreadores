@@ -3,13 +3,23 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "mainmenu.hpp"
+#include "managers/environmentmanager.hpp"
+#include "../lang.hpp"
 
 #include "../main.hpp"
 #include "controllerselect.hpp"
 #include "settings.hpp"
 #include "credits.hpp"
+#include "widgets/playercard.hpp"
+#include "uistyle.hpp"
+#include "music.hpp"
+#include "career.hpp"
+#include "utils/gui2/widgets/caption.hpp"
+#include <boost/filesystem.hpp>
 
 #include "pagefactory.hpp"
+#include "introvideo.hpp"
+#include "managers/usereventmanager.hpp"
 
 #include "blunted.hpp"
 
@@ -24,8 +34,26 @@ IntroPage::IntroPage(Gui2WindowManager *windowManager, const Gui2PageData &pageD
 
   Gui2Root *root = windowManager->GetRoot();
 
-  bg = new Gui2Image(windowManager, "image_intro", 0, 0, 100, 100);
-  bg->LoadImage("media/menu/backgrounds/intro01.png");
+  // el video sale una vez por sesión; al volver de un partido queda la imagen fija de siempre
+  static bool played = false;
+  const char *intro = "media/intro/intro.mp4";
+  if (!played && boost::filesystem::exists(intro)) {
+    played = true;
+    video = new IntroVideo(intro);
+    if (!video->Ok()) { delete video; video = 0; }
+  }
+
+  if (video) {
+    // el estadio 3D del menú queda tapado: se apaga mientras dura el video para que vaya más fluido
+    GetGameTask()->Action(e_GameTaskMessage_StopMenuScene);
+    // toda la ventana: el área del menú (0-100 %) está centrada y con márgenes, así que se extiende hasta los bordes
+    int x, y, w, h;
+    windowManager->GetCoordinates(0, 0, 100, 100, x, y, w, h);
+    bg = new Gui2Image(windowManager, "image_intro", -100.0f * x / w, -100.0f * y / h, 100.0f * (w + 2 * x) / w, 100.0f * (h + 2 * y) / h);
+  } else {
+    bg = new Gui2Image(windowManager, "image_intro", 0, 0, 100, 100);
+    bg->LoadImage("media/menu/backgrounds/intro01.png");
+  }
 
   this->AddView(bg);
   bg->Show();
@@ -36,19 +64,49 @@ IntroPage::IntroPage(Gui2WindowManager *windowManager, const Gui2PageData &pageD
 }
 
 IntroPage::~IntroPage() {
+  // el estadio se vuelve a encender en Leave(), no acá: al cerrar el juego este destructor también corre
+  delete video;
   windowManager->BlackoutBackground(false);
+}
+
+void IntroPage::Process() {
+  Gui2Page::Process();
+  if (!video) return;
+
+  boost::intrusive_ptr<Image2D> &image = bg->GetImage2D();
+  boost::intrusive_ptr < Resource<Surface> > surfaceRes = image->GetImage();
+  surfaceRes->resourceMutex.lock();
+  bool changed = video->CopyTo(surfaceRes->GetResource()->GetData());
+  surfaceRes->resourceMutex.unlock();
+  if (changed) image->OnChange();
+
+  if (video->Done()) Leave(); // borra esta página: no tocar nada después
 }
 
 void IntroPage::ProcessWindowingEvent(WindowingEvent *event) {
   if (event->IsEscape() || event->IsActivate()) {
 
-    CreatePage((int)e_PageID_MainMenu, 0);
+    Leave();
     return;
   }
 }
 
 void IntroPage::ProcessKeyboardEvent(KeyboardEvent *event) {
-  CreatePage((int)e_PageID_MainMenu, 0);
+  // con video solo saltan Enter, Espacio y Escape; la imagen fija sigue con cualquier tecla
+  if (!video || event->GetKeyOnce(SDLK_RETURN) || event->GetKeyOnce(SDLK_KP_ENTER) || event->GetKeyOnce(SDLK_SPACE) || event->GetKeyOnce(SDLK_ESCAPE))
+    Leave();
+}
+
+void IntroPage::ProcessJoystickEvent(JoystickEvent *event) {
+  // cualquier botón de cualquier mando
+  for (int j = 0; j < UserEventManager::GetInstance().GetJoystickCount() && j < _JOYSTICK_MAX; j++)
+    for (int i = 0; i < _JOYSTICK_MAXBUTTONS; i++)
+      if (event->GetButton(j, i)) { Leave(); return; }
+}
+
+void IntroPage::Leave() {
+  if (video) GetGameTask()->Action(e_GameTaskMessage_StartMenuScene);
+  CreatePage((int)e_PageID_MainMenu, 0); // borra esta página
 }
 
 
@@ -85,60 +143,341 @@ void OutroPage::ProcessKeyboardEvent(KeyboardEvent *event) {
 }
 
 
+namespace {
+
+  // inicio a lo FC: abajo una barra con todas las opciones; sobre la elegida sube su tarjeta con lo característico
+  const float CARD_W = 36, CARD_H = 56, CARD_Y = 18.5f, TAB_Y = 77, TAB_H = 5.5f, TAB_GAP = 0.8f, RISE = 5, RISE_MS = 180;
+
+  Gui2Caption *Fit(Gui2Caption *c, float maxW) { // texto largo: la letra encoge hasta caber
+    float tw = c->GetTextWidthPercent(), w, h;
+    if (tw <= maxW) return c;
+    c->GetSize(w, h);
+    c->SetSize(w, h * maxW / tw);
+    c->Redraw();
+    return c;
+  }
+
+  Gui2Caption *Centered(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float cx, float y, float h, const std::string &text, float maxW, const Vector3 &color = UiStyle::WHITE) {
+    Gui2Caption *c = UiStyle::Text(wm, parent, name, 0, y, h, text, color);
+    Fit(c, maxW);
+    c->SetPosition(cx - c->GetTextWidthPercent() * 0.5f, y);
+    return c;
+  }
+
+  // pestaña de la barra de abajo: oscura; la elegida, iluminada con borde y letra dorados
+  class MainTab : public Gui2Button {
+    public:
+      MainTab(Gui2WindowManager *wm, const std::string &name, float w, float h, const std::string &label) : Gui2Button(wm, name, 0, 0, w, h, "") {
+        captionView->Hide();
+        float bx = 0.18f, by = bx * wm->GetAspectRatio();
+        off = UiStyle::Image(wm, this, name + "_bg", bx, by, w - 2 * bx, h - 2 * by, "media/menu/ui/tile.png");
+        on.push_back(UiStyle::Image(wm, this, name + "_bgon", bx, by, w - 2 * bx, h - 2 * by, "media/menu/ui/tile_on.png"));
+        on.push_back(UiStyle::Image(wm, this, name + "_ft", 0, 0, w, by * 2, "media/menu/ui/gold.png"));
+        on.push_back(UiStyle::Image(wm, this, name + "_fb", 0, h - by, w, by, "media/menu/ui/gold.png"));
+        on.push_back(UiStyle::Image(wm, this, name + "_fl", 0, 0, bx, h, "media/menu/ui/gold.png"));
+        on.push_back(UiStyle::Image(wm, this, name + "_fr", w - bx, 0, bx, h, "media/menu/ui/gold.png"));
+        text = Centered(wm, this, name + "_t", w * 0.5f, (h - 2.4f) * 0.5f, 2.4f, label, w - 1.6f);
+        Redraw();
+        SetLit(false);
+      }
+
+      void SetLit(bool lit) {
+        for (Gui2View *v : on) if (lit) v->Show(); else v->Hide();
+        if (lit) off->Hide(); else off->Show();
+        text->SetColor(lit ? UiStyle::GOLD : UiStyle::WHITE);
+        text->Redraw();
+      }
+
+      virtual void Redraw() { // el botón en sí no se ve: fondos y borde son imágenes hijas
+        int x, y, w, h;
+        windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
+        image->DrawRectangle(0, 0, w, h, Vector3(0, 0, 0), 0);
+        image->OnChange();
+      }
+
+    protected:
+      Gui2Image *off;
+      std::vector<Gui2View*> on;
+      Gui2Caption *text;
+  };
+
+  Gui2Image *Logo(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float cx, float y, float h, const std::string &file) {
+    float w = h / wm->GetAspectRatio();
+    Gui2Image *img = new Gui2Image(wm, name, cx - w * 0.5f, y, w, h);
+    parent->AddView(img);
+    if (!file.empty() && boost::filesystem::exists(file)) img->LoadLogo(file, 1.0f);
+    img->Show();
+    return img;
+  }
+
+  std::string TeamLogo(const std::string &url) { return url.empty() ? "" : "databases/default/" + url; }
+
+  // Partido amistoso: dos clubes al azar, cara a cara
+  void BuildFriendly(Gui2WindowManager *wm, Gui2View *t, float w, float h) {
+    DatabaseResult *r = GetDB()->Query("select name, logo_url from teams where logo_url != '' order by random() limit 2");
+    if (r->data.size() == 2) {
+      float crestH = std::min(h * 0.26f, w * 0.36f * wm->GetAspectRatio());
+      for (int k = 0; k < 2; k++) {
+        float cx = w * (k == 0 ? 0.27f : 0.73f);
+        Logo(wm, t, "main_friendly_crest" + int_to_str(k), cx, h * 0.16f, crestH, TeamLogo(r->data[k][1]));
+        Centered(wm, t, "main_friendly_team" + int_to_str(k), cx, h * 0.16f + crestH + 1.2f, 2.0f, r->data[k][0], w * 0.44f);
+      }
+      Centered(wm, t, "main_friendly_vs", w * 0.5f, h * 0.16f + crestH * 0.5f - 2.4f, 4.8f, "VS", w * 0.2f, UiStyle::GOLD);
+    }
+    delete r;
+    Centered(wm, t, "main_friendly_hint", w * 0.5f, h * 0.64f, 2.0f, Tr("Dos equipos", "Two teams"), w - 3, UiStyle::MUTED);
+    Centered(wm, t, "main_friendly_hint2", w * 0.5f, h * 0.64f + 2.8f, 2.0f, Tr("y a la cancha", "and kick off"), w - 3, UiStyle::MUTED);
+  }
+
+  // Modo carrera: la ventana de estadísticas del manager, como la del modo carrera del FC
+  void BuildCareer(Gui2WindowManager *wm, Gui2View *t, float w, float h) {
+    float x = 1.3f, y = 5.0f, iw = w - 2.6f, ih = h * 0.66f;
+    UiStyle::Image(wm, t, "main_career_win", x, y, iw, ih, "media/menu/ui/inset.png");
+    UiStyle::Image(wm, t, "main_career_winedge", x, y, iw, 0.35f, "media/menu/ui/gold.png");
+    Fit(UiStyle::Text(wm, t, "main_career_wintitle", x + 1, y + 1.0f, 1.9f, Tr("ESTADÍSTICAS DEL MANAGER", "MANAGER STATS"), UiStyle::GOLD), iw - 2);
+    if (!Career::SaveExists()) {
+      Centered(wm, t, "main_career_none", w * 0.5f, y + ih * 0.36f, 2.6f, Tr("Sin carrera guardada", "No saved career"), iw - 2);
+      Centered(wm, t, "main_career_none2", w * 0.5f, y + ih * 0.36f + 4.4f, 2.0f, Tr("Elegí un club", "Pick a club"), iw - 2, UiStyle::MUTED);
+      Centered(wm, t, "main_career_none3", w * 0.5f, y + ih * 0.36f + 7.2f, 2.0f, Tr("y llevalo a la gloria", "and lead it to glory"), iw - 2, UiStyle::MUTED);
+      return;
+    }
+    bool wasOpen = Career::IsActive();
+    if (!wasOpen) Career::Open();
+    int club = Career::ClubID();
+    Career::Record rec = Career::ClubRecord(club);
+    int titles = Career::Titles(club).size(), season = Career::Season();
+    int pos = Career::TablePosition(Career::C_Anual, club);
+    if (pos > 0 && Career::Table(Career::C_Anual)[pos - 1].played == 0) pos = 0; // sin partidos: orden alfabético, no se muestra
+    std::string streak = Career::Streak(club), name = Career::TeamName(club);
+    std::vector<Career::Fixture> last = Career::LastUserResults(5);
+    std::string logo;
+    DatabaseResult *r = GetDB()->Query("select logo_url from teams where id = " + int_to_str(club));
+    if (!r->data.empty()) logo = TeamLogo(r->data[0][0]);
+    delete r;
+    if (!wasOpen) Career::Close();
+
+    // escudo a la izquierda, temporada y puesto al lado; el nombre del club abajo, a todo el ancho
+    float crestH = 7.0f, crestW = crestH / wm->GetAspectRatio();
+    Logo(wm, t, "main_career_crest", x + 1 + crestW * 0.5f, y + 3.8f, crestH, logo);
+    Fit(UiStyle::Text(wm, t, "main_career_season", x + 2 + crestW, y + 4.6f, 2.0f, Tr("Temporada ", "Season ") + int_to_str(season), UiStyle::MUTED), iw - crestW - 3);
+    if (pos > 0) Fit(UiStyle::Text(wm, t, "main_career_pos", x + 2 + crestW, y + 7.4f, 2.0f, int_to_str(pos) + Tr("º en la Anual", " in the table"), UiStyle::MUTED), iw - crestW - 3);
+    Fit(UiStyle::Text(wm, t, "main_career_club", x + 1, y + 11.2f, 2.6f, name), iw - 2);
+
+    const std::string labels[6] = { Tr("PJ", "P"), Tr("G", "W"), Tr("E", "D"), Tr("P", "L"), Tr("GOLES", "GOALS"), Tr("TÍTULOS", "TITLES") };
+    const std::string values[6] = { int_to_str(rec.played), int_to_str(rec.won), int_to_str(rec.drawn), int_to_str(rec.lost), int_to_str(rec.goalsFor) + ":" + int_to_str(rec.goalsAgainst), int_to_str(titles) };
+    for (int i = 0; i < 6; i++) {
+      float cx = x + iw * (i % 3 * 2 + 1) / 6.0f, cy = y + 15.0f + (i / 3) * 6.2f;
+      Centered(wm, t, "main_career_v" + int_to_str(i), cx, cy, 3.2f, values[i], iw / 3 - 0.6f);
+      Centered(wm, t, "main_career_l" + int_to_str(i), cx, cy + 3.4f, 1.6f, labels[i], iw / 3 - 0.6f, UiStyle::MUTED);
+    }
+    UiStyle::Rating eff = UiStyle::RatingBar(wm, t, "main_career_eff", x + 1, y + 28.0f, iw - 2, 2.0f, "%");
+    eff.Set(rec.played ? (rec.won * 3 + rec.drawn) * 100 / (rec.played * 3) : 0);
+
+    // forma: los últimos cinco resultados del usuario
+    float chipW = 2.1f, chipH = chipW * wm->GetAspectRatio(), fy = y + 31.6f;
+    UiStyle::Text(wm, t, "main_career_form", x + 1, fy + 0.2f, 1.8f, Tr("Forma", "Form"), UiStyle::MUTED);
+    for (unsigned int i = 0; i < last.size(); i++) {
+      const Career::Fixture &f = last[i];
+      int d = (f.home == club ? 1 : -1) * (f.homeGoals - f.awayGoals);
+      float cx = x + iw * 0.36f + i * (chipW + 0.5f);
+      UiStyle::Image(wm, t, "main_career_chip" + int_to_str(i), cx, fy, chipW, chipH * 0.62f, d > 0 ? "media/menu/ui/green.png" : d < 0 ? "media/menu/ui/red.png" : "media/menu/ui/grey.png");
+      Centered(wm, t, "main_career_chipt" + int_to_str(i), cx + chipW * 0.5f, fy + 0.05f, 2.0f, d > 0 ? Tr("G", "W") : d < 0 ? Tr("P", "L") : Tr("E", "D"), chipW);
+    }
+    if (last.empty()) UiStyle::Text(wm, t, "main_career_noform", x + iw * 0.36f, fy + 0.2f, 1.8f, "-", UiStyle::MUTED);
+    Fit(UiStyle::Text(wm, t, "main_career_streak", x + 1, fy + 3.2f, 1.8f, Tr("Racha: ", "Streak: ") + streak, UiStyle::MUTED), iw - 2);
+  }
+
+  // Editar equipos: la mejor carta de la base de datos
+  void BuildEditor(Gui2WindowManager *wm, Gui2View *t, float w, float h) {
+    DatabaseResult *all = GetDB()->Query("select id from players");
+    int bestID = -1, best = -1;
+    for (auto &row : all->data) { int id = atoi(row[0].c_str()), o = ReadCardStats(id).overall; if (o > best) { best = o; bestID = id; } }
+    delete all;
+    if (bestID < 0) return;
+    float ch = std::min(h * 0.6f, (w - 2.0f) * wm->GetAspectRatio() * 340.0f / 240.0f / 1.06f), cw = PlayerCard::Width(wm, ch) * 1.06f;
+    PlayerCard *card = new PlayerCard(wm, "main_editor_card", (w - cw) * 0.5f, 5.0f, ch, bestID);
+    card->SetActive(false); // de muestra: no se enfoca ni se pulsa
+    t->AddView(card);
+    card->Show();
+  }
+
+  // Opciones: un resumen de lo que está puesto
+  void BuildSettings(Gui2WindowManager *wm, Gui2View *t, float w, float h) {
+    static const char *qes[] = { "Muy baja", "Baja", "Media", "Alta", "Ultra", "Personalizada" };
+    static const char *qen[] = { "Very low", "Low", "Medium", "High", "Ultra", "Custom" };
+    int q = std::min(std::max((int)GetConfiguration()->GetInt("graphics_quality", 2), 0), 5);
+    std::string music = Music::Selection(Music::C_Menu);
+    if (music == "off") music = Tr("Apagada", "Off");
+    else if (music == "random") music = Tr("Aleatoria", "Shuffle");
+    else music = boost::filesystem::path(music).stem().string();
+    int volume = int(round(GetConfiguration()->GetReal("audio_volume", 0.5f) * 100));
+    const std::string labels[5] = { Tr("Gráficos", "Graphics"), Tr("Pantalla", "Display"), Tr("Idioma", "Language"), Tr("Música", "Music"), Tr("Volumen", "Volume") };
+    const std::string values[5] = { Tr(qes[q], qen[q]), GetConfiguration()->GetBool("context_fullscreen", false) ? Tr("Completa", "Fullscreen") : Tr("Ventana", "Window"), LangEN() ? "English" : "Español", music, int_to_str(volume) + "%" };
+    for (int i = 0; i < 5; i++) {
+      float y = 6.0f + i * 6.4f;
+      UiStyle::Text(wm, t, "main_settings_l" + int_to_str(i), 1.3f, y, 1.8f, labels[i], UiStyle::MUTED);
+      Fit(UiStyle::Text(wm, t, "main_settings_v" + int_to_str(i), 1.3f, y + 2.2f, 2.4f, values[i]), w - 2.6f);
+      UiStyle::Image(wm, t, "main_settings_sep" + int_to_str(i), 1.3f, y + 5.4f, w - 2.6f, 0.15f, "media/menu/ui/grey.png");
+    }
+  }
+
+  void BuildCredits(Gui2WindowManager *wm, Gui2View *t, float w, float h) {
+    float lw = std::min(w - 2.6f, 22.0f), lh = lw * wm->GetAspectRatio() * 180.0f / 512.0f;
+    UiStyle::Image(wm, t, "main_credits_logo", (w - lw) * 0.5f, 8.0f, lw, lh, "media/menu/main/title01.png");
+    Centered(wm, t, "main_credits_t1", w * 0.5f, 10.0f + lh, 1.8f, Tr("Hecho por la", "Made by the"), w - 2.6f, UiStyle::MUTED);
+    Centered(wm, t, "main_credits_t2", w * 0.5f, 12.6f + lh, 2.2f, Tr("comunidad", "Creadores"), w - 2.6f);
+    Centered(wm, t, "main_credits_t3", w * 0.5f, 15.4f + lh, 2.2f, Tr("Creadores", "community"), w - 2.6f);
+  }
+
+  // Ser Leyenda (como "Ser una leyenda" del PES / "Carrera de jugador" del FIFA): todavía no está; la tarjeta lo dice
+  void BuildLegend(Gui2WindowManager *wm, Gui2View *tile, float w, float h) {
+    float x = 1.3f, y = 5.0f, iw = w - 2.6f, ih = h * 0.66f;
+    UiStyle::Image(wm, tile, "main_legend_win", x, y, iw, ih, "media/menu/ui/inset.png");
+    UiStyle::Image(wm, tile, "main_legend_winedge", x, y, iw, 0.35f, "media/menu/ui/gold.png");
+    Gui2View *t = tile;
+    Centered(wm, t, "main_legend_t1", w * 0.5f, y + ih * 0.30f, 3.4f, Tr("DEL BARRIO", "FROM THE STREETS"), iw - 2, UiStyle::GOLD);
+    Centered(wm, t, "main_legend_t1b", w * 0.5f, y + ih * 0.30f + 4.0f, 3.4f, Tr("A LA GLORIA", "TO GLORY"), iw - 2, UiStyle::GOLD);
+    Centered(wm, t, "main_legend_t2", w * 0.5f, y + ih * 0.30f + 9.4f, 2.0f, Tr("Creá tu jugador", "Create your player"), iw - 2, UiStyle::MUTED);
+    Centered(wm, t, "main_legend_t3", w * 0.5f, y + ih * 0.30f + 12.2f, 2.0f, Tr("y hacé tu carrera", "and build your career"), iw - 2, UiStyle::MUTED);
+  }
+
+  void BuildQuit(Gui2WindowManager *wm, Gui2View *t, float w, float h) {
+    UiStyle::Image(wm, t, "main_quit_mark", 1.3f, 4.2f, w - 2.6f, 0.5f, "media/menu/ui/red.png"); // la única roja: la que cierra
+    Centered(wm, t, "main_quit_t1", w * 0.5f, h * 0.36f, 2.6f, Tr("¿Ya te vas?", "Leaving already?"), w - 2.6f);
+    Centered(wm, t, "main_quit_t2", w * 0.5f, h * 0.36f + 4.0f, 2.0f, Tr("La carrera queda guardada.", "Your career is saved."), w - 2.6f, UiStyle::MUTED);
+  }
+
+}
+
 MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
-  Gui2Image *title = new Gui2Image(windowManager, "image_main_title", 28, 32, 44, 20);
-  title->LoadImage("media/menu/main/title01.png");
+  // inicio a lo FC26: las opciones en fila, de izquierda a derecha, cada una con su tarjeta
+  // la interfaz ocupa el centro (5:4); el fondo y los degradados van a lo ancho de toda la ventana. Un fondo por
+  // opción, sacado del propio juego: estadio, túnel, jugadores, cancha, tribuna
+  int cw, ch, cbpp;
+  GetScene2D()->GetContextSize(cw, ch, cbpp);
+  float screenW = 100.0f * cw / (ch * windowManager->GetAspectRatio()), screenX = 50 - screenW * 0.5f;
+  const int bgFile[7] = { 0, 1, 2, 2, 3, 4, 5 }; // Ser Leyenda usa el de los jugadores, como Editar equipos
+  for (int i = 0; i < 7; i++) {
+    backgrounds.push_back(UiStyle::Image(windowManager, this, "main_bg" + int_to_str(i), screenX, 0, screenW, 100, "media/menu/backgrounds/main_" + int_to_str(bgFile[i]) + ".jpg"));
+    backgrounds.back()->Hide();
+  }
+  UiStyle::Image(windowManager, this, "main_shade_top", screenX, 0, screenW, 26, "media/menu/ui/shade_top.png");
+  UiStyle::Image(windowManager, this, "main_shade_bottom", screenX, 56, screenW, 44, "media/menu/ui/shade_bottom.png");
 
-  this->AddView(title);
-  title->Show();
+  float titleW = 24, titleH = titleW * windowManager->GetAspectRatio() * 220.0f / 900.0f;
+  UiStyle::Image(windowManager, this, "image_main_title", 3, 3.5f, titleW, titleH, "media/menu/main/title02.png");
+  UiStyle::Text(windowManager, this, "main_section", 4, 11.8f, 2.6f, Tr("INICIO", "HOME"));
+  UiStyle::Image(windowManager, this, "main_section_bar", 4.1f, 15.2f, 5, 0.5f, "media/menu/ui/gold.png");
 
-  buttons.push_back(new Gui2Button(windowManager, "button_main_start", 0, 0, 20, 3, "Match"));
-  buttons.push_back(new Gui2Button(windowManager, "button_main_cup", 0, 0, 20, 3, "Cup"));
-  buttons.push_back(new Gui2Button(windowManager, "button_main_league", 0, 0, 20, 3, "League"));
-  buttons.push_back(new Gui2Button(windowManager, "button_main_edit", 0, 0, 20, 3, "Editor"));
-  buttons.push_back(new Gui2Button(windowManager, "button_main_settings", 0, 0, 20, 3, "Settings"));
-  buttons.push_back(new Gui2Button(windowManager, "button_main_credits", 0, 0, 20, 3, "Credits"));
-  buttons.push_back(new Gui2Button(windowManager, "button_main_quit", 0, 0, 20, 3, "Exit"));
+  struct Def { const char *tagEs, *tagEn, *titleEs, *titleEn, *subEs, *subEn, *descEs, *descEn; void (*build)(Gui2WindowManager*, Gui2View*, float, float); };
+  const Def defs[] = {
+    { "JUGAR", "PLAY", "Partido amistoso", "Friendly match", "Saque inicial", "Kick off", "Elegí dos equipos, el estadio y jugá un partido.", "Pick two teams and a stadium and play a match.", BuildFriendly },
+    { "CARRERA", "CAREER", "Modo carrera", "Career mode", Career::SaveExists() ? "Continuar" : "Nueva carrera", Career::SaveExists() ? "Continue" : "New career", "Dirigí un club de la Liga Creadores: torneos, plantel, tácticas y entrenamiento.", "Manage a Liga Creadores club: tournaments, squad, tactics and training.", BuildCareer },
+    { "LEYENDA", "LEGEND", "Ser Leyenda", "Become a Legend", "Tu carrera como jugador", "Your career as a player", "Creá tu propio jugador y hacé tu carrera.", "Create your own player and build his career.", BuildLegend },
+    { "EQUIPOS", "TEAMS", "Editar equipos", "Edit teams", "Plantillas y jugadores", "Squads and players", "Cambiá jugadores, escudos, camisetas y formaciones.", "Change players, crests, kits and formations.", BuildEditor },
+    { "AJUSTES", "SETTINGS", "Opciones", "Settings", "Juego, video y música", "Game, video and music", "Controles, gráficos, sonido y música del menú y del partido, idioma.", "Controls, graphics, sound and music for menus and matches, language.", BuildSettings },
+    { "EXTRAS", "EXTRAS", "Créditos", "Credits", "El equipo", "The team", "Quiénes hicieron el juego.", "Who made the game.", BuildCredits },
+    { "", "", "Salir", "Quit", "Cerrar", "Close", "Cerrar el juego.", "Close the game.", BuildQuit },
+  };
+  const int count = sizeof(defs) / sizeof(defs[0]);
+  const float tabW = (92 - count * TAB_GAP) / count;
+  Gui2Grid *row = new Gui2Grid(windowManager, "grid_main", 4 - TAB_GAP * 0.5f, TAB_Y - 1, 94, TAB_H + 2);
+  for (int i = 0; i < count; i++) {
+    const Def &d = defs[i];
+    std::string tag = Tr(d.tagEs, d.tagEn);
+    MainTab *tab = new MainTab(windowManager, "button_main" + int_to_str(i), tabW, TAB_H, tag.empty() ? Tr("SALIR", "QUIT") : tag);
+    tabs.push_back(tab);
+    descriptions.push_back(Tr(d.descEs, d.descEn));
+    tab->sig_OnGainFocus.connect(boost::bind(&MainMenuPage::OnTileFocus, this, i));
+    buttons.push_back(tab);
+    row->AddView(tab, 0, i);
+
+    // su tarjeta: escondida hasta que se elige la pestaña
+    Gui2View *card = new Gui2View(windowManager, "main_card" + int_to_str(i), 0, CARD_Y, CARD_W, CARD_H);
+    this->AddView(card);
+    card->Show();
+    float bx = 0.22f, by = bx * windowManager->GetAspectRatio();
+    std::string n = "main_card" + int_to_str(i);
+    UiStyle::Image(windowManager, card, n + "_bg", bx, by, CARD_W - 2 * bx, CARD_H - 2 * by, "media/menu/ui/tile_on.png");
+    UiStyle::Image(windowManager, card, n + "_ft", 0, 0, CARD_W, by, "media/menu/ui/gold.png");
+    UiStyle::Image(windowManager, card, n + "_fb", 0, CARD_H - by, CARD_W, by, "media/menu/ui/gold.png");
+    UiStyle::Image(windowManager, card, n + "_fl", 0, 0, bx, CARD_H, "media/menu/ui/gold.png");
+    UiStyle::Image(windowManager, card, n + "_fr", CARD_W - bx, 0, bx, CARD_H, "media/menu/ui/gold.png");
+    Fit(UiStyle::Text(windowManager, card, n + "_tag", 1.3f, 1.4f, 1.9f, tag, UiStyle::GOLD), CARD_W - 2.6f);
+    d.build(windowManager, card, CARD_W, CARD_H);
+    Fit(UiStyle::Text(windowManager, card, n + "_title", 1.3f, CARD_H - 8.4f, 3.6f, Tr(d.titleEs, d.titleEn)), CARD_W - 2.6f);
+    Fit(UiStyle::Text(windowManager, card, n + "_sub", 1.3f, CARD_H - 4.4f, 2.1f, Tr(d.subEs, d.subEn), UiStyle::MUTED), CARD_W - 2.6f);
+    card->Hide();
+    cards.push_back(card);
+  }
   if (!IsReleaseVersion()) {
-    buttons.push_back(new Gui2Button(windowManager, "button_main_import", 0, 0, 20, 3, "Import FM"));
+    Gui2Button *import = new Gui2Button(windowManager, "button_main_import", 0, 0, 10, 3, "Import FM");
+    import->sig_OnClick.connect(boost::bind(&MainMenuPage::GoImportDB, this));
+    row->AddView(import, 0, buttons.size());
+    buttons.push_back(import);
+    descriptions.push_back("");
   }
 
   buttons.at(0)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoControllerSelect, this));
-  buttons.at(2)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLeague, this));
+  buttons.at(1)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLeague, this));
+  buttons.at(2)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLegend, this));
+  buttons.at(3)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoEditor, this));
   buttons.at(4)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoSettings, this));
   buttons.at(5)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoCredits, this));
-  if (!IsReleaseVersion()) {
-    buttons.at(6)->sig_OnClick.connect(boost::bind(&MenuTask::QuitGame, GetMenuTask()));
-  } else {
-    buttons.at(6)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoOutro, this));
-  }
-  if (!IsReleaseVersion()) {
-    buttons.at(7)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoImportDB, this));
-  }
+  if (!IsReleaseVersion()) buttons.at(6)->sig_OnClick.connect(boost::bind(&MenuTask::QuitGame, GetMenuTask()));
+  else buttons.at(6)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoOutro, this));
 
-  buttons.at(1)->SetActive(false);
-  buttons.at(2)->SetActive(false);
-  buttons.at(3)->SetActive(false);
+  // aviso de Ser Leyenda: al elegirla aparece "Próximamente" en el centro unos segundos
 
-  grid = new Gui2Grid(windowManager, "grid_main", 29.25, 52, 41.5, 40);
+  this->row = row;
+  row->UpdateLayout(TAB_GAP * 0.5f, TAB_GAP * 0.5f, 1, 0);
+  this->AddView(row);
+  row->Show();
 
-  grid->AddView(buttons.at(0), 0, 0);
-  grid->AddView(buttons.at(1), 1, 0);
-  grid->AddView(buttons.at(2), 2, 0);
-  grid->AddView(buttons.at(3), 3, 0);
-  grid->AddView(buttons.at(4), 0, 1);
-  grid->AddView(buttons.at(5), 1, 1);
-  grid->AddView(buttons.at(6), 2, 1);
-  if (!IsReleaseVersion()) grid->AddView(buttons.at(7), 3, 1);
+  // abajo: qué hace la opción elegida, los controles y el tema que suena
+  description = UiStyle::Text(windowManager, this, "main_description", 4, 86.5f, 2.4f, "", UiStyle::WHITE);
+  UiStyle::Text(windowManager, this, "main_help", 4, 93.0f, 2.0f, Tr("Izquierda / derecha: elegir    Enter: entrar", "Left / right: choose    Enter: select"), UiStyle::MUTED);
+  nowPlaying = UiStyle::Text(windowManager, this, "main_nowplaying", 60, 93.0f, 2.0f, "", UiStyle::GOLD);
 
-  grid->UpdateLayout(0.25, 0.25, 0.25, 0.25);
-
-  this->AddView(grid);
-  grid->Show();
-
-  buttons.at(pageData.properties->GetInt("selectedButtonID"))->SetFocus();
+  buttons.at(std::min((int)buttons.size() - 1, std::max(0, pageData.properties->GetInt("selectedButtonID")))) ->SetFocus();
 
   this->Show();
+}
+
+void MainMenuPage::OnTileFocus(int index) {
+  // la pestaña elegida se ilumina y sube un poco; su tarjeta aparece encima y sube desde la barra (Process)
+  for (unsigned int i = 0; i < tabs.size(); i++) static_cast<MainTab*>(tabs[i])->SetLit((int)i == index);
+  row->UpdateLayout(TAB_GAP * 0.5f, TAB_GAP * 0.5f, 1, 0);
+  for (unsigned int i = 0; i < cards.size(); i++) cards[i]->Hide();
+  if (index < (int)tabs.size()) {
+    float x, y, gx, gy, w, h;
+    tabs[index]->GetPosition(x, y);
+    tabs[index]->SetPosition(x, y - 0.8f);
+    row->GetPosition(gx, gy);
+    tabs[index]->GetSize(w, h);
+    cardX = std::min(99 - CARD_W, std::max(1.0f, gx + x + w * 0.5f - CARD_W * 0.5f));
+    cards[index]->SetPosition(cardX, CARD_Y + RISE);
+    cards[index]->Show();
+    shownCard = index;
+    riseStart = EnvironmentManager::GetInstance().GetTime_ms();
+  }
+  for (unsigned int i = 0; i < backgrounds.size(); i++) if ((int)i == index) backgrounds[i]->Show(); else backgrounds[i]->Hide();
+  description->SetCaption(descriptions.at(index));
+}
+
+void MainMenuPage::Process() {
+  if (shownCard >= 0 && shownCard < (int)cards.size()) { // la tarjeta sube desde la barra
+    float u = std::min(1.0f, (EnvironmentManager::GetInstance().GetTime_ms() - riseStart) / RISE_MS);
+    cards[shownCard]->SetPosition(cardX, CARD_Y + RISE * (1 - u) * (1 - u));
+    if (u >= 1) shownCard = -1;
+  }
+  std::string track = Music::NowPlaying();
+  if (track != shownTrack) {
+    shownTrack = track;
+    nowPlaying->SetCaption(track.empty() ? "" : Tr("Sonando: ", "Now playing: ") + track);
+    nowPlaying->SetPosition(96 - nowPlaying->GetTextWidthPercent(), 93.0f);
+  }
+  Gui2Page::Process();
 }
 
 MainMenuPage::~MainMenuPage() {
@@ -160,10 +499,26 @@ void MainMenuPage::GoLeague() {
 
   this->Exit();
 
+  pageData.properties->Set("selectedButtonID", 1);
+  Properties properties;
+  windowManager->GetPageFactory()->CreatePage((int)e_PageID_Career_Start, properties, 0);
+
+  delete this;
+}
+
+void MainMenuPage::GoLegend() {
+  this->Exit();
   pageData.properties->Set("selectedButtonID", 2);
   Properties properties;
-  windowManager->GetPageFactory()->CreatePage((int)e_PageID_League_Start, properties, 0);
+  windowManager->GetPageFactory()->CreatePage((int)e_PageID_Legend_Start, properties, 0);
+  delete this;
+}
 
+void MainMenuPage::GoEditor() {
+  this->Exit();
+  pageData.properties->Set("selectedButtonID", 3);
+  Properties properties;
+  windowManager->GetPageFactory()->CreatePage((int)e_PageID_Editor, properties, 0);
   delete this;
 }
 

@@ -13,6 +13,100 @@
 #include "AIsupport/AIfunctions.hpp"
 
 #include "managers/resourcemanagerpool.hpp"
+#include "../menu/matchbridge.hpp"
+#include "utils/database.hpp"
+#include "SDL2/SDL_ttf.h"
+#include <boost/thread/mutex.hpp>
+
+namespace blunted { extern boost::mutex textMutex; } // utils/gui2/widgets/caption.cpp: FreeType no es seguro entre hilos
+
+namespace {
+
+  // dorsal: el que manda ManagerCreadores_Final, el de la base (players.nationalteamformationorder, sin uso en F8)
+  // o, si no tiene, el orden en la alineación
+  int ShirtNumber(Player *player, int index) {
+    int id = player->GetPlayerData()->GetDatabaseID();
+    int n = MatchBridge::ShirtNumber(id);
+    if (n > 0) return n;
+    DatabaseResult *r = GetDB()->Query("select nationalteamformationorder from players where id = " + int_to_str(id));
+    if (!r->data.empty() && !r->data[0].empty()) n = atoi(r->data[0][0].c_str());
+    delete r;
+    return n > 0 ? n : index + 1;
+  }
+
+  // el arquero se pone la otra camiseta del club (la 2 si los demás usan la 1 y al revés); sin ella, la de arquero
+  std::string GoalieKitFile(Team *team, int kitNum) {
+    std::string other = team->GetTeamData()->GetKitUrl() + "_kit_0" + int_to_str(kitNum == 1 ? 2 : 1) + ".png";
+    return boost::filesystem::exists(other) ? other : "media/objects/players/textures/goalie_kit.png";
+  }
+
+  // camiseta del puesto: arquero o la del club (con la de reserva si falta el archivo)
+  std::string KitFile(Team *team, Player *player) {
+    int kitNum = GetMenuTask()->GetTeamKitNum(team->GetID());
+    if (team->GetFormationEntry(player->GetID()).role == e_PlayerRole_GK) return GoalieKitFile(team, kitNum);
+    std::string kitFilename = team->GetTeamData()->GetKitUrl() + "_kit_0" + int_to_str(kitNum) + ".png";
+    if (!boost::filesystem::exists(kitFilename)) kitFilename = (team->GetID() == 0) ? "media/textures/almost_white.png" : "media/textures/almost_black.png";
+    return kitFilename;
+  }
+
+  Uint32 ReadPixel(SDL_Surface *s, int x, int y) {
+    Uint8 *p = (Uint8*)s->pixels + y * s->pitch + x * s->format->BytesPerPixel;
+    Uint32 v = 0;
+    memcpy(&v, p, s->format->BytesPerPixel);
+    return v;
+  }
+
+  // Copia de la camiseta con el número pintado en la espalda (atlas de 1024: espalda en x 620-916, y 0-420).
+  // Se guarda con nombre propio, así cada jugador tiene su textura y la misma camiseta+número se reutiliza.
+  boost::intrusive_ptr < Resource<Surface> > NumberedKit(const std::string &kitFilename, int number) {
+    // caché propia: FetchCopy no encuentra después las copias (las busca sin la carpeta) y devuelve una textura vacía
+    static std::map < std::string, boost::intrusive_ptr < Resource<Surface> > > cache;
+    std::string name = kitFilename + "#" + int_to_str(number);
+    if (cache.count(name)) return cache[name];
+    boost::intrusive_ptr < Resource<Surface> > kit = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->FetchCopy(kitFilename, name);
+    cache[name] = kit;
+    if (number <= 0) return kit;
+    static TTF_Font *font = TTF_OpenFont(GetConfiguration()->Get("font_filename", "media/fonts/alegreya/AlegreyaSansSC-ExtraBold.ttf").c_str(), 150);
+    if (!font) return kit;
+    SDL_Surface *s = kit->GetResource()->GetData();
+    float k = s->h / 1024.0f;
+    int cx = int(768 * k), cy = int(180 * k);
+
+    // color del número según la camiseta: oscuro sobre claro, blanco sobre oscuro
+    SDL_LockSurface(s);
+    float luma = 0; int n = 0;
+    for (int y = int(110 * k); y < int(250 * k); y += 4) for (int x = int(680 * k); x < int(856 * k); x += 4) {
+      Uint8 r, g, b, a;
+      SDL_GetRGBA(ReadPixel(s, x, y), s->format, &r, &g, &b, &a);
+      luma += 0.299f * r + 0.587f * g + 0.114f * b; n++;
+    }
+    SDL_UnlockSurface(s);
+    bool lightShirt = n > 0 && luma / n > 128;
+    SDL_Color fill = lightShirt ? SDL_Color{ 20, 24, 40, 255 } : SDL_Color{ 245, 245, 245, 255 };
+    SDL_Color edge = lightShirt ? SDL_Color{ 245, 240, 230, 255 } : SDL_Color{ 15, 15, 20, 255 };
+
+    std::string text = number == 100 ? "00" : int_to_str(number); // 100 guarda el "00" (no hay dorsal 0)
+    const int outline = 5;
+    blunted::textMutex.lock();
+    TTF_SetFontOutline(font, outline);
+    SDL_Surface *back = TTF_RenderUTF8_Blended(font, text.c_str(), edge);
+    TTF_SetFontOutline(font, 0);
+    SDL_Surface *front = TTF_RenderUTF8_Blended(font, text.c_str(), fill);
+    blunted::textMutex.unlock();
+    if (back && front) {
+      float fit = std::min(1.0f, 190.0f / back->w); // "369" no cabe a tamaño completo
+      k *= fit;
+      SDL_Rect rb = { cx - int(back->w * k) / 2, cy - int(back->h * k) / 2, int(back->w * k), int(back->h * k) };
+      SDL_Rect rf = { rb.x + int(outline * k), rb.y + int(outline * k), int(front->w * k), int(front->h * k) };
+      SDL_BlitScaled(back, 0, s, &rb);
+      SDL_BlitScaled(front, 0, s, &rf);
+    }
+    if (back) SDL_FreeSurface(back);
+    if (front) SDL_FreeSurface(front);
+    return kit;
+  }
+
+}
 
 Team::Team(int id, Match *match, TeamData *teamData) : id(id), match(match), teamData(teamData) {
   assert(id == 0 || id == 1);
@@ -71,6 +165,8 @@ void Team::InitPlayers(boost::intrusive_ptr<Node> fullbodyNode, std::map<Vector3
   playerNode->SetLocalMode(e_LocalMode_Absolute);
 
   activePlayerCount = playerNum;
+  this->fullbodyNode = fullbodyNode;
+  this->colorCoords = &colorCoords;
 
   Log(e_Notice, "Team", "Team", "Creating players");
 
@@ -82,21 +178,31 @@ void Team::InitPlayers(boost::intrusive_ptr<Node> fullbodyNode, std::map<Vector3
 
     if (i < activePlayerCount) {
       // activate playerCount players (the starting eleven, usually)
-      std::string kitFilename;
-      //printf("%i player id\n", player->GetID());
-      if (GetFormationEntry(player->GetID()).role != e_PlayerRole_GK) {
-        kitFilename = GetTeamData()->GetKitUrl() + "_kit_0" + int_to_str(GetMenuTask()->GetTeamKitNum(GetID())) + ".png";
-        if (!boost::filesystem::exists(kitFilename)) kitFilename = (GetID() == 0) ? "media/textures/almost_white.png" : "media/textures/almost_black.png";
-      } else {
-        kitFilename = "media/objects/players/textures/goalie_kit.png";
-      }
-      kit = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch(kitFilename);
-      player->Activate(playerNode, fullbodyNode, colorCoords, kit, match->GetAnimCollection());
+      std::string kitFilename = KitFile(this, player);
+      if (GetFormationEntry(player->GetID()).role != e_PlayerRole_GK) kit = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch(kitFilename); // la del equipo, no la del arquero
+      player->Activate(playerNode, fullbodyNode, colorCoords, NumberedKit(kitFilename, ShirtNumber(player, i)), match->GetAnimCollection());
     }
   }
 
   designatedTeamPossessionPlayer = players.at(0);
 
+}
+
+bool Team::Substitute(Player *out, Player *in) {
+  int a = -1, b = -1;
+  for (int i = 0; i < (signed int)players.size(); i++) {
+    if (players.at(i) == out) a = i;
+    if (players.at(i) == in) b = i;
+  }
+  if (a == -1 || b == -1 || !out->IsActive() || in->IsActive()) return false;
+  out->Deactivate();
+  // el puesto (formación) va por índice: se intercambian jugador y ficha, y el que entra hereda el puesto
+  std::swap(players.at(a), players.at(b));
+  teamData->SwitchPlayers(out->GetPlayerData()->GetDatabaseID(), in->GetPlayerData()->GetDatabaseID());
+  in->Activate(playerNode, fullbodyNode, *colorCoords, NumberedKit(KitFile(this, in), ShirtNumber(in, a)), match->GetAnimCollection());
+  if (designatedTeamPossessionPlayer == out) designatedTeamPossessionPlayer = in;
+  MatchBridge::OnSubstitution(id, out->GetPlayerData()->GetDatabaseID(), in->GetPlayerData()->GetDatabaseID(), match->GetMatchTime_ms());
+  return true;
 }
 
 signed int Team::GetSide() {
@@ -363,13 +469,15 @@ void Team::Process() {
         int selectedPlayerID = humanGamers.at(i)->GetSelectedPlayerID();
         Player *selectedPlayer = 0;
         selectedPlayer = GetPlayer(selectedPlayerID);
-        assert(selectedPlayer);
+        if (!selectedPlayer) continue; // Ser Leyenda con tu jugador fuera de la cancha: no hay a quién cambiar
 
         if (humanGamers.at(i)->GetHIDevice()->GetButton(e_ButtonFunction_Switch) &&
             !humanGamers.at(i)->GetHIDevice()->GetPreviousButtonState(e_ButtonFunction_Switch) &&
             // don't switch if we are both best AND designated possession player. unless opponent team has ball.
             (!(selectedPlayerID == GetBestPossessionPlayerID() && selectedPlayerID == designatedTeamPossessionPlayer->GetID()) || GetTeamPossessionAmount() < 1.0f) &&
-            !selectedPlayer->HasUniquePossession()) {
+            !selectedPlayer->HasUniquePossession() &&
+            // con la pelota en el pie Q no cambia de jugador (Q + E + D es el tiro potente), aunque la posesión esté disputada
+            !(selectedPlayer->HasPossession() && selectedPlayerID == designatedTeamPossessionPlayer->GetID())) {
 
           int targetPlayerID = -1;
           Player *targetPlayer = 0;
@@ -565,9 +673,33 @@ void Team::SetKitNumber(int num) {
 
   for (unsigned int i = 0; i < players.size(); i++) {
     if (players.at(i)->IsActive()) {
-      if (players.at(i)->GetFormationEntry().role != e_PlayerRole_GK) players.at(i)->SetKit(newKit);
+      bool gk = players.at(i)->GetFormationEntry().role == e_PlayerRole_GK;
+      players.at(i)->SetKit(NumberedKit(gk ? GoalieKitFile(this, num) : kitFilename, ShirtNumber(players.at(i), i)));
     }
   }
 
   kit = newKit;
+}
+
+void Team::Disguise(const std::string &kitUrl, int kitNum, const std::vector<int> &numbers) {
+  if (kitUrl.empty()) { SetKitNumber(GetMenuTask()->GetTeamKitNum(GetID())); return; }
+  std::string shirt = kitUrl + "_kit_0" + int_to_str(kitNum) + ".png", goalie = kitUrl + "_kit_0" + int_to_str(kitNum == 1 ? 2 : 1) + ".png";
+  if (!boost::filesystem::exists(shirt)) return;
+  if (!boost::filesystem::exists(goalie)) goalie = "media/objects/players/textures/goalie_kit.png";
+  unsigned int n = 1; // numbers[0] es el del arquero (la lista va en el orden del plantel, arquero primero)
+  for (unsigned int i = 0; i < players.size(); i++) {
+    if (!players.at(i)->IsActive()) continue;
+    bool gk = players.at(i)->GetFormationEntry().role == e_PlayerRole_GK;
+    unsigned int k = gk ? 0 : n++;
+    players.at(i)->SetKit(NumberedKit(gk ? goalie : shirt, k < numbers.size() ? numbers[k] : 0));
+  }
+}
+
+std::string Team::GetShirtNumberText(Player *player) {
+  for (unsigned int i = 0; i < players.size(); i++) {
+    if (players.at(i) != player) continue;
+    int n = ShirtNumber(player, i);
+    return n == 100 ? "00" : int_to_str(n);
+  }
+  return "";
 }

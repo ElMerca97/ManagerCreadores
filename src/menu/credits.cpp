@@ -54,6 +54,11 @@ CreditsPage::~CreditsPage() {
 
 void CreditsPage::InitCreditsContents() {
 
+  AddHeader("MANAGER CREADORES");
+  AddCredit("hecho por la comunidad Creadores");
+  AddWhitespace();
+  AddWhitespace();
+  AddSubHeader("basado en el codigo abierto de");
   AddCredit("PROPERLY DECENT presents");
   AddHeader("GAMEPLAY FOOTBALL");
   AddWhitespace();

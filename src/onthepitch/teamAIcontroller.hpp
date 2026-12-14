@@ -47,7 +47,9 @@ class TeamAIController {
     void ApplyOffsideTrap(Vector3 &position) const;
     float GetOffsideTrapX() const { return offsideTrapX; }
     void PrepareSetPiece(e_SetPiece setPiece, int takerTeamID = -1);
+    Player *RoleTaker(e_SetPiece setPiece); // penales, tiros libres y córners: el elegido en el editor, si juega
     Player *GetPieceTaker() { return taker; }
+    void SetForcedTaker(Player *player) { forcedTaker = player; } // video: quién patea los balones parados (0 = el más cercano)
     e_SetPiece GetSetPieceType() { return setPieceType; }
     void ApplyAttackingRun(Player *manualPlayer = 0);
     void ApplyTeamPressure();
@@ -74,7 +76,7 @@ class TeamAIController {
 
     Match *match;
     Team *team;
-    Player *taker;
+    Player *taker, *forcedTaker = 0;
     e_SetPiece setPieceType;
 
     Properties baseTeamTactics;

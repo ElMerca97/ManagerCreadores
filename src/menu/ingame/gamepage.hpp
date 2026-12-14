@@ -33,6 +33,7 @@ class GamePage : public Gui2Page {
 
   protected:
     Match *match;
+    class BenchPanel *bench; // dirigir desde el banco (gameplan.cpp)
 
 };
 

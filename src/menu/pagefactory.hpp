@@ -73,7 +73,29 @@ enum e_PageID {
   e_PageID_League_Management_Transfers,
   e_PageID_League_System,
   e_PageID_League_System_Save,
-  e_PageID_League_System_Settings
+  e_PageID_League_System_Settings,
+  e_PageID_Career_Start,
+  e_PageID_Career_New,
+  e_PageID_Career,
+  e_PageID_Career_Table,
+  e_PageID_Career_Squad,
+  e_PageID_Career_Tactics,
+  e_PageID_Career_Training,
+  e_PageID_Career_Trophies,
+  e_PageID_Career_Stats,
+  e_PageID_Career_Manager,
+  e_PageID_Career_Stadium,
+  e_PageID_Language,
+  e_PageID_MatchTactics,
+  e_PageID_MatchSubs,
+  e_PageID_Editor,
+  e_PageID_EditorTeam,
+  e_PageID_EditorPlayer,
+  e_PageID_ControlsList,
+  e_PageID_Legend_Start,
+  e_PageID_Legend_New,
+  e_PageID_Legend,
+  e_PageID_Legend_Table
 };
 
 class PageFactory : public Gui2PageFactory {

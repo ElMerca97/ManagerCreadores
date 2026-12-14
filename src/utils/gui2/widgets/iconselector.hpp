@@ -35,6 +35,7 @@ namespace blunted {
 
       std::string GetSelectedEntryID() { if (entries.size() > 0) return entries.at(selectedEntry).id; else return ""; }
       void ClearEntries();
+      void SelectEntry(int index) { if (index >= 0 && index < (int)entries.size()) { selectedEntry = index; visibleSelectedEntry = (float)index; Redraw(); } } // salta sin animación
       void AddEntry(const std::string &id, const std::string &caption, const std::string &imageFile);
 
       virtual void ProcessWindowingEvent(WindowingEvent *event);

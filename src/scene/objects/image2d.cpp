@@ -8,8 +8,11 @@
 
 #include "systems/isystemobject.hpp"
 
+#include <boost/thread/mutex.hpp>
 
 namespace blunted {
+
+  extern boost::mutex textMutex; // utils/gui2/widgets/caption.cpp
 
   Image2D::Image2D(std::string name) : Object(name, e_ObjectType_Image2D) {
     //printf("CREATING IMAGE\n");
@@ -278,7 +281,9 @@ namespace blunted {
   void Image2D::DrawSimpleText(const std::string &caption, int x, int y, TTF_Font *font, const Vector3 &color, int alpha) { // todo: alpha doesn't work properly yet
 
     SDL_Color sdlColor = { (unsigned char)(color.coords[0]), (unsigned char)(color.coords[1]), (unsigned char)(color.coords[2]), 0 };
+    textMutex.lock();
     SDL_Surface *sdlText = TTF_RenderUTF8_Blended(font, caption.c_str(), sdlColor);
+    textMutex.unlock();
     if (alpha != 255) sdl_setsurfacealpha(sdlText, alpha);
 
     assert(sdlText);

@@ -11,6 +11,14 @@
 #include "managers/resourcemanagerpool.hpp"
 
 #include "blunted.hpp"
+#include "lang.hpp"
+#include "managers/usereventmanager.hpp"
+#include "onthepitch/intro.hpp"
+#include "menu/music.hpp"
+
+// Velocidad del partido como en ManagerCreadores_Final (MatchConfig.SPEEDS, teclas 1-5): se procesan varios pasos
+// de 10 ms del partido por cada paso real. La lee match.cpp para mostrarla en el marcador.
+int creadoresSpeed = 1;
 
 void UploadFullbodyModel::Update() {
   for (unsigned int i = 0; i < geometryToUpload.size(); i++) {
@@ -37,6 +45,7 @@ void GameTask::Exit() {
 
   Action(e_GameTaskMessage_StopMatch);
   Action(e_GameTaskMessage_StopMenuScene);
+  Music::Shutdown();
 
   ResourceManagerPool::GetInstance().CleanUp();
 
@@ -130,7 +139,29 @@ void GameTask::ProcessPhase() {
   }
 
   if (match) {
-    match->Process();
+    const int speeds[5] = { 1, 2, 4, 6, 16 };
+    for (int i = 0; i < 5; i++) {
+      if (!UserEventManager::GetInstance().GetKeyboardState(SDLK_1 + i)) continue;
+      UserEventManager::GetInstance().SetKeyboardState(SDLK_1 + i, false);
+      creadoresSpeed = speeds[i];
+      match->SpamMessage(Tr("Velocidad x", "Speed x") + int_to_str(creadoresSpeed), 1000);
+    }
+    // Enter, espacio o el botón de pase saltean la presentación del partido
+    if (Intro::Active()) {
+      bool skip = false;
+      for (int key : { SDLK_RETURN, SDLK_SPACE }) {
+        if (!UserEventManager::GetInstance().GetKeyboardState(key)) continue;
+        UserEventManager::GetInstance().SetKeyboardState(key, false);
+        skip = true;
+      }
+      for (IHIDevice *c : GetControllers()) skip |= c->GetButton(e_ButtonFunction_ShortPass) && !c->GetPreviousButtonState(e_ButtonFunction_ShortPass);
+      if (skip) Intro::Skip(match);
+    }
+    // en pausa (menús, repeticiones) un solo paso: el partido no avanza y no hace falta repetir
+    for (int step = 0; step < creadoresSpeed; step++) {
+      match->Process();
+      if (match->GetPause()) break;
+    }
 
     matchPutBufferMutex.lock();
     match->PreparePutBuffers();
@@ -140,6 +171,9 @@ void GameTask::ProcessPhase() {
   if (menuScene) {
     menuScene->Process();
   }
+
+  // sin partido ni escena de menú es la intro (con su propio audio): música apagada
+  Music::Update(match ? Music::C_Match : menuScene ? Music::C_Menu : Music::C_None);
 
 }
 

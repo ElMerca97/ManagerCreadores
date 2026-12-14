@@ -29,7 +29,7 @@ LoadingMatchPage::LoadingMatchPage(Gui2WindowManager *windowManager, const Gui2P
   this->AddView(caption1);
   Gui2Image *logo1 = new Gui2Image(windowManager, "main_loading_team1logo", 25, 48, 10, 12.5);
   this->AddView(logo1);
-  logo1->LoadImage(teamData1->GetLogoUrl());
+  logo1->LoadLogo(teamData1->GetLogoUrl());
 
   Gui2Caption *caption2 = new Gui2Caption(windowManager, "main_loading_team2caption", 60, 35, 40, 5, teamData2->GetName());
   w = caption2->GetTextWidthPercent();
@@ -37,7 +37,7 @@ LoadingMatchPage::LoadingMatchPage(Gui2WindowManager *windowManager, const Gui2P
   this->AddView(caption2);
   Gui2Image *logo2 = new Gui2Image(windowManager, "main_loading_team2logo", 65, 48, 10, 12.5);
   this->AddView(logo2);
-  logo2->LoadImage(teamData2->GetLogoUrl());
+  logo2->LoadLogo(teamData2->GetLogoUrl());
 
   caption1->Show();
   caption2->Show();

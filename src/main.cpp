@@ -9,6 +9,9 @@
 #endif
 
 #include "main.hpp"
+#include "menu/matchbridge.hpp"
+#include "onthepitch/aim.hpp"
+#include <boost/filesystem.hpp>
 
 #include "base/utils.hpp"
 #include "base/math/bluntmath.hpp"
@@ -237,6 +240,16 @@ const std::vector<IHIDevice*> &GetControllers() {
   return controllers;
 }
 
+// un mando enchufado con el juego abierto: UserEventManager ya le dio casillero, acá se suma a la lista de controles
+// (solo se agregan, nunca se sacan: uno desenchufado conserva su lugar y lo recupera al volver)
+void SyncGamepads() {
+  while ((int)controllers.size() - 1 < UserEventManager::GetInstance().GetJoystickCount()) {
+    HIDGamepad *gamepad = new HIDGamepad(controllers.size() - 1);
+    controllers.push_back(gamepad);
+    Log(e_Notice, "main", "mando", "nuevo control: " + gamepad->GetIdentifier());
+  }
+}
+
 class ThreadHudThread : public Thread {
   public:
     ThreadHudThread() {
@@ -274,11 +287,55 @@ class ThreadHudThread : public Thread {
 };
 
 
+#ifdef WIN32
+// si el juego se cae, deja crash.txt con la dirección del fallo y las direcciones del exe que hay en la pila
+// (relativas al inicio del exe: se buscan en ManagerCreadores.map)
+static LONG WINAPI CrashLog(EXCEPTION_POINTERS *e) {
+  FILE *f = fopen("crash.txt", "w");
+  if (!f) return EXCEPTION_CONTINUE_SEARCH;
+  HMODULE exe = GetModuleHandle(NULL);
+  unsigned long base = (unsigned long)exe;
+  IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)exe)->e_lfanew);
+  unsigned long end = base + nt->OptionalHeader.SizeOfImage;
+  unsigned long pc = (unsigned long)e->ExceptionRecord->ExceptionAddress;
+  fprintf(f, "codigo %08lx  direccion %08lx (exe+%08lx)  hilo %lu\n", (unsigned long)e->ExceptionRecord->ExceptionCode, pc, pc - base, GetCurrentThreadId());
+#ifdef _M_IX86
+  unsigned long *sp = (unsigned long*)e->ContextRecord->Esp;
+  MEMORY_BASIC_INFORMATION mbi;
+  if (VirtualQuery(sp, &mbi, sizeof(mbi))) {
+    unsigned long *top = (unsigned long*)((char*)mbi.BaseAddress + mbi.RegionSize);
+    for (int n = 0; sp < top && n < 40; sp++) if (*sp > base + 0x1000 && *sp < end) { fprintf(f, "pila exe+%08lx\n", *sp - base); n++; }
+  }
+#endif
+  fclose(f);
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
+
 int main(int argc, char** argv) {
 
+#ifdef WIN32
+  SetUnhandledExceptionFilter(CrashLog);
+#endif
+
+  // si lo abre ManagerCreadores_Final, el directorio de trabajo no es el del juego: las rutas son relativas al exe
+  boost::filesystem::path exeDir = boost::filesystem::system_complete(argv[0]).parent_path();
+  if (boost::filesystem::exists(exeDir / "databases")) boost::filesystem::current_path(exeDir);
+
   config = new Properties();
-  if (argc > 1) configFile = argv[1];
+  if (argc > 1 && argv[1][0] != '-') configFile = argv[1];
+  MatchBridge::ParseArgs(argc, argv);
   config->LoadFile(configFile.c_str());
+
+  // sin esto, con la escala de Windows en 125% el juego recibe una resolución achicada y Windows lo estira (borroso)
+  SetProcessDPIAware();
+  if (!config->Exists("context_x")) { // primera vez (recién instalado): la resolución del monitor, para que no se vea pixelado al estirarse
+    SDL_DisplayMode desktop;
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && SDL_GetDesktopDisplayMode(0, &desktop) == 0) {
+      config->SetInt("context_x", desktop.w);
+      config->SetInt("context_y", desktop.h);
+    }
+  }
 
   Initialize(*config);
 
@@ -295,6 +352,7 @@ int main(int argc, char** argv) {
   db = new Database();
   bool dbSuccess = db->Load("databases/default/database.sqlite");
   if (!dbSuccess) Log(e_FatalError, "main", "()", "Could not open database");
+  if (MatchBridge::Active() && !MatchBridge::Load()) Log(e_FatalError, "main", "()", "MatchInput no válido (ver el log)");
 
 
   // initialize systems
@@ -397,12 +455,10 @@ int main(int argc, char** argv) {
 
   // controllers
 
+  controllers.reserve(1 + _JOYSTICK_MAX); // los mandos nuevos se agregan desde el menú mientras otros hilos leen la lista: que no se mueva
   HIDKeyboard *keyboard = new HIDKeyboard();
   controllers.push_back(keyboard);
-  for (int i = 0; i < SDL_NumJoysticks(); i++) {
-    HIDGamepad *gamepad = new HIDGamepad(i);
-    controllers.push_back(gamepad);
-  }
+  SyncGamepads();
 
 
   // sequences
@@ -413,8 +469,11 @@ int main(int argc, char** argv) {
 
   // TTF_Font *defaultFont = TTF_OpenFont("media/fonts/archivonarrow/ArchivoNarrow-Regular.ttf", 28);
   // TTF_Font *defaultOutlineFont = TTF_OpenFont("media/fonts/archivonarrow/ArchivoNarrow-Regular.ttf", 28);
-  std::string fontfilename = config->Get("font_filename", "media/fonts/alegreya/AlegreyaSansSC-ExtraBold.ttf");
+  // menús con la fuente de Final (Bahnschrift, de Windows); si falta, Segoe UI y luego la de siempre
+  std::string fontfilename = config->Get("ui_font_filename", "C:/Windows/Fonts/bahnschrift.ttf");
   TTF_Font *defaultFont = TTF_OpenFont(fontfilename.c_str(), 32);
+  if (!defaultFont) defaultFont = TTF_OpenFont((fontfilename = "C:/Windows/Fonts/segoeuib.ttf").c_str(), 32);
+  if (!defaultFont) defaultFont = TTF_OpenFont((fontfilename = config->Get("font_filename", "media/fonts/alegreya/AlegreyaSansSC-ExtraBold.ttf")).c_str(), 32);
   if (!defaultFont) Log(e_FatalError, "football", "main", "Could not load font " + fontfilename);
   TTF_Font *defaultOutlineFont = TTF_OpenFont(fontfilename.c_str(), 32);
   TTF_SetFontOutline(defaultOutlineFont, 2);
@@ -485,6 +544,7 @@ int main(int argc, char** argv) {
   redPilon.reset();
   smallDebugCircle1->Exit();
   smallDebugCircle1.reset();
+  Aim::Shutdown();
   smallDebugCircle2->Exit();
   smallDebugCircle2.reset();
   largeDebugCircle->Exit();

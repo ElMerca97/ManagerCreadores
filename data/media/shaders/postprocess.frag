@@ -14,6 +14,10 @@ uniform float contextY;
 uniform vec2 cameraClip;
 
 uniform float fogScale;
+uniform float night; // 1 = partido de noche (cinemática): cielo oscuro y destellos en forma de estrella sobre los focos
+uniform float natural; // 1 = video con imagen natural: poco contraste extra, sin tinte, viñeta y halo mínimos
+uniform int ssaoOn;     // 0 = calidad sin SSAO: su blur no hace falta
+uniform vec2 uvScale;   // resolución dinámica: la parte de los buffers que se dibujó (1,1 = entera)
 
 out vec4 stdout;
 
@@ -52,6 +56,33 @@ vec3 Compress(vec3 color, float startThreshold, float endThreshold) {
 }
 
 
+// FXAA (Timothy Lottes, NVIDIA): suaviza los bordes mirando el contraste de la imagen ya iluminada.
+// Reemplaza al detector de bordes viejo (18 lecturas por píxel en ambient + 4 acá) y suaviza también líneas y camisetas.
+float Luma(vec3 c) { return sqrt(dot(min(c, vec3(1.0)), vec3(0.299, 0.587, 0.114))); } // aprox. perceptual: la acumulación es lineal
+// las 4 lecturas diagonales las hace main(): sirven también para el enfoque
+vec3 FXAA(vec2 uv, vec3 rgbM, vec3 rgbNW, vec3 rgbNE, vec3 rgbSW, vec3 rgbSE, vec2 px) {
+  float lumaNW = Luma(rgbNW);
+  float lumaNE = Luma(rgbNE);
+  float lumaSW = Luma(rgbSW);
+  float lumaSE = Luma(rgbSE);
+  float lumaM = Luma(rgbM);
+  float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));
+  float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));
+  if (lumaMax - lumaMin < max(0.0312, lumaMax * 0.125)) return rgbM; // sin borde: la mayoría de los píxeles sale acá
+
+  vec2 dir = vec2(-((lumaNW + lumaNE) - (lumaSW + lumaSE)), (lumaNW + lumaSW) - (lumaNE + lumaSE));
+  float dirReduce = max((lumaNW + lumaNE + lumaSW + lumaSE) * 0.25 * (1.0 / 8.0), 1.0 / 128.0);
+  float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+  dir = clamp(dir * rcpDirMin, vec2(-8.0), vec2(8.0)) * px;
+
+  vec3 rgbA = 0.5 * (texture(map_accumulation, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture(map_accumulation, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+  vec3 rgbB = rgbA * 0.5 + 0.25 * (texture(map_accumulation, uv - dir * 0.5).rgb + texture(map_accumulation, uv + dir * 0.5).rgb);
+  float lumaB = Luma(rgbB);
+  return (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
+}
+
+vec3 Hot(vec3 c) { return vec3(max(min(c.r, min(c.g, c.b)) - 0.93, 0.0) * 10.0); }
+
 void main(void) {
   vec2 texCoord = gl_FragCoord.xy;
   texCoord.x -= contextX;
@@ -59,66 +90,66 @@ void main(void) {
   texCoord.x /= contextWidth;
   texCoord.y /= contextHeight;
 
-  vec4 accum = texture2D(map_accumulation, texCoord);
+  vec2 px = 1.0 / vec2(textureSize(map_accumulation, 0)); // tamaño de texel real (con renderScale != 1 no es el de la ventana)
+  vec2 uv = min(texCoord * uvScale, uvScale - px); // sin pasarse del borde de lo dibujado (lo de afuera es basura de otro cuadro)
+  vec4 accum = texture2D(map_accumulation, uv);
   vec3 base = accum.rgb;
 
-  vec4 modifier = texture2D(map_modifier, texCoord);
+  vec3 rgbNW = texture(map_accumulation, uv + vec2(-0.5, -0.5) * px).rgb; // cada lectura entre 4 texeles ya promedia 2x2
+  vec3 rgbNE = texture(map_accumulation, uv + vec2( 0.5, -0.5) * px).rgb;
+  vec3 rgbSW = texture(map_accumulation, uv + vec2(-0.5,  0.5) * px).rgb;
+  vec3 rgbSE = texture(map_accumulation, uv + vec2( 0.5,  0.5) * px).rgb;
+  base = FXAA(uv, base, rgbNW, rgbNE, rgbSW, rgbSE, px);
 
-  // edge blur
-  if (modifier.r > 0.0) {
-    vec3 smoothPixel = vec3(0);
-    smoothPixel += texture2D(map_accumulation, texCoord + vec2(0, 1 / contextHeight)).xyz;
-    smoothPixel += texture2D(map_accumulation, texCoord + vec2(1 / contextWidth, 0)).xyz;
-    smoothPixel += texture2D(map_accumulation, texCoord + vec2(0, -1 / contextHeight)).xyz;
-    smoothPixel += texture2D(map_accumulation, texCoord + vec2(-1 / contextWidth, 0)).xyz;
-    smoothPixel *= 0.25;
-    base = base * (1.0 - modifier.r) + smoothPixel * modifier.r;
-    //base = base * (1.0 - modifier.r) + vec3(0, 0, 0) * modifier.r * 0.5 + smoothPixel * modifier.r * 0.5; // cartooney effect
-    //base = base * (1.0 - modifier.r) + vec3(0, 0, 0) * modifier.r * 0.8 + smoothPixel * modifier.r * 0.2; // cartooney effect
-  }
+  // enfoque (máscara de desenfoque): devuelve la nitidez que se come el FXAA. El desenfoque es el 3x3 que dan las 4 diagonales
+  // (antes 4 lecturas más en cruz); 0.8 en vez de 0.5 porque este núcleo incluye el centro
+  vec3 blur = 0.25 * (rgbNW + rgbNE + rgbSW + rgbSE);
+  base = max(base + (accum.rgb - blur) * 0.8, vec3(0.0));
 
 
   // SSAO blur
 
-  int SSAO_blurSize = 4;
-
-  float SSAO = 0.0f; // texture2D(map_modifier, texCoord).g;
-
+  // promedio 4x4 (el tamaño del ruido del SSAO) con 4 lecturas: la textura es lineal y cada lectura entre 4 texeles ya promedia 2x2
   vec2 texelSize = 1.0f / vec2(textureSize(map_modifier, 0));
-  vec2 hlim = vec2(float(-SSAO_blurSize) * 0.5f + 0.5f);
-  for (int x = 0; x < SSAO_blurSize; ++x) {
-    for (int y = 0; y < SSAO_blurSize; ++y) {
-      vec2 offset = (hlim + vec2(float(x), float(y))) * texelSize;
-      SSAO += texture(map_modifier, texCoord + offset).g;
-    }
-  }
-  SSAO = SSAO / float(SSAO_blurSize * SSAO_blurSize);
+  float SSAO = 1.0f;
+  if (ssaoOn != 0) SSAO = 0.25f * (texture(map_modifier, uv + vec2(-1.5f, -1.5f) * texelSize).g +
+                        texture(map_modifier, uv + vec2( 0.5f, -1.5f) * texelSize).g +
+                        texture(map_modifier, uv + vec2(-1.5f,  0.5f) * texelSize).g +
+                        texture(map_modifier, uv + vec2( 0.5f,  0.5f) * texelSize).g);
   //SSAO = clamp(SSAO * 3.0f - 2.0f, 0.0f, 1.0f);
 
   //vec3 fragColor = vec3(SSAO);
   vec3 fragColor = base * SSAO;
 
 
-  // fog
+  float depth = texture2D(map_depth, uv).x;
 
-  float depth = texture2D(map_depth, texCoord).x;
+  // ManagerCreadores: cielo celeste en degradé (antes era un gris blanco parejo).
+  // Colores lineales: la salida pasa a sRGB sola (GL_FRAMEBUFFER_SRGB).
+  vec3 horizonColor = mix(vec3(0.60, 0.74, 0.91), vec3(0.045, 0.06, 0.12), night);
+  vec3 zenithColor = mix(vec3(0.10, 0.27, 0.72), vec3(0.004, 0.007, 0.022), night);
 
-  // convert from non-linear to linear
-  float fragDepth = cameraClip.y / (depth - cameraClip.x);
+  // sin niebla ni brillo difuso alrededor de lo claro: la imagen queda nítida
 
-//  vec3 fogColor = vec3(0.84, 0.98, 1.0);
-//  vec3 fogColor = vec3(1.0, 0.9, 0.86);
-//  vec3 fogColor = vec3(0.85, 0.65, 1.0);
-  vec3 fogColor = vec3(0.85, 0.85, 0.9);
+  // de noche: destello en estrella (largo en horizontal, corto en vertical) sobre lo que brilla mucho, como los focos
+  if (night > 0.0) {
+    vec3 flare = vec3(0.0);
+    for (int i = 1; i <= 4; i++) {
+      float d = float(i) * 9.0;
+      float w = 1.0 - float(i) * 0.2;
+      flare += (Hot(texture2D(map_accumulation, uv + vec2(d / contextWidth, 0) * uvScale).rgb) +
+                Hot(texture2D(map_accumulation, uv - vec2(d / contextWidth, 0) * uvScale).rgb)) * w;
+      if (i <= 2) flare += (Hot(texture2D(map_accumulation, uv + vec2(0, d / contextHeight) * uvScale).rgb) +
+                            Hot(texture2D(map_accumulation, uv - vec2(0, d / contextHeight) * uvScale).rgb)) * w;
+    }
+    fragColor += flare * vec3(0.8, 0.9, 1.0) * 0.12 * night;
+  }
 
-  float fogFactor = clamp(fragDepth * 0.01f * (1.0f - fogScale) - 0.16f * fogScale, 0.0f, 0.25f);
-
-  fragColor = fragColor * (1.0f - fogFactor) + fogColor * fogFactor;
-  if (depth > 0.999f) fragColor = fogColor; // fill 'background'/sky
+  if (depth > 0.999f) fragColor = mix(horizonColor, zenithColor, smoothstep(0.35f, 1.0f, texCoord.y)); // cielo
 
   float brightness = 1.0f;
-  float contrastBias = 0.3f;//0.1f; // 0 == normal .. 1 == 'fake hdri'
-  float saturation = 0.95f * (0.4f + SSAO * 0.6f); // SSAO shadows are less saturated
+  float contrastBias = mix(0.35f, 0.1f, natural); // 0 == normal .. 1 == 'fake hdri'
+  float saturation = mix(1.12f, 1.0f, natural) * mix(0.4f + SSAO * 0.6f, 0.75f + SSAO * 0.25f, natural); // SSAO shadows are less saturated
 
   // now happens automagically because of glEnable(GL_FRAMEBUFFER_SRGB)
 /*
@@ -129,6 +160,7 @@ void main(void) {
 
   fragColor = ContrastSaturationBrightness(fragColor, brightness, 1.0f, saturation);
   fragColor = AlternateContrast(fragColor, contrastBias);
+  fragColor *= mix(mix(vec3(1.03f, 1.0f, 0.95f), vec3(0.97f, 1.0f, 1.04f), night), vec3(1.0f), natural); // un toque cálido, de tarde de sol
   fragColor = clamp(fragColor, 0.0, 1.0);
 
   //gl_FragColor = vec4(fragColor, 0);

@@ -59,3 +59,7 @@ foreach ($line in Get-Content (Join-Path $PSScriptRoot "kits.txt")) {
   [KitMaker]::Make($mask, (Join-Path $dir "${id}_kit_02.png"), $s, $p, $s, $t)
   Write-Output "camisetas $id"
 }
+
+# cuello y puños de las lisas en su lugar del modelo, y las hechas a partir de fotos (pisan a las generadas arriba)
+node (Join-Path $PSScriptRoot "kits_lisas.js")
+node (Join-Path $PSScriptRoot "kit_disenos.js")

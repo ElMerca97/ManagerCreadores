@@ -301,6 +301,22 @@ namespace blunted {
 
   };
 
+  class Renderer3DMessage_ResizeContext : public Command {
+
+    public:
+      Renderer3DMessage_ResizeContext(int width, int height, bool fullscreen) : Command("r3dmsg_ResizeContext"), width(width), height(height), fullscreen(fullscreen) {};
+
+    protected:
+      virtual bool Execute(void *caller = NULL) {
+        static_cast<Renderer3D*>(caller)->ResizeContext(width, height, fullscreen);
+        return true;
+      }
+
+      int width, height;
+      bool fullscreen;
+
+  };
+
   class Renderer3DMessage_RenderView : public Command {
 
     public:

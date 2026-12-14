@@ -23,6 +23,15 @@ namespace blunted {
   class Geometry;
   class Texture;
 
+  // Cinemática (onthepitch/cinematic.cpp): la escribe el partido y la leen los shaders; carreras benignas (floats sueltos).
+  struct CinemaFX {
+    float night = 0;     // 1 = partido de noche: cielo oscuro y destellos en los focos (postprocess)
+    float natural = 0;   // 1 = imagen natural para el video: sin el contraste, tinte, halo y viñeta del juego (postprocess)
+    int logo = 0;        // 1 Nexora, 2 Maldonado Creadores: las imágenes "cinema_*" se dibujan con el shader cinema
+    unsigned long logoStart_ms = 0; // EnvironmentManager::GetTime_ms al empezar el logo (el render lo anima con el reloj continuo, no a pasos de 10 ms)
+  };
+  extern CinemaFX cinemaFX;
+
   struct Overlay2DQueueEntry {
     boost::intrusive_ptr < Resource<Texture> > texture;
     int position[2];
@@ -72,6 +81,10 @@ namespace blunted {
     e_ViewRenderTarget target;
     int targetTexID;
     int x, y, width, height;
+    int renderWidth, renderHeight; // resolución interna del 3D que se dibuja este cuadro (resolución dinámica: puede ser menor que alloc)
+    int allocWidth, allocHeight;   // tamaño de los buffers (la escala de la calidad gráfica)
+    float xPercent, yPercent, widthPercent, heightPercent; // para rehacerla al cambiar la resolución
+    bool alive;
 
     int gBufferID;
     int gBuffer_DepthTexID;
@@ -165,6 +178,7 @@ namespace blunted {
     e_InternalPixelFormat_RGBA16,
     e_InternalPixelFormat_RGBA16F,
     e_InternalPixelFormat_RGBA32F,
+    e_InternalPixelFormat_R11G11B10F, // HDR en 32 bits, sin alfa: la acumulación de luz
 
     e_InternalPixelFormat_RGBA4,
 		e_InternalPixelFormat_RGB5_A1,
@@ -207,6 +221,7 @@ namespace blunted {
       virtual ~Renderer3D() {};
 
       virtual void SwapBuffers() = 0;
+      virtual void ProfileMark(const char *name) {} // CREADORES_GPU_PROF=1: ms de GPU de cada pase en el log
 
       virtual void SetMatrix(const std::string &shaderUniformName, const Matrix4 &matrix) = 0;
 
@@ -224,6 +239,8 @@ namespace blunted {
       virtual int CreateView(float x_percent, float y_percent, float width_percent, float height_percent) = 0;
       virtual View &GetView(int viewID) = 0;
       virtual void DeleteView(int viewID) = 0;
+      // cambia resolución/pantalla completa en caliente y rehace los buffers de cada vista (también al cambiar la calidad)
+      virtual void ResizeContext(int width, int height, bool fullscreen) = 0;
 
       // general
       virtual void SetCullingMode(e_CullingMode cullingMode) = 0;

@@ -21,6 +21,8 @@
 
 #include "SDL2/SDL2_rotozoom.h"
 
+#include <algorithm>
+
 namespace blunted {
 
 Gui2Image::Gui2Image(Gui2WindowManager *windowManager, const std::string &name,
@@ -36,8 +38,18 @@ Gui2Image::Gui2Image(Gui2WindowManager *windowManager, const std::string &name,
   Gui2Image::~Gui2Image() {
   }
 
-  void Gui2Image::LoadImage(const std::string &filename) {
+  void Gui2Image::LoadImageCropped(const std::string &filename, float cropW, float cropH) {
     SDL_Surface *imageSurfTmp = IMG_Load(filename.c_str());
+    if (imageSurfTmp && (cropW < 1.0f || cropH < 1.0f)) {
+      SDL_Rect r = { 0, 0, std::max(1, int(imageSurfTmp->w * cropW)), std::max(1, int(imageSurfTmp->h * cropH)) };
+      SDL_Surface *src = SDL_ConvertSurfaceFormat(imageSurfTmp, SDL_PIXELFORMAT_RGBA32, 0);
+      SDL_Surface *part = SDL_CreateRGBSurfaceWithFormat(0, r.w, r.h, 32, SDL_PIXELFORMAT_RGBA32);
+      SDL_SetSurfaceBlendMode(src, SDL_BLENDMODE_NONE); // copia tal cual, con su alfa
+      SDL_BlitSurface(src, &r, part, 0);
+      SDL_FreeSurface(src);
+      SDL_FreeSurface(imageSurfTmp);
+      imageSurfTmp = part;
+    }
     imageSource = windowManager->CreateImage2D(name + "source", imageSurfTmp->w, imageSurfTmp->h, false);
 
     boost::intrusive_ptr < Resource<Surface> > surfaceRes = imageSource->GetImage();
@@ -46,6 +58,19 @@ Gui2Image::Gui2Image(Gui2WindowManager *windowManager, const std::string &name,
     surfaceRes->resourceMutex.unlock();
 
     Redraw();
+  }
+
+  void Gui2Image::LoadLogo(const std::string &filename, float scale) {
+    SDL_Surface *s = IMG_Load(filename.c_str());
+    if (!s) return;
+    int x, y, w, h;
+    windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
+    float z = std::min((float)w / s->w, (float)h / s->h) * scale;
+    float nw = width_percent * s->w * z / w, nh = height_percent * s->h * z / h;
+    SDL_FreeSurface(s);
+    SetPosition(x_percent + (width_percent - nw) * 0.5f, y_percent + (height_percent - nh) * 0.5f);
+    SetSize(nw, nh);
+    LoadImage(filename);
   }
 
   void Gui2Image::Redraw() {

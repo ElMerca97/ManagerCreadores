@@ -14,8 +14,18 @@
 #include "player/humanoid/humanoidbase.hpp"
 
 #include "../data/playerdata.hpp"
+#include "../data/matchdata.hpp"
+#include "../data/teamdata.hpp"
 
 #include "../main.hpp"
+#include "../menu/career.hpp"
+#include "../menu/menutask.hpp"
+#include "intro.hpp"
+#include <boost/filesystem.hpp>
+#include "goalcard.hpp"
+
+namespace { boost::intrusive_ptr<Geometry> phone; } // el teléfono del DT para la selfie del hat-trick (goalcard.cpp)
+boost::intrusive_ptr<Geometry> OfficialsPhone() { return phone; } // match.cpp lo cuelga del nodo dinámico (si no, no se dibuja y al borrarlo queda un observador: error fatal)
 
 Officials::Officials(Match *match, boost::intrusive_ptr<Node> fullbodySourceNode, std::map<Vector3, Vector3> &colorCoords, boost::intrusive_ptr < Resource<Surface> > kit, boost::shared_ptr<AnimCollection> animCollection) : match(match) {
   ObjectLoader loader;
@@ -31,6 +41,52 @@ Officials::Officials(Match *match, boost::intrusive_ptr<Node> fullbodySourceNode
   referee->Activate(playerNode, fullbodySourceNode, colorCoords, kit, match->GetAnimCollection());
   linesmen[0]->Activate(playerNode, fullbodySourceNode, colorCoords, kit, match->GetAnimCollection());
   linesmen[1]->Activate(playerNode, fullbodySourceNode, colorCoords, kit, match->GetAnimCollection());
+
+  // el técnico del usuario (modo carrera): con su ropa y su cara; sale del túnel con el equipo y después va al banco
+  if (Career::IsActive()) {
+    for (int team = 0; team < 2 && !manager; team++) {
+      if (match->GetMatchData()->GetTeamData(team)->GetDatabaseID() != Career::ClubID()) continue;
+      Career::Manager look = Career::GetManager();
+      managerData = new PlayerData();
+      managerData->SetLook(look.firstName, look.lastName, look.skin, look.hairstyle, look.haircolor, look.height, look.face);
+      manager = new PlayerOfficial(e_OfficialType_Manager, match, managerData);
+      manager->SetTeamIndex(team);
+      boost::intrusive_ptr < Resource<Surface> > outfit = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch(Career::OutfitFile(look.outfit));
+      manager->Activate(playerNode, fullbodySourceNode, colorCoords, outfit, match->GetAnimCollection());
+      manager->CastHumanoid()->ResetPosition(Intro::BenchSpot(team), Vector3(0));
+    }
+  }
+  // hinchas de los dos clubes que llegan a la cancha al empezar la presentación: casi todos con la camiseta, algunos de civil
+  if (Intro::WillRun()) {
+    const char *HAIRS[] = { "short01", "short02", "rapado", "bald", "degrade", "jopo", "medium01", "rulos", "long01" };
+    const char *COLORS[] = { "black", "black", "brown", "brown", "darkblonde", "blonde" };
+    const int CASUAL[] = { 1, 2, 3, 4 }; // buzo, camisa, campera, chomba
+    const int face[4] = { 0, 0, 0, 0 };
+    for (int team = 0; team < 2; team++) {
+      std::string shirt = match->GetMatchData()->GetTeamData(team)->GetKitUrl() + "_kit_0" + int_to_str(GetMenuTask()->GetTeamKitNum(team)) + ".png";
+      bool hasShirt = boost::filesystem::exists(shirt);
+      for (int i = 0; i < Intro::FANS_PER_TEAM; i++) {
+        PlayerData *data = new PlayerData();
+        std::string hair = std::string(HAIRS[rand() % 9]) + (rand() % 3 == 0 ? "+barba" : "");
+        data->SetLook("", "", 1 + rand() % 4, hair, COLORS[rand() % 6], 1.62f + (rand() % 28) / 100.0f, face);
+        PlayerOfficial *fan = new PlayerOfficial(e_OfficialType_Fan, match, data);
+        fan->SetTeamIndex(team);
+        std::string outfit = hasShirt && rand() % 10 < 7 ? shirt : Career::OutfitFile(CASUAL[rand() % 4]);
+        fan->Activate(playerNode, fullbodySourceNode, colorCoords, ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch(outfit), match->GetAnimCollection());
+        fan->CastHumanoid()->ResetPosition(Vector3(0, -400, 0), Vector3(0));
+        fans.push_back(fan);
+        fanData.push_back(data);
+      }
+    }
+    fansUpdating = !fans.empty();
+  }
+  if (manager) {
+    phone = static_pointer_cast<Geometry>(ObjectFactory::GetInstance().CreateObject("phone", e_ObjectType_Geometry));
+    GetScene3D()->CreateSystemObjects(phone);
+    phone->SetGeometryData(ResourceManagerPool::GetInstance().GetManager<GeometryData>(e_ResourceType_GeometryData)->Fetch("media/objects/officials/phone.ase", true));
+    phone->SetLocalMode(e_LocalMode_Absolute);
+    phone->SetPosition(Vector3(0, 0, -10));
+  }
   playerNode->Exit();
   playerNode.reset();
 
@@ -58,10 +114,15 @@ Officials::~Officials() {
   delete referee;
   delete linesmen[0];
   delete linesmen[1];
+  delete manager;
   delete playerData;
+  delete managerData;
+  for (PlayerOfficial *f : fans) delete f;
+  for (PlayerData *d : fanData) delete d;
 
   redCard.reset();
   yellowCard.reset();
+  phone.reset();
   if (Verbose()) printf("done\n");
 }
 
@@ -69,30 +130,55 @@ void Officials::GetPlayers(std::vector<PlayerBase*> &players) {
   players.push_back(referee);
   players.push_back(linesmen[0]);
   players.push_back(linesmen[1]);
+  if (manager) players.push_back(manager);
+  if (fansUpdating) for (PlayerOfficial *f : fans) players.push_back(f); // así se les actualiza el cuerpo (gametask.cpp)
 }
 
 void Officials::Process() {
   referee->Process();
   linesmen[0]->Process();
   linesmen[1]->Process();
+  if (manager) manager->Process();
+  if (fans.empty()) return;
+  if (Intro::FansActive()) { fansUpdating = true; fansHideSteps = 0; for (PlayerOfficial *f : fans) f->Process(); }
+  else if (fansUpdating && fansHideSteps == 0) { // terminó su parte: lejos, fuera de cuadro, y se dejan de procesar
+    for (PlayerOfficial *f : fans) f->CastHumanoid()->ResetPosition(Vector3(0, -400, 0), Vector3(0));
+    fansHideSteps = 30;
+  } else if (fansHideSteps > 0 && --fansHideSteps == 0) fansUpdating = false;
 }
 
 void Officials::PreparePutBuffers(unsigned long snapshotTime_ms) {
   referee->PreparePutBuffers(snapshotTime_ms);
   linesmen[0]->PreparePutBuffers(snapshotTime_ms);
   linesmen[1]->PreparePutBuffers(snapshotTime_ms);
+  if (manager) manager->PreparePutBuffers(snapshotTime_ms);
+  if (fansUpdating) for (PlayerOfficial *f : fans) f->PreparePutBuffers(snapshotTime_ms);
 }
 
 void Officials::FetchPutBuffers(unsigned long putTime_ms) {
   referee->FetchPutBuffers(putTime_ms);
   linesmen[0]->FetchPutBuffers(putTime_ms);
   linesmen[1]->FetchPutBuffers(putTime_ms);
+  if (manager) manager->FetchPutBuffers(putTime_ms);
+  if (fansUpdating) for (PlayerOfficial *f : fans) f->FetchPutBuffers(putTime_ms);
 }
 
 void Officials::Put() {
   referee->Put();
   linesmen[0]->Put();
   linesmen[1]->Put();
+  if (manager) manager->Put();
+  if (fansUpdating) for (PlayerOfficial *f : fans) f->Put();
+
+  if (manager && phone) { // en la mano derecha del DT mientras posa (como la tarjeta del árbitro)
+    const NodeMap &nodeMap = manager->GetNodeMap();
+    std::map < const std::string, boost::intrusive_ptr<Node> >::const_iterator hand = nodeMap.find("right_elbow");
+    if (Selfie::PhoneInHand(manager) && hand != nodeMap.end()) {
+      boost::intrusive_ptr<Spatial> bodyPart = hand->second;
+      phone->SetPosition(bodyPart->GetDerivedPosition() + bodyPart->GetDerivedRotation() * Vector3(0.04, 0, -0.27));
+      phone->SetRotation(bodyPart->GetDerivedRotation());
+    } else phone->SetPosition(Vector3(0, 0, -10));
+  }
 
   // todo: I don't think it's legal to use all those unbuffered (unmutex'ed) Getters here
   if (referee->GetCurrentFunctionType() == e_FunctionType_Special && (match->GetReferee()->GetCurrentFoulType() == 2 || match->GetReferee()->GetCurrentFoulType() == 3)) {

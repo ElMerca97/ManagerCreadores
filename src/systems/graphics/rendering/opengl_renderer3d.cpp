@@ -31,6 +31,9 @@
 #endif
 
 #include <cmath>
+#include <map>
+#include <chrono>
+#include <boost/thread/mutex.hpp>
 #include <SDL2/SDL.h>
 
 #include "base/log.hpp"
@@ -45,7 +48,12 @@
 #include "base/geometry/trianglemeshutils.hpp"
 
 #include "../resources/texture.hpp"
+#include "../graphics_system.hpp"
 
+
+namespace blunted { CinemaFX cinemaFX; }
+boost::mutex creadoresShotMutex;
+std::string creadoresShotPath;
 
 namespace blunted {
 
@@ -71,8 +79,95 @@ struct GLfunctions {
   OpenGLRenderer3D::~OpenGLRenderer3D() {
   };
 
+  // medición: glFinish y reloj entre marcas; cada marca cierra el tramo que lleva su nombre. Frena el juego: solo para medir
+  // resolución dinámica: si el 3D no llega a 30 FPS se baja la resolución interna (y se sube cuando sobra) sin tocar los
+  // efectos. Solo cuando frena el render: si el hilo de render pasa el cuadro esperando al juego (CPU), bajarla no ayuda.
+  static bool dynFrameBegun = false;
+  static std::chrono::steady_clock::time_point dynWorkStart, dynLastSwap;
+  static float dynScale = 1.0f;
+  static double dynInterval = 0, dynBusy = 0;
+  static int dynCount = 0;
+
+  void OpenGLRenderer3D::DynamicResolution() {
+    static const bool off = getenv("CREADORES_DYNRES") && std::string(getenv("CREADORES_DYNRES")) == "0";
+    auto now = std::chrono::steady_clock::now();
+    bool began = dynFrameBegun;
+    dynFrameBegun = false;
+    double interval = std::chrono::duration<double, std::milli>(now - dynLastSwap).count();
+    double busy = std::chrono::duration<double, std::milli>(now - dynWorkStart).count();
+    dynLastSwap = now;
+    if (off || !began || interval > 250.0) return; // primer cuadro, cargas, pantallas quietas: no cuentan
+    dynInterval += interval;
+    dynBusy += busy;
+    if (++dynCount < 20) return;
+    double frame = dynInterval / dynCount, renderShare = dynBusy / dynInterval;
+    dynInterval = dynBusy = 0;
+    dynCount = 0;
+    float old = dynScale;
+    if (frame > 1000.0 / 31.0 && renderShare > 0.75) dynScale -= frame > 1000.0 / 26.0 ? 0.08f : 0.04f;
+    else if (frame < 1000.0 / 40.0) dynScale += 0.04f;
+    dynScale = std::min(1.0f, std::max(0.5f, dynScale));
+    for (unsigned int i = 0; i < views.size(); i++) {
+      View &v = views[i];
+      if (!v.alive || v.allocWidth <= 0) continue;
+      float d = std::min(1.0f, std::max(dynScale, 0.75f * v.width / v.allocWidth)); // nunca menos del 75% de la ventana
+      v.renderWidth = std::max(1, int(v.allocWidth * d));
+      v.renderHeight = std::max(1, int(v.allocHeight * d));
+    }
+    if (dynScale != old) Log(e_Notice, "OpenGLRenderer3D", "DynamicResolution", "escala " + real_to_str(dynScale) + " (" + real_to_str(1000.0 / frame) + " FPS)");
+  }
+
+  static int profDraws = 0, profEntries = 0; // conteo para CREADORES_GPU_PROF
+  void OpenGLRenderer3D::ProfileMark(const char *name) {
+    if (name[0] == 'a' && !dynFrameBegun) { dynFrameBegun = true; dynWorkStart = std::chrono::steady_clock::now(); } // empieza el trabajo del cuadro
+    static const bool on = getenv("CREADORES_GPU_PROF") != 0;
+    if (!on) return;
+    mapping.glFinish();
+    static std::map<std::string, double> acc;
+    static int frames = 0;
+    static auto last = std::chrono::steady_clock::now();
+    auto now = std::chrono::steady_clock::now();
+    acc[name] += std::chrono::duration<double, std::milli>(now - last).count();
+    last = now;
+    if (std::string(name) == "swap" && ++frames >= 120) {
+      std::string s;
+      for (auto &a : acc) s += a.first + "=" + real_to_str(a.second / frames) + " ";
+      s += "| objetos=" + int_to_str(profEntries / frames) + " dibujos=" + int_to_str(profDraws / frames);
+      profEntries = profDraws = 0;
+      Log(e_Notice, "GPU", "ms", s);
+      acc.clear();
+      frames = 0;
+    }
+  }
+
   void OpenGLRenderer3D::SwapBuffers() {
+    // captura pedida por el modo guion (CREADORES_SCRIPT, menu/menutask.cpp): se lee el fotograma antes de mostrarlo
+    creadoresShotMutex.lock();
+    std::string shot = creadoresShotPath;
+    creadoresShotPath.clear();
+    creadoresShotMutex.unlock();
+    if (!shot.empty()) {
+      int w, h;
+      SDL_GL_GetDrawableSize(window, &w, &h);
+      std::vector<unsigned char> pixels(w * h * 4);
+      mapping.glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+      for (size_t i = 3; i < pixels.size(); i += 4) pixels[i] = 255; // el alfa del framebuffer no es el de la pantalla
+      SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ABGR8888);
+      for (int y = 0; y < h; y++) memcpy((unsigned char*)surface->pixels + y * surface->pitch, &pixels[(h - 1 - y) * w * 4], w * 4); // OpenGL empieza por abajo
+      SDL_SaveBMP(surface, shot.c_str());
+      SDL_FreeSurface(surface);
+    }
+    if (Recorder::Active()) {
+      static std::vector<unsigned char> frame;
+      int w, h;
+      SDL_GL_GetDrawableSize(window, &w, &h);
+      frame.resize((size_t)w * h * 4);
+      mapping.glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
+      Recorder::Frame(w, h, frame.data());
+    }
     SDL_GL_SwapWindow(window);
+    ProfileMark("swap");
+    DynamicResolution();
   }
 
   void OpenGLRenderer3D::SetMatrix(const std::string &shaderUniformName, const Matrix4 &matrix) {
@@ -103,8 +198,22 @@ struct GLfunctions {
     mapping.glBindVertexArray(overlayBuffer.vertexArrayID);
     SetTextureUnit(0);
 
+    std::string shader = "overlay";
     for (unsigned int i = 0; i < overlay2DQueue.size(); i++) {
       const Overlay2DQueueEntry &queueEntry = overlay2DQueue[i];
+
+      // los logos de la cinemática llevan su propio shader (partículas, barrido de luz, brillo); el resto, el de siempre
+      std::string wanted = queueEntry.texture->GetIdentString().compare(0, 7, "cinema_") == 0 ? "cinema" : "overlay";
+      if (wanted != shader) {
+        shader = wanted;
+        UseShader(shader);
+        SetMatrix("projection", orthoMatrix);
+      }
+      if (shader == "cinema") {
+        SetUniformFloat("cinema", "time", (EnvironmentManager::GetInstance().GetTime_ms() - cinemaFX.logoStart_ms) * 0.001f);
+        SetUniformInt("cinema", "mode", cinemaFX.logo);
+        SetUniformFloat("cinema", "aspect", queueEntry.size[0] / (float)std::max(1, queueEntry.size[1]));
+      }
 
       Matrix4 modelMatrix(MATRIX4_IDENTITY);
       modelMatrix.SetTranslation(Vector3(queueEntry.position[0], queueEntry.position[1], -1.0f));
@@ -507,6 +616,7 @@ struct GLfunctions {
     LoadShader("zphase", "media/shaders/zphase");
     LoadShader("postprocess", "media/shaders/postprocess");
     LoadShader("overlay", "media/shaders/overlay");
+    LoadShader("cinema", "media/shaders/cinema");
 
     currentShader = shaders.begin();
 
@@ -557,16 +667,66 @@ struct GLfunctions {
 
     view.target = e_ViewRenderTarget_Context;
     view.targetTexID = 0;
-    view.x = int(floor(x_percent * 0.01 * context_width));
-    view.y = int(floor(y_percent * 0.01 * context_height));
-    view.width = int(floor(width_percent * 0.01 * context_width));
-    view.height = int(floor(height_percent * 0.01 * context_height));
+    view.xPercent = x_percent;
+    view.yPercent = y_percent;
+    view.widthPercent = width_percent;
+    view.heightPercent = height_percent;
+    view.alive = true;
+    InitViewBuffers(view);
+    views.push_back(view);
 
+    return views.size() - 1;
+  }
+
+  void OpenGLRenderer3D::ResizeContext(int width, int height, bool fullscreen) {
+    // la ventana es de este hilo (se creó en CreateContext), así que se toca acá.
+    // Si solo cambió la calidad, no se toca la ventana: solo se rehacen los buffers.
+    bool wasFullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (width != context_width || height != context_height || fullscreen != wasFullscreen) {
+      SDL_SetWindowFullscreen(window, 0);
+      SDL_SetWindowSize(window, width, height);
+      if (fullscreen) {
+        SDL_DisplayMode mode;
+        if (SDL_GetCurrentDisplayMode(SDL_GetWindowDisplayIndex(window), &mode) == 0) {
+          mode.w = width;
+          mode.h = height;
+          SDL_SetWindowDisplayMode(window, &mode);
+        }
+        SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN);
+      } else {
+        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+      }
+    }
+    context_width = width;
+    context_height = height;
+    Log(e_Notice, "OpenGLRenderer3D", "ResizeContext", int_to_str(width) + " * " + int_to_str(height) + (fullscreen ? " fullscreen" : " windowed"));
+
+    for (unsigned int i = 0; i < views.size(); i++) {
+      if (!views[i].alive) continue;
+      FreeViewBuffers(views[i]);
+      InitViewBuffers(views[i]);
+    }
+    SetViewport(0, 0, width, height);
+  }
+
+  void OpenGLRenderer3D::InitViewBuffers(View &view) {
+    view.x = int(floor(view.xPercent * 0.01 * context_width));
+    view.y = int(floor(view.yPercent * 0.01 * context_height));
+    view.width = int(floor(view.widthPercent * 0.01 * context_width));
+    view.height = int(floor(view.heightPercent * 0.01 * context_height));
+
+    // resolución interna del 3D según la calidad; el supersampling no pasa de ~4K (8,3 Mpx)
+    float scale = GetGraphicsPreset().renderScale;
+    if (scale > 1.0f) scale = std::max(1.0f, std::min(scale, sqrtf(8.3e6f / (view.width * view.height))));
+    view.renderWidth = std::max(1, int(view.width * scale));
+    view.renderHeight = std::max(1, int(view.height * scale));
+    view.allocWidth = view.renderWidth;
+    view.allocHeight = view.renderHeight;
 
     // init FBO
 
-    int gBufWidth = view.width;
-    int gBufHeight = view.height;
+    int gBufWidth = view.renderWidth;
+    int gBufHeight = view.renderHeight;
 
     view.gBufferID = CreateFrameBuffer();
     BindFrameBuffer(view.gBufferID);
@@ -576,7 +736,8 @@ struct GLfunctions {
     SetFrameBufferTexture2D(e_TargetAttachment_Depth, view.gBuffer_DepthTexID);
 
     //view.gBuffer_AlbedoTexID = CreateTexture(e_InternalPixelFormat_RGBA8, e_PixelFormat_RGBA, gBufWidth, gBufHeight, false, false, false, false, false);
-    view.gBuffer_AlbedoTexID = CreateTexture(e_InternalPixelFormat_RGBA16F, e_PixelFormat_RGBA, gBufWidth, gBufHeight, false, false, false, false, false);
+    // rendimiento (gráficos integrados): el color en sRGB de 8 bits (la misma precisión que las texturas) y el resto chico
+    view.gBuffer_AlbedoTexID = CreateTexture(e_InternalPixelFormat_SRGBA8, e_PixelFormat_RGBA, gBufWidth, gBufHeight, false, false, false, false, false);
     //view.gBuffer_AlbedoTexID = CreateTexture(e_InternalPixelFormat_RGBA32F, e_PixelFormat_RGBA, gBufWidth, gBufHeight, false, false, false, false, false);
     SetFrameBufferTexture2D(e_TargetAttachment_Color0, view.gBuffer_AlbedoTexID);
 
@@ -586,7 +747,7 @@ struct GLfunctions {
     SetFrameBufferTexture2D(e_TargetAttachment_Color1, view.gBuffer_NormalTexID);
 
     //view.gBuffer_AuxTexID = CreateTexture(e_InternalPixelFormat_RGBA8, e_PixelFormat_RGBA, gBufWidth, gBufHeight, false, false, false, false, false);
-    view.gBuffer_AuxTexID = CreateTexture(e_InternalPixelFormat_RGBA16F, e_PixelFormat_RGBA, gBufWidth, gBufHeight, false, false, false, false, false);
+    view.gBuffer_AuxTexID = CreateTexture(e_InternalPixelFormat_RGBA8, e_PixelFormat_RGBA, gBufWidth, gBufHeight, false, false, false, false, false); // solo la autoiluminación (0..1)
     //view.gBuffer_AuxTexID = CreateTexture(e_InternalPixelFormat_RGBA32F, e_PixelFormat_RGBA, gBufWidth, gBufHeight, false, false, false, false, false);
     SetFrameBufferTexture2D(e_TargetAttachment_Color2, view.gBuffer_AuxTexID);
 
@@ -608,8 +769,8 @@ struct GLfunctions {
 
     // accumulation buffer
 
-    int accumBufWidth = view.width;
-    int accumBufHeight = view.height;
+    int accumBufWidth = view.renderWidth;
+    int accumBufHeight = view.renderHeight;
 
     view.accumBufferID = CreateFrameBuffer();
     BindFrameBuffer(view.accumBufferID);
@@ -618,13 +779,13 @@ struct GLfunctions {
     //SetFrameBufferTexture2D(e_TargetAttachment_Depth, view.accumBuffer_DepthTexID);
 
     //view.accumBuffer_AccumTexID = CreateTexture(e_InternalPixelFormat_RGB8, e_PixelFormat_RGB, accumBufWidth, accumBufHeight, false, false, false, false, false);
-    view.accumBuffer_AccumTexID = CreateTexture(e_InternalPixelFormat_RGBA16F, e_PixelFormat_RGBA, accumBufWidth, accumBufHeight, false, false, false, false, false);
+    view.accumBuffer_AccumTexID = CreateTexture(e_InternalPixelFormat_R11G11B10F, e_PixelFormat_RGB, accumBufWidth, accumBufHeight, false, false, false, true, false); // filtrado lineal: FXAA lo necesita para mezclar, y al escalar (renderScale)
     //view.accumBuffer_AccumTexID = CreateTexture(e_InternalPixelFormat_RGBA32F, e_PixelFormat_RGBA, accumBufWidth, accumBufHeight, false, false, false, false, false);
     SetFrameBufferTexture2D(e_TargetAttachment_Color0, view.accumBuffer_AccumTexID);
 
     // Geforce GT 230 doesn't seem to be too happy about e_InternalPixelFormat_RGBA16 for some reason. Very slow framerates ensue
     //view.accumBuffer_ModifierTexID = CreateTexture(e_InternalPixelFormat_RGBA8, e_PixelFormat_RGB, accumBufWidth, accumBufHeight, false, false, false, false, false);
-    view.accumBuffer_ModifierTexID = CreateTexture(e_InternalPixelFormat_RGBA16F, e_PixelFormat_RGBA, accumBufWidth, accumBufHeight, false, false, false, false, false);
+    view.accumBuffer_ModifierTexID = CreateTexture(e_InternalPixelFormat_RGBA8, e_PixelFormat_RGBA, accumBufWidth, accumBufHeight, false, false, false, true, false); // lineal: el blur del SSAO hace 4 lecturas que promedian 2x2 cada una
     //view.accumBuffer_ModifierTexID = CreateTexture(e_InternalPixelFormat_RGBA32F, e_PixelFormat_RGBA, accumBufWidth, accumBufHeight, false, false, false, false, false);
     SetFrameBufferTexture2D(e_TargetAttachment_Color1, view.accumBuffer_ModifierTexID);
 
@@ -640,10 +801,6 @@ struct GLfunctions {
     targets.push_back(e_TargetAttachment_Back);
     SetRenderTargets(targets);
     targets.clear();
-
-    views.push_back(view);
-
-    return views.size() - 1;
   }
 
   View &OpenGLRenderer3D::GetView(int viewID) {
@@ -654,7 +811,12 @@ struct GLfunctions {
 
     Log(e_Notice, "OpenGLRenderer3D", "DeleteView", "Deleting view, id " + int_to_str(viewID));
 
-    View *view = &views.at(viewID);
+    views.at(viewID).alive = false;
+    FreeViewBuffers(views.at(viewID));
+  }
+
+  void OpenGLRenderer3D::FreeViewBuffers(View &v) {
+    View *view = &v;
 
     BindFrameBuffer(view->gBufferID);
     SetFrameBufferTexture2D(e_TargetAttachment_Depth, 0);
@@ -675,7 +837,7 @@ struct GLfunctions {
 
     DeleteTexture(view->accumBuffer_AccumTexID);
     DeleteTexture(view->accumBuffer_ModifierTexID);
-    //printf("done deleting view %i\n", viewID);
+    BindFrameBuffer(0);
   }
 
   // general
@@ -1071,6 +1233,7 @@ struct GLfunctions {
   void DrawBufferChunk(int startIndex, int count) {
     // draw buffer
     if (count > 0) {
+      profDraws++;
       #define BUFFER_OFFSET( i ) ((char *)NULL + (i))
       mapping.glDrawRangeElements(GL_TRIANGLES, startIndex, startIndex + count, count, GL_UNSIGNED_INT, BUFFER_OFFSET(startIndex * sizeof(unsigned int)));
     }
@@ -1117,6 +1280,7 @@ struct GLfunctions {
     std::deque<VertexBufferQueueEntry>::const_iterator vertexBufferQueueIter = vertexBufferQueue.begin();
     while (vertexBufferQueueIter != vertexBufferQueue.end()) {
       const VertexBufferQueueEntry *queueEntry = &(*vertexBufferQueueIter);
+      profEntries++;
 
       vertexBuffer = queueEntry->vertexBuffer->GetResource();
       if (currentBoundBuffer != vertexBuffer->GetVaoID()) {
@@ -1488,6 +1652,7 @@ struct GLfunctions {
       case e_InternalPixelFormat_RGBA16:    format = GL_RGBA16; break;
       case e_InternalPixelFormat_RGBA16F:   format = GL_RGBA16F; break;
       case e_InternalPixelFormat_RGBA32F:   format = GL_RGBA32F; break;
+      case e_InternalPixelFormat_R11G11B10F: format = GL_R11F_G11F_B10F; break;
       case e_InternalPixelFormat_RGB5_A1:   format = GL_RGB5_A1; break;
       case e_InternalPixelFormat_DepthComponent:    format = GL_DEPTH_COMPONENT; break;
       case e_InternalPixelFormat_DepthComponent16:  format = GL_DEPTH_COMPONENT16; break;
@@ -1689,7 +1854,7 @@ struct GLfunctions {
   void OpenGLRenderer3D::SetMaxAnisotropy() {
 //#ifndef __gl_glcorearb_h_  // Can be used to check for Core Profile Mode on Linux
     mapping.glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-                            largest_supported_anisotropy);
+                            std::min(largest_supported_anisotropy, GetGraphicsPreset().anisotropy));
 //#endif
   }
   // frame buffer objects
@@ -2022,7 +2187,7 @@ struct GLfunctions {
       mapping.glBindAttribLocation(shader.programID, 0, "position");
       mapping.glBindFragDataLocation(shader.programID, 0, "stdout");
     }
-  if (name == "overlay") {
+  if (name == "overlay" || name == "cinema") {
     mapping.glBindAttribLocation(shader.programID, 0, "vertex");
     mapping.glBindFragDataLocation(shader.programID, 0, "stdout");
   }
@@ -2055,6 +2220,7 @@ struct GLfunctions {
       std::vector<float> SSAO_kernel(kernelSize * 3);
       GeneratePoissonKernel(&SSAO_kernel[0], kernelSize);
       SetUniformFloat3Array("ambient", "SSAO_kernel", kernelSize, &SSAO_kernel[0]);
+      SetUniformInt("ambient", "SSAO_samples", GetGraphicsPreset().ssao ? 10 : 0); // 10 de 32: con el ruido 4x4 y el blur 4x4 casi no se nota (16 costaba 60% más)
     }
     if (name == "lighting") {
       // on (at least older) nvidia cards, we can't 'skip' id's, or so it seems. so make them consecutive
@@ -2064,6 +2230,7 @@ struct GLfunctions {
       SetUniformInt("lighting", "map_depth", 2); // was: 3
       //SetUniformInt("lighting", "map_aux", 3); // was: 2
       SetUniformInt("lighting", "map_shadow", 7);
+      SetUniformInt("lighting", "shadow_samples", GetGraphicsPreset().shadowSamples);
 
       SetUniformFloat("lighting", "contextX", (float)0.0);
       SetUniformFloat("lighting", "contextY", (float)0.0);
@@ -2074,6 +2241,8 @@ struct GLfunctions {
       SetUniformInt("postprocess", "map_accumulation", 0);
       SetUniformInt("postprocess", "map_modifier", 1);
       SetUniformInt("postprocess", "map_depth", 2);
+      SetUniformFloat2("postprocess", "uvScale", 1.0f, 1.0f);
+      SetUniformInt("postprocess", "ssaoOn", GetGraphicsPreset().ssao ? 1 : 0); // sin SSAO no hace falta su blur
 
       SetUniformFloat("postprocess", "contextX", (float)0.0);
       SetUniformFloat("postprocess", "contextY", (float)0.0);
@@ -2283,20 +2452,12 @@ struct GLfunctions {
           case SDL_QUIT:
             EnvironmentManager::GetInstance().SignalQuit();
             break;
-          case SDL_KEYDOWN:
-            switch(event.key.keysym.sym) {
-              case SDLK_F12:
-                EnvironmentManager::GetInstance().SignalQuit();
-                break;
-              default:
-                break;
-            }
-            break;
           default:
             break;
         }
 
-        if (contextIsActive) { // context must be active
+        bool pad = event.type >= SDL_JOYAXISMOTION && event.type <= SDL_CONTROLLERDEVICEREMAPPED; // el mando, siempre
+        if (contextIsActive || pad) { // context must be active
           UserEventManager::GetInstance().InputSDLEvent(event);
         }
 

@@ -136,7 +136,8 @@ namespace blunted {
         }
 
         // ascii char
-        if ((key & 0xFF80) == 0 && key >= 0x20 && currentText.length() <= maxLength) {
+        // las flechas de SDL2 (0x4000004F..52) también pasaban la máscara 0xFF80 y escribían O/P/Q/R
+        if (key >= 0x20 && key < 0x80 && currentText.length() <= maxLength) {
           char ch = key & 0x7F;
           if (allowedChars.length() == 0 || allowedChars.find_first_of(ch) != std::string::npos) {
             currentText.insert(cursorPos, 1, ch);

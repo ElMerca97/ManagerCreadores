@@ -18,7 +18,6 @@
 #include "ingame/replaymenu.hpp"
 #include "gameplan.hpp"
 #include "cameramenu.hpp"
-#include "visualoptions.hpp"
 #include "league/league.hpp"
 #include "league/league_calendar.hpp"
 #include "league/league_forward.hpp"
@@ -27,8 +26,63 @@
 #include "league/league_standings.hpp"
 #include "league/league_system.hpp"
 #include "league/league_team.hpp"
+#include "careerpages.hpp"
+#include "editor.hpp"
 
 #include "../main.hpp"
+#include "legendpages.hpp"
+#include "utils/gui2/widgets/image.hpp"
+#include "utils/gui2/widgets/button.hpp"
+#include "utils/gui2/widgets/caption.hpp"
+
+namespace {
+
+  // estilo del inicio en las pantallas sueltas (opciones, controles, cámara...): las que no traen ningún panel ni imagen
+  // reciben el panel azul de las demás (media/menu/backgrounds/black.png) detrás de su contenido, y el título en dorado
+  class BackPanel : public Gui2Image {
+    public:
+      BackPanel(Gui2WindowManager *wm, const std::string &name, float x, float y, float w, float h) : Gui2Image(wm, name, x, y, w, h) {}
+      virtual void SetZPriority(int prio) { Gui2Image::SetZPriority(prio - 1); } // detrás de lo que ya tiene la página
+  };
+
+  bool HasImage(Gui2View *v) {
+    if (dynamic_cast<Gui2Image*>(v)) return true;
+    for (Gui2View *c : v->GetChildren()) if (HasImage(c)) return true;
+    return false;
+  }
+
+  void Bounds(Gui2View *v, float &x0, float &y0, float &x1, float &y1) {
+    for (Gui2View *c : v->GetChildren()) {
+      if (!dynamic_cast<Gui2Button*>(c) && !c->GetChildren().empty()) { Bounds(c, x0, y0, x1, y1); continue; } // rejillas: lo de adentro
+      float x, y, w, h;
+      c->GetDerivedPosition(x, y);
+      c->GetSize(w, h);
+      x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x + w); y1 = std::max(y1, y + h);
+    }
+  }
+
+  void AutoPanel(Gui2WindowManager *wm, Gui2Page *page) {
+    if (HasImage(page)) return;
+    float x0 = 1000, y0 = 1000, x1 = -1000, y1 = -1000;
+    Bounds(page, x0, y0, x1, y1);
+    if (x1 <= x0) return;
+    Gui2Caption *title = 0; // el de más arriba, directo en la página
+    float titleY = 1000;
+    for (Gui2View *c : page->GetChildren()) {
+      Gui2Caption *cap = dynamic_cast<Gui2Caption*>(c);
+      float x, y;
+      if (cap) { cap->GetPosition(x, y); if (y < titleY) { titleY = y; title = cap; } }
+    }
+    if (title) { title->SetColor(Vector3(212, 167, 58)); title->Redraw(); }
+    float mx = 2.5f, my = 2.5f * wm->GetAspectRatio();
+    float px = std::max(0.5f, x0 - mx), py = std::max(0.5f, y0 - my);
+    BackPanel *panel = new BackPanel(wm, page->GetName() + "_panel", px, py, std::min(99.5f, x1 + mx) - px, std::min(99.5f, y1 + my) - py);
+    page->AddView(panel);
+    panel->LoadImage("media/menu/backgrounds/black.png");
+    panel->Show();
+  }
+
+}
 
 Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
 
@@ -100,10 +154,6 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
       page = new GamePlanPage(windowManager, pageData);
       break;
 
-    case e_PageID_VisualOptions:
-      page = new VisualOptionsPage(windowManager, pageData);
-      break;
-
     case e_PageID_Replay:
       page = new ReplayPage(windowManager, pageData);
       break;
@@ -126,6 +176,10 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
 
     case e_PageID_Gamepads:
       page = new GamepadsPage(windowManager, pageData);
+      break;
+
+    case e_PageID_ControlsList:
+      page = new ControlsListPage(windowManager, pageData);
       break;
 
     case e_PageID_GamepadSetup:
@@ -291,6 +345,27 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
       page = new LeagueSystemSavePage(windowManager, pageData);
       break;
 
+    case e_PageID_Career_Start: page = new CareerStartPage(windowManager, pageData); break;
+    case e_PageID_Career_New: page = new CareerNewPage(windowManager, pageData); break;
+    case e_PageID_Career: page = new CareerPage(windowManager, pageData); break;
+    case e_PageID_Career_Table: page = new CareerTablePage(windowManager, pageData); break;
+    case e_PageID_Career_Squad: page = new CareerSquadPage(windowManager, pageData); break;
+    case e_PageID_Career_Training: page = new CareerTrainingPage(windowManager, pageData); break;
+    case e_PageID_Career_Trophies: page = new CareerTrophiesPage(windowManager, pageData); break;
+    case e_PageID_Career_Stats: page = new CareerStatsPage(windowManager, pageData); break;
+    case e_PageID_Career_Stadium: page = new CareerStadiumPage(windowManager, pageData); break;
+    case e_PageID_Career_Manager: page = new ManagerPage(windowManager, pageData); break;
+    case e_PageID_Legend_Start: page = new LegendStartPage(windowManager, pageData); break;
+    case e_PageID_Legend_New: page = new LegendNewPage(windowManager, pageData); break;
+    case e_PageID_Legend: page = new LegendPage(windowManager, pageData); break;
+    case e_PageID_Legend_Table: page = new LegendTablePage(windowManager, pageData); break;
+    case e_PageID_Language: page = new LanguagePage(windowManager, pageData); break;
+    case e_PageID_MatchTactics: page = new MatchTacticsPage(windowManager, pageData); break;
+    case e_PageID_MatchSubs: page = new MatchSubsPage(windowManager, pageData); break;
+    case e_PageID_Editor: page = new EditorPage(windowManager, pageData); break;
+    case e_PageID_EditorTeam: page = new EditorTeamPage(windowManager, pageData); break;
+    case e_PageID_EditorPlayer: page = new EditorPlayerPage(windowManager, pageData); break;
+
     case e_PageID_League_System_Settings:
       page = new LeagueSystemSettingsPage(windowManager, pageData);
       break;
@@ -303,6 +378,15 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
   }
 
   if (page != 0) {
+    switch (pageData.pageID) {
+      case e_PageID_Settings: case e_PageID_Gameplay: case e_PageID_Controller: case e_PageID_Keyboard: case e_PageID_Gamepads:
+      case e_PageID_GamepadSetup: case e_PageID_GamepadMapping: case e_PageID_GamepadFunction: case e_PageID_Graphics: case e_PageID_Language:
+      case e_PageID_ControlsList: case e_PageID_ControllerSelect: case e_PageID_TeamSelect: case e_PageID_MatchOptions: case e_PageID_Camera:
+      case e_PageID_MatchPhase: case e_PageID_PreQuit: case e_PageID_Credits:
+        AutoPanel(windowManager, page);
+        break;
+      default: break;
+    }
     windowManager->GetPagePath()->Push(pageData);
     windowManager->GetRoot()->AddView(page);
   }

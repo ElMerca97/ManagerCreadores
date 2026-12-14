@@ -46,6 +46,7 @@ namespace blunted {
       std::vector < MaterializedTriangleMesh > GetTriangleMeshes();
       std::vector < MaterializedTriangleMesh > &GetTriangleMeshesRef();
       void SetDynamic(bool dynamic) { isDynamic = dynamic; }
+      void InvalidateAABB() { aabb.dirty = true; } // tras tocar los vértices a mano (GetTriangleMeshesRef)
       bool IsDynamic() { return isDynamic; }
 
       AABB GetAABB() const;

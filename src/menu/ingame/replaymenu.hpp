@@ -40,6 +40,7 @@ class ReplayPage : public Gui2Page {
 
     bool autoRun;
     bool stayInReplay;
+    int endHold_ms = -1; // repetición automática del gol: cuenta al llegar al final y vuelve sola al partido (-1: la maneja el jugador)
 
 };
 

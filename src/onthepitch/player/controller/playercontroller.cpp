@@ -246,9 +246,11 @@ void PlayerController::_KeeperDeflectCommand(PlayerCommandQueue &commandQueue, b
 
   if (match->GetBallRetainer() != 0) return;
 
-  // can't use hands outside of keeper's 16 yard box (todo: make precise, probably in humanoid.cpp's getbestcheatableanim)
-  if (fabs(match->GetBall()->Predict(160).coords[1]) > 20.05f) return;
-  if (match->GetBall()->Predict(160).coords[0] * -team->GetSide() > -pitchHalfW + 16.4) return;
+  // can't use hands outside of keeper's box. Medidas del área de esta cancha (gamedefines.hpp): seguían las de fútbol 11
+  // (16,4 x 40 m) y el arquero agarraba la pelota hasta 6 m afuera del área de 10 x 22
+  Vector3 ballSoon = match->GetBall()->Predict(160);
+  if (fabs(ballSoon.coords[1]) > penaltyBoxHalfH) return;
+  if (ballSoon.coords[0] * -team->GetSide() > -pitchHalfW + penaltyBoxDepth) return;
 
   PlayerCommand command;
   command.desiredFunctionType = e_FunctionType_Deflect;

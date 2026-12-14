@@ -10,7 +10,9 @@
 
 enum e_OfficialType {
   e_OfficialType_Referee,
-  e_OfficialType_Linesman
+  e_OfficialType_Linesman,
+  e_OfficialType_Manager, // el técnico del usuario en el modo carrera (officials.cpp)
+  e_OfficialType_Fan      // hinchas que llegan a la cancha en la presentación (intro.cpp)
 };
 
 class Match;
@@ -26,6 +28,8 @@ class PlayerOfficial : public PlayerBase {
     RefereeController *CastController();
 
     e_OfficialType GetOfficialType() { return officialType; }
+    int GetTeamIndex() { return teamIndex; } // manager: 0 local, 1 visitante
+    void SetTeamIndex(int team) { teamIndex = team; }
 
     virtual void Activate(boost::intrusive_ptr<Node> humanoidSourceNode, boost::intrusive_ptr<Node> fullbodySourceNode, std::map<Vector3, Vector3> &colorCoords, boost::intrusive_ptr < Resource<Surface> > kit, boost::shared_ptr<AnimCollection> animCollection);
     virtual void Deactivate();
@@ -36,6 +40,7 @@ class PlayerOfficial : public PlayerBase {
 
   protected:
     e_OfficialType officialType;
+    int teamIndex = -1;
 
 };
 

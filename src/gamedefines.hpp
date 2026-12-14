@@ -44,11 +44,11 @@ const float _default_AgilityFactor = 0.5f;
 const float _default_AccelerationFactor = 0.5f;
 
 const float _default_ShortPass_AutoDirection = 0.4f;
-const float _default_ShortPass_AutoPower = 0.7f;
+const float _default_ShortPass_AutoPower = 0.45f;
 const float _default_ThroughPass_AutoDirection = 0.2f;
-const float _default_ThroughPass_AutoPower = 0.7f;
+const float _default_ThroughPass_AutoPower = 0.4f;
 const float _default_HighPass_AutoDirection = 0.2f;
-const float _default_HighPass_AutoPower = 0.5f;
+const float _default_HighPass_AutoPower = 0.3f;
 const float _default_Shot_AutoDirection = 0.2f;
 
 const float distanceToVelocityMultiplier = 2.6f; // for example: when we need to travel 4 meters, we need to go at velo 4 * distanceToVelocityMultiplier
@@ -58,7 +58,7 @@ const unsigned int ballHistorySize_ms = 4000;
 
 const float ballDistanceOptimizeThreshold = 10.0f;
 
-const int playerNum = 8; // F8: arquero + 7
+const int playerNum = 8; // fútbol 8: arquero + 7
 
 // how far into an animation the ball is usually touched
 const unsigned int defaultTouchOffset_ms = 80;
@@ -151,10 +151,13 @@ struct TouchInfo {
     targetPlayer = 0;
     forcedTargetPlayer = 0;
     desiredPower = 0;
+    shotType = 0;
   }
 
   Vector3         inputDirection;
   float           inputPower;
+
+  int             shotType; // 0 IA; persona (HumanController): 1 normal, 2 colocado, 3 potente (Q+E+D), 4 picada, 6 rabona
 
   float           autoDirectionBias;
   float           autoPowerBias;
@@ -268,22 +271,22 @@ struct PlayerImage {
 
 bool PlayerImageDepthSortFunc(const PlayerImage &a, const PlayerImage &b);
 
-const float pitchHalfW = 30; // F8: cancha de 60 x 40 m (antes 55)
+const float pitchHalfW = 30; // F7: cancha de 60 x 40 m (antes 55)
 const float pitchHalfH = 20; // antes 36
 const float pitchFullHalfW = 33; // including rim (antes 60)
 const float pitchFullHalfH = 22.5f; // antes 40
 const float lineHalfW = 0.06f;
 
 const float goalDepth = 2.55f;
-const float goalHeight = 2.0f; // arco de F8: 6 x 2 m
+const float goalHeight = 2.2f; // arco de F7: 6 x 2,2 m (MatchConfig de Final)
 const float goalHalfWidth = 3.0f;
 
 // medidas F8 (las de F11 entre paréntesis)
-const float penaltyBoxDepth = 12.0f;   // (16.5) proporción de F11: el arco del penal corta el área igual
+const float penaltyBoxDepth = 10.0f;   // (16.5) AREA_DEPTH de Final
 const float penaltyBoxHalfH = 11.0f;   // (20.15)
 const float keeperBoxDepth = 3.0f;     // (5.5)
 const float keeperBoxHalfH = 5.0f;     // (9.16)
-const float penaltySpotDist = 9.0f;    // (11)
+const float penaltySpotDist = 8.0f;    // (11) PENALTY_SPOT de Final
 const float centerCircleRadius = 5.0f; // (9.15) también distancia en tiros libres
 // escala del estadio y de los arcos originales (modelados para 110 x 72 m y arco de 7.4 x 2.5 m)
 const float origPitchHalfW = 55.0f;

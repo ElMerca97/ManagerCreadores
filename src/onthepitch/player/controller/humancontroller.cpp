@@ -3,8 +3,11 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "humancontroller.hpp"
+#include "../../goalcard.hpp"
+#include "../../intro.hpp"
 
 #include "../../AIsupport/AIfunctions.hpp"
+#include "../../aim.hpp"
 
 #include "../../../main.hpp"
 
@@ -26,6 +29,8 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
   CastPlayer()->SetDesiredTimeToBall_ms(0);
 
   _Preprocess(); // calculate some variables
+  if (Intro::Command(CastPlayer(), commandQueue)) return; // presentación del partido: salen del túnel y van a sus puestos
+  if (!match->IsInPlay() && Selfie::PlayerCommand(CastPlayer(), commandQueue)) return; // hat-trick: selfie con el DT (goalcard.cpp)
 
 
   // human input
@@ -60,8 +65,14 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
 
   // cancels
 
-  // shot cancel
+  // shot cancel = amague (FC: tiro y pase corto): con la pelota, amaga el tiro y sale hacia el lado de las flechas
   if (actionMode == 2 && actionButton == e_ButtonFunction_Shot && hid->GetButton(e_ButtonFunction_ShortPass) && !match->IsInSetPiece()) {
+    if (CastPlayer()->HasPossession()) {
+      fakeUntil_ms = match->GetActualTime_ms() + 450;
+      Vector3 dir = CastPlayer()->GetDirectionVec();
+      float right = dir.GetRotated2D(0.25f * pi).GetDotProduct(inputDirection), left = dir.GetRotated2D(-0.25f * pi).GetDotProduct(inputDirection);
+      fakeSide = std::fabs(right - left) < 0.05f ? (random(0, 1) < 0.5f ? 1 : -1) : (right > left ? 1 : -1);
+    }
     actionMode = 0;
     gauge_ms = 0;
     actionBufferTime_ms = 0;
@@ -138,14 +149,20 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_shortpass_autodirection", _default_ShortPass_AutoDirection);
         command.touchInfo.autoPowerBias = GetConfiguration()->GetReal("gameplay_shortpass_autopower", _default_ShortPass_AutoPower);
         AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer);
+        if (Aim::For(CastPlayer()) && Aim::Ground()) { // córner / tiro libre lejano: al círculo
+          command.touchInfo.desiredDirection = (Aim::Target() - CastPlayer()->GetPosition()).Get2D().GetNormalized(command.touchInfo.desiredDirection);
+          Aim::Fire(CastPlayer(), 0);
+        }
 
         commandQueue.push_back(command);
 
 
       } else if (actionButton == e_ButtonFunction_LongPass) {
 
+        // Habilidad + pase al hueco = pase picado: por arriba de la defensa, al espacio delante del compañero
+        bool lob = (heldSkill || hid->GetButton(e_ButtonFunction_Special)) && !match->IsInSetPiece();
         PlayerCommand command;
-        command.desiredFunctionType = e_FunctionType_LongPass;
+        command.desiredFunctionType = lob ? e_FunctionType_HighPass : e_FunctionType_LongPass;
         command.useDesiredMovement = false;
         command.useDesiredLookAt = false;
 
@@ -154,7 +171,11 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
         command.touchInfo.inputPower = inputPower;
         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_throughpass_autodirection", _default_ThroughPass_AutoDirection);
         command.touchInfo.autoPowerBias = GetConfiguration()->GetReal("gameplay_throughpass_autopower", _default_ThroughPass_AutoPower);
-        AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer);
+        AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer, 0, lob);
+        if (Aim::For(CastPlayer()) && Aim::Ground()) { // córner / tiro libre lejano: al círculo
+          command.touchInfo.desiredDirection = (Aim::Target() - CastPlayer()->GetPosition()).Get2D().GetNormalized(command.touchInfo.desiredDirection);
+          Aim::Fire(CastPlayer(), 1);
+        }
 
         commandQueue.push_back(command);
 
@@ -172,6 +193,10 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_highpass_autodirection", _default_HighPass_AutoDirection);
         command.touchInfo.autoPowerBias = GetConfiguration()->GetReal("gameplay_highpass_autopower", _default_HighPass_AutoPower);
         AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer);
+        if (Aim::For(CastPlayer()) && Aim::Ground()) { // córner / tiro libre lejano: al círculo
+          command.touchInfo.desiredDirection = (Aim::Target() - CastPlayer()->GetPosition()).Get2D().GetNormalized(command.touchInfo.desiredDirection);
+          Aim::Fire(CastPlayer(), 2);
+        }
 
         commandQueue.push_back(command);
 
@@ -186,9 +211,30 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
         command.touchInfo.inputDirection = inputDirection;
         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_shot_autodirection", _default_Shot_AutoDirection);
         if (GetHIDevice()->GetDeviceType() == e_HIDeviceType_Keyboard) command.touchInfo.autoDirectionBias = 1.0f;
-        command.touchInfo.desiredDirection = AI_GetShotDirection(CastPlayer(), command.touchInfo.inputDirection, command.touchInfo.autoDirectionBias);
+        // ayuda al arco: a menos de 32 m siempre va al arco, y las flechas sólo eligen a qué parte (medio, entre medio o poste)
+        if ((Vector3(-team->GetSide() * pitchHalfW, 0, 0) - CastPlayer()->GetPosition()).Get2D().GetLength() < 32.0f) command.touchInfo.autoDirectionBias = 1.0f;
         command.touchInfo.desiredPower = clamp(pow(gaugeFactor, 0.6f), 0.01f, 1.0f);
+        // tipos de tiro: D normal · Regate + D colocado · Habilidad + D picada (vaselina) · Habilidad + Correr + D rabona ·
+        // Cambiar + Correr + D (Q y E juntas, la carga al menos a la mitad) potente: rasante o a media altura, puede irse afuera
+        bool skill = heldSkill || hid->GetButton(e_ButtonFunction_Special), sprint = heldSprint || hid->GetButton(e_ButtonFunction_Sprint);
+        bool dribble = heldDribble || hid->GetButton(e_ButtonFunction_Dribble), switchButton = heldSwitch || hid->GetButton(e_ButtonFunction_Switch);
+        int shotType = 1;
+        if (skill) shotType = sprint ? 6 : 4;
+        else if (switchButton && sprint && gaugeFactor >= 0.45f) shotType = 3;
+        else if (dribble) shotType = 2;
+        command.touchInfo.shotType = shotType;
+        command.touchInfo.desiredDirection = AI_GetShotDirection(CastPlayer(), command.touchInfo.inputDirection, command.touchInfo.autoDirectionBias, shotType == 3 ? potentSideScale : 0.9f);
+        if (Aim::For(CastPlayer())) { // penal / tiro libre con aro: la animación sale hacia el aro
+          command.touchInfo.desiredDirection = (Aim::Target() - CastPlayer()->GetPosition()).Get2D().GetNormalized(command.touchInfo.desiredDirection);
+          Aim::Fire(CastPlayer());
+        }
 
+        if (shotType == 6) { // rabona: primero la anim propia (specialvar1 60); si no encaja con la pelota, el tiro normal que sigue
+          PlayerCommand rabona = command;
+          rabona.useSpecialVar1 = true;
+          rabona.specialVar1 = 60;
+          commandQueue.push_back(rabona);
+        }
         commandQueue.push_back(command);
 
       }
@@ -273,7 +319,30 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     // ball control?
     bool keepCurrentBodyDirection = false;
     // sidestep dribble disabled for now, too quirky: if (hid->GetButton(e_ButtonFunction_Dribble)) keepCurrentBodyDirection = true;
+    size_t ballControlIndex = commandQueue.size();
     _BallControlCommand(commandQueue, idleTurnToOpponentGoal, knockOn, true, keepCurrentBodyDirection);
+    if (match->GetActualTime_ms() < fakeUntil_ms && commandQueue.size() > ballControlIndex) {
+      // amague: la anim de skills.js con specialvar1 51 (si no encaja con la carrera, queda el control normal que sigue)
+      PlayerCommand fake = commandQueue.at(ballControlIndex);
+      fake.useSpecialVar1 = true;
+      fake.specialVar1 = 51;
+      fake.desiredDirection = CastPlayer()->GetDirectionVec().GetRotated2D(fakeSide * 0.25f * pi);
+      fake.desiredVelocityFloat = walkVelocity;
+      fake.useDesiredLookAt = true;
+      fake.desiredLookAt = CastPlayer()->GetPosition() + fake.desiredDirection * 10.0f;
+      commandQueue.insert(commandQueue.begin() + ballControlIndex, fake);
+    }
+    if (match->GetActualTime_ms() < spinUntil_ms && commandQueue.size() > ballControlIndex) {
+      // ruleta: la anim de skills.js con specialvar1 52; sale 45° hacia el lado del giro
+      PlayerCommand spin = commandQueue.at(ballControlIndex);
+      spin.useSpecialVar1 = true;
+      spin.specialVar1 = 52;
+      spin.desiredDirection = CastPlayer()->GetDirectionVec().GetRotated2D(spinSide * 0.25f * pi);
+      spin.desiredVelocityFloat = walkVelocity;
+      spin.useDesiredLookAt = true;
+      spin.desiredLookAt = CastPlayer()->GetPosition() + spin.desiredDirection * 10.0f;
+      commandQueue.insert(commandQueue.begin() + ballControlIndex, spin);
+    }
 
     // trap?
     _TrapCommand(commandQueue, idleTurnToOpponentGoal, knockOn);
@@ -450,6 +519,11 @@ void HumanController::Process() {
 
   if (actionMode == 2) {
     if (hid->GetButton(actionButton)) {
+      if (gauge_ms == 0) heldSkill = heldSprint = heldSwitch = heldDribble = false;
+      heldSkill |= hid->GetButton(e_ButtonFunction_Special);
+      heldSprint |= hid->GetButton(e_ButtonFunction_Sprint);
+      heldSwitch |= hid->GetButton(e_ButtonFunction_Switch);
+      heldDribble |= hid->GetButton(e_ButtonFunction_Dribble);
       gauge_ms += 10;
       gauge_ms = clamp(gauge_ms, 10, 1000);
       actionBufferTime_ms = 0;
@@ -460,6 +534,34 @@ void HumanController::Process() {
   }
 
   if (hid->GetButton(e_ButtonFunction_Switch) && hasPossession) team->GetController()->ApplyAttackingRun();
+
+  // ruleta: con la Habilidad apretada, las flechas en giro (abajo, derecha, arriba, izquierda, o al revés) piden la ruleta
+  unsigned long now = match->GetActualTime_ms();
+  Vector3 spinInput = hid->GetDirection();
+  if (hid->GetButton(e_ButtonFunction_Special) && spinInput.GetLength() > 0.5f) {
+    int sector = int(std::floor(std::atan2(spinInput.coords[1], spinInput.coords[0]) / (0.5f * pi) + 0.5f)) & 3; // 0 derecha, 1 arriba, 2 izquierda, 3 abajo
+    if (sector != spinSector) {
+      int step = (sector - spinSector) & 3;
+      int sign = step == 1 ? 1 : step == 3 ? -1 : 0;
+      if (spinSector < 0 || sign == 0 || sign != spinSign || now - spinLast_ms > 500) { spinSteps = 0; spinSign = sign; }
+      if (spinSector >= 0 && sign != 0) spinSteps++;
+      spinSector = sector;
+      spinLast_ms = now;
+      if (spinSteps >= 3) { // tres cuartos de vuelta seguidos
+        if (hasPossession) { spinUntil_ms = now + 700; spinSide = spinSign; Log(e_Notice, "HumanController", "habilidad", "ruleta pedida"); }
+        spinSteps = 0;
+      }
+    }
+  } else if (now - spinLast_ms > 500) {
+    spinSector = -1;
+    spinSteps = 0;
+  }
+
+  // puntería de penales / tiros libres (onthepitch/aim.cpp): flechas mueven el aro, la carga del tiro es la potencia
+  Vector3 aimInput = hid->GetDirection();
+  if (aimInput.GetLength() < analogStickDeadzone) aimInput = Vector3(0);
+  float aimPower = actionButton == e_ButtonFunction_Shot || Aim::Ground() ? GetCharge() : 0.0f; // córners y tiros libres lejanos: cualquier pase o tiro
+  Aim::Update(match, CastPlayer(), aimInput, aimPower);
 
 }
 
@@ -484,6 +586,15 @@ void HumanController::Reset() {
   gauge_ms = 0;
   actionButton = e_ButtonFunction_ShortPass;
   actionBufferTime_ms = 0;
+  fakeUntil_ms = 0;
+  fakeSide = 1;
+  spinSector = -1;
+  spinSteps = 0;
+  spinSign = 0;
+  spinSide = 1;
+  spinLast_ms = 0;
+  spinUntil_ms = 0;
+  heldSkill = heldSprint = heldSwitch = heldDribble = false;
 
   lastSwitchTime_ms = -10000;
   lastSwitchTimeDuration_ms = 300;

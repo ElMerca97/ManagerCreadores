@@ -20,6 +20,9 @@
 #include <cmath>
 
 #include "../match.hpp"
+#include "../aim.hpp"
+#include "../intro.hpp"
+#include "../cinematic.hpp"
 #include "../team.hpp"
 
 #include "controller/elizacontroller.hpp"
@@ -351,7 +354,11 @@ void Player::PreparePutBuffers(unsigned long snapshotTime_ms) {
 
   if (GetDebugMode() == e_DebugMode_Off) {
     buf_nameCaptionShowCondition = team->IsHumanControlled(id);
-    if (team->GetHumanGamerCount() == 0) buf_nameCaptionShowCondition = team->GetDesignatedTeamPossessionPlayer() == this;
+    // como el FIFA: el nombre va solo sobre el jugador de la persona (el de la CPU ya sale en su recuadro de abajo).
+    // Sin nadie jugando (desde el banco), solo sobre el que va a la pelota: antes salían los dos y se pisaban
+    if (team->GetHumanGamerCount() == 0) buf_nameCaptionShowCondition = match->GetTeam(1 - team->GetID())->GetHumanGamerCount() == 0 && match->GetDesignatedPossessionPlayer() == this;
+    // en penales / tiros libres no: con la cámara detrás del pateador el nombre se dibujaba sobre la barrera o el arquero
+    if (Aim::Active() || Intro::Active() || Cinematic::Active()) buf_nameCaptionShowCondition = false;
   }
   e_PlayerColor playerColor = team->GetPlayerColor(id);
   switch (playerColor) {
@@ -496,7 +503,7 @@ void Player::SendOff() {
   } else {
     message = "it's all over for " + playerData->GetLastName() + "!";
   }
-  match->SpamMessage(message);
+  (void)message; // sin texto: el cartel de la tarjeta ya lo muestra (menu/ingame/scoreboard.cpp)
 
   Deactivate();
 

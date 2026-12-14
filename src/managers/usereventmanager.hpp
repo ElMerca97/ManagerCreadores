@@ -26,6 +26,7 @@
 
 #include <SDL2/SDL.h>
 #include <map>
+#include <string>
 
 namespace blunted {
 
@@ -58,7 +59,8 @@ namespace blunted {
       bool GetMouseButtonState(int sdlButtonID) const;
       Vector3 GetMouseRelativePos() const;
 
-      int GetJoystickCount() { return SDL_NumJoysticks(); }
+      int GetJoystickCount() const { return joystickCount; }
+      std::string GetJoystickName(int joyID) const { return names[joyID]; }
       bool GetJoyButtonState(int joyID, int sdlJoyButtonID) const;
       void SetJoyButtonState(int joyID, int sdlJoyButtonID, bool newState);
 
@@ -78,7 +80,19 @@ namespace blunted {
 
       bool mousePressed[8];
 
+      // SDL2: los eventos traen el id de instancia del mando, no su posición en la lista; Slot() lo traduce
+      int Slot(SDL_JoystickID instance) const;
+      void OpenDevice(int deviceIndex);
+      void CloseDevice(SDL_JoystickID instance);
+      void ClearSlot(int slot);
+      void PutControllerAxis(int slot);
+      int joystickCount = 0;
       SDL_Joystick *joystick[_JOYSTICK_MAX];
+      SDL_GameController *controller[_JOYSTICK_MAX]; // mandos que SDL reconoce (Xbox, PlayStation, Switch...): botones normalizados
+      SDL_JoystickID instanceID[_JOYSTICK_MAX];
+      std::string names[_JOYSTICK_MAX];
+      float stick[_JOYSTICK_MAX][2], trigger[_JOYSTICK_MAX][2];
+      bool dpad[_JOYSTICK_MAX][4]; // arriba, abajo, izquierda, derecha
       bool joyButtonPressed[_JOYSTICK_MAX][_JOYSTICK_MAXBUTTONS];
       float joyAxis[_JOYSTICK_MAX][_JOYSTICK_MAXAXES];
       float joyAxisCalibration[_JOYSTICK_MAX][_JOYSTICK_MAXAXES][3]; // min, max, rest

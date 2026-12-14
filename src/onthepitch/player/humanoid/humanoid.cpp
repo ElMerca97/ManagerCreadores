@@ -36,6 +36,7 @@
 #include "systems/graphics/graphics_system.hpp"
 
 #include "managers/resourcemanagerpool.hpp"
+#include "../../aim.hpp"
 
 const bool spatialDebugPilons = false;
 const bool movementSmuggleDebugPilons = false;
@@ -528,6 +529,11 @@ void Humanoid::Process() {
           //SetRedDebugPilon(match->GetBall()->Predict(0).Get2D() + touchVec.Get2D() * 0.4f);
         }
 
+        if (Aim::For(CastPlayer()) && Aim::Ground()) { // córner / tiro libre lejano: al círculo, con el efecto elegido
+          touchVec = Aim::ShotVector(CastPlayer(), match->GetBall()->Predict(0), zcurve);
+          bumpyRideBias = 0;
+        }
+
         touchVec = touchVec * (1.0f - bumpyRideBias) + currentBallVec * bumpyRideBias;
         if (player->GetDebug() && bumpyRideBias > 0.01f) printf("bumpyridebias (pass): %f\n", bumpyRideBias);
 
@@ -551,7 +557,7 @@ void Humanoid::Process() {
         Vector3 ballDirection = currentAnim->originatingCommand.touchInfo.desiredDirection;
         Vector3 inputDirection = currentAnim->originatingCommand.touchInfo.inputDirection;
         if (CastPlayer()->GetExternalController()) inputDirection = CastPlayer()->GetExternalController()->GetDirection();
-        Vector3 ballDirectionAltered = AI_GetShotDirection(CastPlayer(), inputDirection, currentAnim->originatingCommand.touchInfo.autoDirectionBias);
+        Vector3 ballDirectionAltered = AI_GetShotDirection(CastPlayer(), inputDirection, currentAnim->originatingCommand.touchInfo.autoDirectionBias, currentAnim->originatingCommand.touchInfo.shotType == 3 ? potentSideScale : 0.9f);
 
         float maxDeviationAngle = 0.1f * pi;
         radian angleDiff = ballDirectionAltered.Get2D().GetAngle2D(ballDirection.Get2D());
@@ -569,6 +575,11 @@ void Humanoid::Process() {
         radian yRot = 0;
         radian zRot = 0;
         Vector3 touchVec = GetShotVector(match, CastPlayer(), nextStartPos, nextStartAngle, nextBodyAngle, CalculateOutgoingMovement(currentAnim->positions), currentAnim, currentAnim->frameNum, spatialState, decayingPositionOffset, xRot, yRot, zRot, currentAnim->originatingCommand.touchInfo.autoDirectionBias);
+        if (Aim::For(CastPlayer())) { // penal / tiro libre con aro: al aro, con el efecto elegido
+          xRot = yRot = 0;
+          touchVec = Aim::ShotVector(CastPlayer(), match->GetBall()->Predict(0), zRot);
+          bumpyRideBias = 0;
+        }
 
         touchVec = touchVec * (1.0f - bumpyRideBias) + currentBallVec * bumpyRideBias;
         if (player->GetDebug() && bumpyRideBias > 0.01f) printf("bumpyridebias (shot): %f\n", bumpyRideBias);
@@ -599,6 +610,10 @@ void Humanoid::Process() {
         bool canRetain = true; // can we grab hold of the ball?
         if (currentAnim->anim->GetVariable("outgoing_retain_state").compare("") == 0) canRetain = false; // not the right anim, hopeless!
         if (match->GetBallRetainer() != 0) canRetain = false; // somebody is already holding the ball :( (dafuq, this should not happen, right?)
+        { // fuera del área no la puede agarrar, aunque haya empezado la estirada adentro
+          Vector3 ballNow = match->GetBall()->Predict(0);
+          if (fabs(ballNow.coords[1]) > penaltyBoxHalfH || ballNow.coords[0] * -team->GetSide() > -pitchHalfW + penaltyBoxDepth) canRetain = false;
+        }
 
         float veloDifficulty = NormalizedClamp((match->GetBall()->GetMovement() - player->GetMovement()).GetLength(), 0.0f, 40.0f);
         float reactionDifficulty = 0.0f;
@@ -742,17 +757,17 @@ void Humanoid::Process() {
                                        currentAnim->rotationSmuggle.end   * endFrameBias;
 
 
-  // ballretainer should not get out of 16 meter box
+  // ballretainer should not get out of the box (medidas de esta cancha, antes las de fútbol 11)
 
   if (match->GetBallRetainer() == player && CastPlayer()->GetFormationEntry().role == e_PlayerRole_GK && (match->IsInSetPiece() == false && match->IsInPlay() == true)) {
-    if (match->GetBall()->Predict(0).coords[1] > 20.05f) {
-      OffsetPosition(Vector3(0, clamp(20.05f - match->GetBall()->Predict(0).coords[1], -0.5f, 0.5f), 0) * 0.3f);
+    if (match->GetBall()->Predict(0).coords[1] > penaltyBoxHalfH) {
+      OffsetPosition(Vector3(0, clamp(penaltyBoxHalfH - match->GetBall()->Predict(0).coords[1], -0.5f, 0.5f), 0) * 0.3f);
     }
-    if (match->GetBall()->Predict(0).coords[1] < -20.05f) {
-      OffsetPosition(Vector3(0, clamp(-20.05f - match->GetBall()->Predict(0).coords[1], -0.5f, 0.5f), 0) * 0.3f);
+    if (match->GetBall()->Predict(0).coords[1] < -penaltyBoxHalfH) {
+      OffsetPosition(Vector3(0, clamp(-penaltyBoxHalfH - match->GetBall()->Predict(0).coords[1], -0.5f, 0.5f), 0) * 0.3f);
     }
-    if (match->GetBall()->Predict(0).coords[0] * -team->GetSide() > -pitchHalfW + 16.4f) {
-      OffsetPosition(Vector3(clamp((-pitchHalfW + 16.4f) - match->GetBall()->Predict(0).coords[0] * -team->GetSide(), -0.5f, 0.5f), 0, 0) * -team->GetSide() * 0.3f);
+    if (match->GetBall()->Predict(0).coords[0] * -team->GetSide() > -pitchHalfW + penaltyBoxDepth) {
+      OffsetPosition(Vector3(clamp((-pitchHalfW + penaltyBoxDepth) - match->GetBall()->Predict(0).coords[0] * -team->GetSide(), -0.5f, 0.5f), 0, 0) * -team->GetSide() * 0.3f);
     }
     if (match->GetBall()->Predict(0).coords[0] * -team->GetSide() < -pitchHalfW + 0.1f) {
       OffsetPosition(Vector3(clamp((-pitchHalfW + 0.1f) - match->GetBall()->Predict(0).coords[0] * -team->GetSide(), -0.5f, 0.5f), 0, 0) * -team->GetSide() * 0.4f);
@@ -1760,6 +1775,7 @@ bool Humanoid::SelectAnim(const PlayerCommand &command, e_InterruptAnim localInt
 
     currentAnim->anim = anims->GetAnim(selectedAnimID);
     currentAnim->id = selectedAnimID;
+    if (command.useSpecialVar1 && command.specialVar1 >= 50) Log(e_Notice, "Humanoid", "habilidad", currentAnim->anim->GetName()); // la anim especial encajó
     currentAnim->functionType = command.desiredFunctionType;//StringToFunctionType(currentAnim->anim->GetVariable("type"));
     currentAnim->frameNum = 0;
     currentAnim->touchFrame = touchFrame_tmp;

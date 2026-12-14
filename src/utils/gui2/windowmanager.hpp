@@ -35,6 +35,8 @@ namespace blunted {
       void Process();
 
       void GetCoordinates(float x_percent, float y_percent, float width_percent, float height_percent, int &x, int &y, int &width, int &height) const;
+      void OnContextResize(); // tras cambiar la resolución: recalcula el área y redibuja todo el GUI a su nuevo tamaño
+      void UpdateEffectiveSize();
       int GetWidthPixels(float percentage);
       int GetHeightPixels(float percentage);
       float GetWidthPercent(int pixels);

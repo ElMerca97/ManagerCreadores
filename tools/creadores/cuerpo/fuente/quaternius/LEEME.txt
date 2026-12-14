@@ -1,0 +1,5 @@
+Cabeza, ojos y cejas del jugador (los usa tools/creadores/cuerpo/cabeza_q.js).
+Origen: "Universal Base Characters" de Quaternius (https://quaternius.itch.io/universal-base-characters), versión Standard.
+Licencia: CC0 (dominio público): uso libre, también comercial, sin atribución obligatoria.
+Archivos tal como vienen en el paquete: Superhero_Male_FullBody.gltf/.bin (carpeta "Godot - UE"),
+T_Superhero_Male_Ligh.png y T_Eye_Brown.png (carpeta "Textures").

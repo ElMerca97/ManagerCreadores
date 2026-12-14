@@ -21,6 +21,8 @@ class Team {
     void Exit();
 
     void InitPlayers(boost::intrusive_ptr<Node> fullbodyNode, std::map<Vector3, Vector3> &colorCoords);
+    // cambio: `in` (del banco) ocupa el puesto de `out` (en la cancha); false si no se puede
+    bool Substitute(Player *out, Player *in);
 
     Match *GetMatch() { return match; }
     TeamAIController *GetController() { return teamController; }
@@ -31,6 +33,9 @@ class Team {
     TeamData *GetTeamData() { return teamData; }
 
     Player *GetPlayer(int playerID);
+    // Ser Leyenda: el humano maneja siempre a este jugador (id del partido); -1 libre
+    void SetLockedPlayer(int playerID) { lockedPlayerID = playerID; }
+    int GetLockedPlayer() const { return lockedPlayerID; }
     PlayerData *GetPlayerData(int playerID);
     FormationEntry GetFormationEntry(int playerID);
     void SetFormationEntry(int playerID, FormationEntry entry);
@@ -40,6 +45,8 @@ class Team {
     int GetActivePlayerCount() const { return activePlayerCount; }
 
     unsigned int GetHumanGamerCount() const { return humanGamers.size(); }
+    const std::vector<HumanGamer*> &GetHumanGamers() const { return humanGamers; }
+    std::string GetShirtNumberText(Player *player); // "" si no tiene; el 100 es el "00"
     void AddHumanGamer(IHIDevice *hid, e_PlayerColor color);
     void DeleteHumanGamers();
     e_PlayerColor GetPlayerColor(int playerID);
@@ -84,8 +91,12 @@ class Team {
     Player *GetGoalie();
 
     void SetKitNumber(int num);
+    // video (túnel): viste a los titulares con la camiseta de otro club (kitUrl como TeamData, sin _kit_0N.png) y sus
+    // dorsales, en orden; con kitUrl vacío vuelven a la propia
+    void Disguise(const std::string &kitUrl, int kitNum, const std::vector<int> &numbers);
 
   protected:
+    int lockedPlayerID = -1;
     int id;
     Match *match;
     TeamData *teamData;
@@ -104,6 +115,8 @@ class Team {
 
     boost::intrusive_ptr<Node> teamNode;
     boost::intrusive_ptr<Node> playerNode;
+    boost::intrusive_ptr<Node> fullbodyNode;          // de InitPlayers, para activar a los que entran de cambio
+    std::map<Vector3, Vector3> *colorCoords = 0;       // es de Match y vive todo el partido
 
     std::vector<HumanGamer*> humanGamers;
 

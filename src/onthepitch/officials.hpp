@@ -21,6 +21,8 @@ class Officials {
     PlayerOfficial *GetReferee() { return referee; }
     PlayerOfficial *GetLinesmanNorth() { return linesmen[0]; }
     PlayerOfficial *GetLinesmanSouth() { return linesmen[1]; }
+    PlayerOfficial *GetManager() { return manager; } // 0 si no es un partido del club del usuario en la carrera
+    const std::vector<PlayerOfficial*> &GetFans() { return fans; } // los hinchas de la presentación (vacío si no hay)
 
     virtual void Process();
     virtual void PreparePutBuffers(unsigned long snapshotTime_ms);
@@ -36,6 +38,12 @@ class Officials {
     PlayerOfficial *referee;
     PlayerOfficial *linesmen[2];
     PlayerData *playerData;
+    PlayerOfficial *manager = 0;
+    PlayerData *managerData = 0;
+    std::vector<PlayerOfficial*> fans;
+    std::vector<PlayerData*> fanData;
+    bool fansUpdating = false; // se mueven y se dibujan sólo mientras la presentación los muestra (y un rato para esconderlos)
+    int fansHideSteps = 0;
 
     boost::intrusive_ptr<Geometry> yellowCard;
     boost::intrusive_ptr<Geometry> redCard;

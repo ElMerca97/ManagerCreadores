@@ -58,6 +58,7 @@ class ElizaController : public PlayerController {
     float _GetPassingOdds(Player *targetPlayer, e_FunctionType passType, const std::vector<PlayerImage> &opponentPlayerImages, float ballVelocityMultiplier = 1.0f);
     float _GetPassingOdds(const Vector3 &target, e_FunctionType passType, const std::vector<PlayerImage> &opponentPlayerImages, float ballVelocityMultiplier = 1.0f);
     void _AddCelebration(std::vector<PlayerCommand> &commandQueue);
+    void _AddSkill(std::vector<PlayerCommand> &commandQueue, size_t ballControlIndex);
 
     Strategy *defenseStrategy;
     Strategy *midfieldStrategy;
@@ -66,6 +67,9 @@ class ElizaController : public PlayerController {
 
     Vector3 lastDesiredDirection;
     float lastDesiredVelocity;
+
+    unsigned long skillUntil_ms = 0, skillNextTry_ms = 0; // skill pedida hasta / próxima vez que se puede intentar
+    int skillSide = 1;
 
 };
 

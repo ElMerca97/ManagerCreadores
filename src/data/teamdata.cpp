@@ -3,6 +3,7 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "teamdata.hpp"
+#include "../lang.hpp"
 
 #include "utils/database.hpp"
 
@@ -177,51 +178,51 @@ TeamData::TeamData(int teamDatabaseID) : databaseID(teamDatabaseID) {
     //printf("value name: %s, value: %f\n", (*iter).first.c_str(), atof((*iter).second.value.c_str()));
 
     if ((*iter).first.compare("position_offense_depth_factor") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "attacking: team depth");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("ataque: profundidad del equipo", "attacking: team depth"));
       tactics.descriptions.Set((*iter).first.c_str(), "how much vertical space the team takes up, during possession");
     }
     else if ((*iter).first.compare("position_defense_depth_factor") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "defending: team depth");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("defensa: profundidad del equipo", "defending: team depth"));
       tactics.descriptions.Set((*iter).first.c_str(), "how much vertical space the team takes up, while defending");
     }
     else if ((*iter).first.compare("position_offense_width_factor") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "attacking: team width");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("ataque: amplitud del equipo", "attacking: team width"));
       tactics.descriptions.Set((*iter).first.c_str(), "horizontal team width during possession");
     }
     else if ((*iter).first.compare("position_defense_width_factor") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "defending: team width");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("defensa: amplitud del equipo", "defending: team width"));
       tactics.descriptions.Set((*iter).first.c_str(), "horizontal team width while defending");
     }
     else if ((*iter).first.compare("position_offense_midfieldfocus") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "attacking: midfield joins attack");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("ataque: el medio se suma al ataque", "attacking: midfield joins attack"));
       tactics.descriptions.Set((*iter).first.c_str(), "lower values: midfield stays back. higher values: midfield joins attack");
     }
     else if ((*iter).first.compare("position_defense_midfieldfocus") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "defending: midfield stays high up");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("defensa: el medio se queda arriba", "defending: midfield stays high up"));
       tactics.descriptions.Set((*iter).first.c_str(), "lower values: midfield stays back. higher values: midfield stays higher up");
     }
     else if ((*iter).first.compare("position_offense_sidefocus_strength") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "attacking: forward drive");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("ataque: empuje hacia adelante", "attacking: forward drive"));
       tactics.descriptions.Set((*iter).first.c_str(), "");
     }
     else if ((*iter).first.compare("position_defense_sidefocus_strength") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "defending: backward drive");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("defensa: repliegue", "defending: backward drive"));
       tactics.descriptions.Set((*iter).first.c_str(), "");
     }
     else if ((*iter).first.compare("position_offense_microfocus_strength") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "attacking: compactness around ball");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("ataque: juntarse cerca del balón", "attacking: compactness around ball"));
       tactics.descriptions.Set((*iter).first.c_str(), "");
     }
     else if ((*iter).first.compare("position_defense_microfocus_strength") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "defending: compactness around ball");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("defensa: juntarse cerca del balón", "defending: compactness around ball"));
       tactics.descriptions.Set((*iter).first.c_str(), "");
     }
     else if ((*iter).first.compare("dribble_offensiveness") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "CPU player on the ball: offensiveness");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("CPU con balón: ofensividad", "CPU player on the ball: offensiveness"));
       tactics.descriptions.Set((*iter).first.c_str(), "higher values mean more forward drive for the CPU player in possession.");
     }
     else if ((*iter).first.compare("dribble_centermagnet") == 0) {
-      tactics.humanReadableNames.Set((*iter).first.c_str(), "CPU player on the ball: prefer center");
+      tactics.humanReadableNames.Set((*iter).first.c_str(), Tr("CPU con balón: preferir el centro", "CPU player on the ball: prefer center"));
       tactics.descriptions.Set((*iter).first.c_str(), "lower values: hug the sidelines more often. higher values: prefer dribbling through the middle of the pitch");
     }
 

@@ -83,11 +83,11 @@ namespace blunted {
 
       const std::set<SDL_Keycode> &GetKeyOnce() const { return keyOnce; }
       bool GetKeyOnce(SDL_Keycode id) const { return keyOnce.count(id); }
-      void SetKeyOnce(SDL_Keycode id) { keyOnce.insert(id); }
+      void SetKeyOnce(SDL_Keycode id) { keyOnce.insert(id); keysymOnce.insert(id); } // keysym*: los lee Gui2EditLine; antes nadie los llenaba y no se podía escribir
       bool GetKeyContinuous(SDL_Keycode id) const { return keyContinuous.count(id); }
-      void SetKeyContinuous(SDL_Keycode id) { keyContinuous.insert(id); }
+      void SetKeyContinuous(SDL_Keycode id) { keyContinuous.insert(id); keysymContinuous.insert(id); }
       bool GetKeyRepeated(SDL_Keycode id) const { return keyRepeated.count(id); }
-      void SetKeyRepeated(SDL_Keycode id) { keyRepeated.insert(id); }
+      void SetKeyRepeated(SDL_Keycode id) { keyRepeated.insert(id); keysymRepeated.insert(id); }
       std::set<SDL_Keycode> &GetKeysymOnce() { return keysymOnce; }
       std::set<SDL_Keycode> &GetKeysymContinuous() { return keysymContinuous; }
       std::set<SDL_Keycode> &GetKeysymRepeated() { return keysymRepeated; }

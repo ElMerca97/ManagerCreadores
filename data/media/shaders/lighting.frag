@@ -14,6 +14,7 @@ uniform mat4 inverseProjectionViewMatrix;
 uniform mat4 lightViewProjectionMatrix;
 
 uniform float contextWidth;
+uniform vec2 uvScale; // resolución dinámica: la parte de los buffers que se dibujó (1,1 = entera)
 uniform float contextHeight;
 uniform float contextX;
 uniform float contextY;
@@ -21,6 +22,7 @@ uniform float contextY;
 //uniform vec2 cameraClip;
 
 uniform bool has_shadow;
+uniform int shadow_samples; // 9 = suave, 1 = calidad baja
 
 uniform vec3 cameraPosition;
 uniform vec3 lightPosition;
@@ -45,7 +47,8 @@ void main(void) {
   texCoord.x /= contextWidth;
   texCoord.y /= contextHeight;
 
-  float depth = texture2D(map_depth, texCoord).x; // non-linear (0 .. 1)
+  vec2 uv = texCoord * uvScale; // texCoord (0..1) sirve para reconstruir la posición; uv para leer los buffers
+  float depth = texture2D(map_depth, uv).x; // non-linear (0 .. 1)
 
   vec3 worldPosition = GetWorldPosition(texCoord, depth);
 
@@ -57,7 +60,7 @@ void main(void) {
 
   vec3 lightDir = normalize(lightPosition - worldPosition.xyz);
 
-  vec4 normalshine = texture2D(map_normal, texCoord);
+  vec4 normalshine = texture2D(map_normal, uv);
   vec3 normal = normalize(normalshine.xyz);
 
   float nDotLD = dot(lightDir, normal);
@@ -80,6 +83,9 @@ void main(void) {
   float falloff = max(0.0, lightRadius - dist) / lightRadius;
   // exp
   falloff = falloff * falloff;
+  // la luz se suma (blend One, One): fuera de su radio aporta 0, y el cielo lo repinta postprocess.frag (depth > 0.999).
+  // Saltear esos píxeles da la misma imagen sin leer el mapa de sombras.
+  if (falloff <= 0.0 || depth > 0.999) discard;
   // (above calculation is highly incorrect but gives a nice mix between exp and linear. see
   // http://tomdalling.com/blog/modern-opengl/07-more-lighting-ambient-specular-attenuation-gamma/ for more info about the correct methods
   // (basically: "1.0 / (1.0 + x ^ 2)" )
@@ -92,7 +98,7 @@ void main(void) {
   vec3 eyeToFrag = worldPosition.xyz - cameraPosition;
   vec3 refl = reflect(normalize(eyeToFrag), normal);
 
-  vec4 base = texture2D(map_albedo, texCoord);
+  vec4 base = texture2D(map_albedo, uv);
 
   float spec = base.w;
   vec3 specularColor = lightColor;// * 0.2f + base.rgb * 0.8f;
@@ -121,9 +127,10 @@ void main(void) {
 
     float offset = -0.0002f;
     vec4 projectedFrag = lightViewProjectionMatrix * vec4(worldPosition, 1.0f);
-    for (int i = 0; i < poisson_size; i++) {
+    int samples = clamp(shadow_samples, 1, poisson_size);
+    for (int i = poisson_size - samples; i < poisson_size; i++) {
       float lightOccluderDist = textureProj(map_shadow, projectedFrag + (vec4(poisson[i], 0, 0) / 1500.0f) + vec4(0, 0, offset, 0));
-      shaded -= (1.0f - lightOccluderDist) * (1.0f / poisson_size);//0.25f;
+      shaded -= (1.0f - lightOccluderDist) * (1.0f / samples);//0.25f;
     }
 
     // nice debug

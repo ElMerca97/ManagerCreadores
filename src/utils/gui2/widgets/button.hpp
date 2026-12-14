@@ -17,6 +17,10 @@
 
 namespace blunted {
 
+  // fondo de los controles con el estilo del inicio (pestañas de menu/mainmenu.cpp, media/menu/ui/tile*.png): azul
+  // oscuro en degradé; elegido (lit 1) más claro y con borde dorado; toggled, con tinte dorado
+  void DrawMenuTile(boost::intrusive_ptr<Image2D> image, int w, int h, float lit, const Vector3 &gold, bool toggled = false);
+
   class Gui2Button : public Gui2View {
 
     public:

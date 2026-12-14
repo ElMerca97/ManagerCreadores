@@ -7,10 +7,22 @@
 #include "../onthepitch/match.hpp"
 
 #include "pagefactory.hpp"
+#include "career.hpp"
+#include "matchbridge.hpp"
+#include "../lang.hpp"
 
 #include "mainmenu.hpp"
+#include "playerpreview.hpp"
+#include "../onthepitch/drill.hpp"
+#include "../onthepitch/goalcard.hpp"
+#include "../onthepitch/team.hpp"
+#include "../onthepitch/ball.hpp"
+#include "../onthepitch/officials.hpp"
+#include "../onthepitch/player/playerofficial.hpp"
+#include "../onthepitch/player/player.hpp"
+#include "../data/playerdata.hpp"
+#include <cmath>
 #include "ingame/ingame.hpp"
-#include "visualoptions.hpp"
 #include "ingame/replaymenu.hpp"
 #include "ingame/phasemenu.hpp"
 #include "ingame/gameover.hpp"
@@ -22,7 +34,17 @@
 #include "framework/scheduler.hpp"
 #include "managers/resourcemanagerpool.hpp"
 
+#include "managers/usereventmanager.hpp"
+#include "managers/environmentmanager.hpp"
+#include <fstream>
+#include <boost/thread/mutex.hpp>
+#include "legend.hpp"
+
+extern boost::mutex creadoresShotMutex; // systems/graphics/rendering/opengl_renderer3d.cpp
+extern std::string creadoresShotPath;
+
 using namespace blunted;
+void SetScriptCamera(const Vector3 &eye, const Vector3 &look, float fov); // match.cpp: cámara fija para las fotos de los guiones
 
 void SetActiveController(int side, bool keyboard) {
   bool keyboardActive = true;
@@ -72,11 +94,12 @@ MenuTask::MenuTask(float aspectRatio, float margin, TTF_Font *defaultFont, TTF_F
   // huisstijl:
   // blauw: 0, 100, 220
   // orange: 240, 100, 0
-  style->SetColor(e_DecorationType_Dark1, Vector3(20, 35, 55));
-  style->SetColor(e_DecorationType_Dark2, Vector3(60, 35, 20));
-  style->SetColor(e_DecorationType_Bright1, Vector3(150, 180, 220));
-  style->SetColor(e_DecorationType_Bright2, Vector3(240, 150, 100));
-  style->SetColor(e_DecorationType_Toggled, Vector3(240, 60, 60));
+  // paleta de ManagerCreadores_Final (scripts/ui/UITheme.gd): fondo, texto apagado, texto, oro, oro oscuro
+  style->SetColor(e_DecorationType_Dark1, Vector3(10, 11, 15));
+  style->SetColor(e_DecorationType_Dark2, Vector3(102, 109, 122));
+  style->SetColor(e_DecorationType_Bright1, Vector3(244, 245, 247));
+  style->SetColor(e_DecorationType_Bright2, Vector3(212, 167, 58));
+  style->SetColor(e_DecorationType_Toggled, Vector3(125, 95, 28));
 
   windowManager->SetTimeStep_ms(10);
 
@@ -134,9 +157,116 @@ MenuTask::~MenuTask() {
   if (Verbose()) printf("done\n");
 }
 
+// Modo guion para probar sin nadie delante: CREADORES_SCRIPT=<archivo>, una orden por línea:
+//   wait <ms> · key <tecla SDL: Return, Escape, Down, F2, 3...> · down/up <tecla> · type <texto> · shot <ruta.bmp> · log <texto> · quit
+//   girar <grados|libre> · kit <0|1|2> (vista previa del editor) · drill <0 penales|1 tiros libres|2 córners> (antes de empezar el partido)
+// Las teclas entran como si se pulsaran (aunque la ventana no tenga el foco) y las capturas salen del propio render.
+namespace {
+  struct Script {
+    std::vector<std::string> lines;
+    size_t next = 0;
+    unsigned long waitUntil = 0;
+    unsigned long cardUntil = 0; // esperarcarta: hasta que salga la carta del gol o se acabe el plazo
+    SDL_Keycode held = 0;
+    bool loaded = false;
+  } script;
+
+  void ScriptKey(SDL_Keycode key, bool down) {
+    SDL_Event e;
+    memset(&e, 0, sizeof(e));
+    e.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    e.key.keysym.sym = key;
+    UserEventManager::GetInstance().InputSDLEvent(e);
+  }
+
+  void RunScript() {
+    if (!script.loaded) {
+      script.loaded = true;
+      const char *path = getenv("CREADORES_SCRIPT");
+      if (!path) return;
+      std::ifstream f(path);
+      for (std::string line; std::getline(f, line);) if (!line.empty() && line[0] != '#') script.lines.push_back(line);
+      Log(e_Notice, "script", "load", std::string(path) + ": " + int_to_str(script.lines.size()) + " órdenes");
+    }
+    unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
+    if (now < script.waitUntil) return;
+    if (script.cardUntil) { if (now < script.cardUntil && !GoalCard::Showing()) return; script.cardUntil = 0; }
+    if (script.held) { ScriptKey(script.held, false); script.held = 0; script.waitUntil = now + 150; return; } // soltar y dejar un respiro
+    if (script.next >= script.lines.size()) return;
+    std::string line = script.lines[script.next++];
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+    size_t space = line.find(' ');
+    std::string cmd = line.substr(0, space), arg = space == std::string::npos ? "" : line.substr(space + 1);
+    if (cmd == "wait") script.waitUntil = now + atoi(arg.c_str());
+    else if (cmd == "vista2d") { void BenchPanelToggle2D(); BenchPanelToggle2D(); } // menu/gameplan.cpp
+    else if (cmd == "esperarcarta") script.cardUntil = now + atoi(arg.c_str()); // esperarcarta <ms máx>
+    else if (cmd == "key") {
+      SDL_Keycode key = SDL_GetKeyFromName(arg.c_str());
+      if (key == SDLK_UNKNOWN) { Log(e_Warning, "script", "key", "tecla desconocida: " + arg); return; }
+      ScriptKey(key, true); script.held = key; script.waitUntil = now + 120; // sostenida unos fotogramas para que el menú la vea
+    } else if (cmd == "down" || cmd == "up") { // mantener una tecla (carga del tiro): down d · wait 600 · up d
+      SDL_Keycode key = SDL_GetKeyFromName(arg.c_str());
+      if (key != SDLK_UNKNOWN) ScriptKey(key, cmd == "down");
+    } else if (cmd == "type") {
+      // una letra por vuelta: se reinyecta como "key" para cada carácter
+      std::vector<std::string> keys;
+      for (char c : arg) keys.push_back(c == ' ' ? "key Space" : std::string("key ") + c);
+      script.lines.insert(script.lines.begin() + script.next, keys.begin(), keys.end());
+    } else if (cmd == "shot") {
+      creadoresShotMutex.lock(); creadoresShotPath = arg; creadoresShotMutex.unlock();
+      script.waitUntil = now + 300;
+    } else if (cmd == "girar") PlayerPreview::fixedSpinDeg = arg == "libre" ? NAN : (float)atof(arg.c_str());
+    else if (cmd == "kit") PlayerPreview::forcedKit = atoi(arg.c_str());
+    else if (cmd == "acercar") PlayerPreview::closeUpMeters = (float)atof(arg.c_str());
+    else if (cmd == "camara") { // camara ojo_x ojo_y ojo_z mira_x mira_y mira_z fov (fov 0: la cámara normal)
+      float v[7] = { 0 };
+      sscanf(arg.c_str(), "%f %f %f %f %f %f %f", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6);
+      SetScriptCamera(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]), v[6]);
+    }
+    else if (cmd == "drill") Drill::Start((Drill::Kind)atoi(arg.c_str()));
+    else if (cmd == "golcarta" && GetGameTask()->GetMatch()) { // golcarta <0|1>: la carta 3D del gol de un jugador de ese equipo, sin esperar un gol
+      Match *m = GetGameTask()->GetMatch();
+      std::vector<Player*> players;
+      m->GetTeam(atoi(arg.c_str()) & 1)->GetActivePlayers(players);
+      if (!players.empty()) { GoalCard::Scored(players.back()->GetPlayerData()->GetDatabaseID(), atoi(arg.c_str()) & 1); GoalCard::Kickoff(m); }
+    }
+    else if (cmd == "golforzado" && GetGameTask()->GetMatch()) { // golforzado <0|1>: gol de su último jugador activo (prueba de la selfie del hat-trick)
+      Match *m = GetGameTask()->GetMatch();
+      int t = atoi(arg.c_str()) & 1;
+      if (arg.compare(0, 2, "dt") == 0 && m->GetOfficials()->GetManager()) t = m->GetOfficials()->GetManager()->GetTeamIndex(); // el equipo del DT (carrera)
+      int cap = arg.size() > 3 ? atoi(arg.c_str() + 3) : 99; // "dt 3": no pasar de 3 goles (se puede repetir la orden hasta que entre)
+      std::vector<Player*> players;
+      m->GetTeam(t)->GetActivePlayers(players);
+      if (!players.empty() && m->IsInPlay() && m->GetScore(t) < cap) {
+        float side = m->GetTeam(1 - t)->GetSide();
+        m->GetTeam(t)->SetLastTouchPlayer(players.back());
+        m->GetBall()->SetPosition(Vector3(side * (pitchHalfW - 0.4f), 0, 0.5f));
+        m->GetBall()->SetMomentum(Vector3(side * 20.0f, 0, 0));
+      }
+    }
+    else if (cmd == "cartel" && GetGameTask()->GetMatch()) { // cartel <0|1>[r]: el cartel de tarjeta de un jugador de ese equipo (amarilla, o roja con r)
+      Match *m = GetGameTask()->GetMatch();
+      int t = atoi(arg.c_str()) & 1;
+      std::vector<Player*> players;
+      m->GetTeam(t)->GetActivePlayers(players);
+      void ShowFoulCard(int, int, bool);
+      if (!players.empty()) ShowFoulCard(players.front()->GetPlayerData()->GetDatabaseID(), m->GetTeam(t)->GetSide(), arg.find('r') != std::string::npos);
+    }
+    else if (cmd == "simular") { // simular N fechas de la carrera abierta (la pantalla se actualiza al volver a ella)
+      for (int i = atoi(arg.c_str()); i > 0 && Career::IsActive() && !Career::SeasonOver(); i--) Career::SimulateMatchday();
+    }
+    else if (cmd == "temporada" && Career::IsActive()) Career::NewSeason();
+    else if (cmd == "log") Log(e_Notice, "script", "log", arg);
+    else if (cmd == "quit") EnvironmentManager::GetInstance().SignalQuit();
+    else Log(e_Warning, "script", "run", "orden desconocida: " + line);
+  }
+}
+
 void MenuTask::ProcessPhase() {
 
   Gui2Task::ProcessPhase();
+  RunScript();
+  SyncGamepads();
 
   if (menuAction == e_MenuAction_Menu) {
 
@@ -146,7 +276,26 @@ void MenuTask::ProcessPhase() {
     GetGameTask()->Action(e_GameTaskMessage_StartMenuScene);
 
     Properties properties;
-    if (!QuickStart()) {
+    if (MatchBridge::Active()) {
+      // modo partido (lo abre ManagerCreadores_Final): directo a la carga; al volver, el partido ya terminó o se abandonó
+      if (MatchBridge::StartIfPending()) {
+        windowManager->GetPageFactory()->CreatePage((int)e_PageID_LoadingMatch, properties, 0);
+      } else {
+        QuitGame();
+      }
+    } else if (Legend::IsActive()) {
+      // Ser Leyenda: a la pantalla de la leyenda; si el partido se abandonó, no cuenta
+      Legend::CancelMatch();
+      windowManager->GetPageFactory()->CreatePage((int)e_PageID_Legend, properties, 0);
+    } else if (Career::IsActive()) {
+      // volver al centro de mando; si el partido se abandonó antes del final, no cuenta
+      Career::CancelUserMatch();
+      windowManager->GetPageFactory()->CreatePage((int)e_PageID_Career, properties, 0);
+    } else if (!LanguageChosen()) {
+      // primera vez: elegir idioma antes del menú
+      properties.SetBool("firstrun", true);
+      windowManager->GetPageFactory()->CreatePage((int)e_PageID_Language, properties, 0);
+    } else if (!QuickStart()) {
       if (!IsReleaseVersion()) {
         windowManager->GetPageFactory()->CreatePage((int)e_PageID_MainMenu, properties, 0);
       } else {

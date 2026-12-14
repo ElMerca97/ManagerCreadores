@@ -20,6 +20,7 @@ namespace blunted {
       virtual ~Database();
 
       bool Load(const std::string &filename);
+      void AddNicknameColumn();
       DatabaseResult *Query(const std::string &query);
 
     protected:

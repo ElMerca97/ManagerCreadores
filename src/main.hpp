@@ -67,6 +67,7 @@ void GetDebugOverlayCoord(Match *match, const Vector3 &worldPos, int &x, int &y)
 int PredictFrameTimeToGo_ms(int frameCount);
 
 const std::vector<IHIDevice*> &GetControllers();
+void SyncGamepads();
 
 // VK: TODO Process MinGW correctly (see main.cpp for hints)
 #ifndef WIN32

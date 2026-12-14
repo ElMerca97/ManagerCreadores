@@ -21,10 +21,12 @@ uniform float contextX;
 uniform float contextY;
 
 uniform vec2 cameraClip;
+uniform vec2 uvScale; // resolución dinámica: la parte de los buffers que se dibujó (1,1 = entera)
 
 const int SSAO_kernelSize = 32; // don't make larger than this: 32 is hardcoded in source, so no more sample positions exist
 //uniform int SSAO_kernelSize; // won't work until glsl 4.3 or so.
 uniform vec3 SSAO_kernel[SSAO_kernelSize];
+uniform int SSAO_samples; // 0 = SSAO desactivado (calidad baja)
 
 out vec4 stdout0;
 out vec4 stdout1;
@@ -47,61 +49,6 @@ vec3 ContrastSaturationBrightness(vec3 color, float brt, float con, float sat) {
   return conColor;
 }
 
-float GetEdge(vec2 pos) {
-  vec2 offsets[9];
-  offsets[0] = vec2(0.0, 0.0);
-  offsets[1] = vec2(-1.0 / (contextWidth * 0.001), -1.0 / (contextHeight * 0.001)); // round the clock ;)
-  offsets[2] = vec2(0.0, -1.0 / (contextHeight * 0.001));
-  offsets[3] = vec2(1.0 / (contextWidth * 0.001), -1.0 / (contextHeight * 0.001));
-  offsets[4] = vec2(1.0 / (contextWidth * 0.001), 0.0);
-  offsets[5] = vec2(1.0 / (contextWidth * 0.001), 1.0 / (contextHeight * 0.001));
-  offsets[6] = vec2(0.0, 1.0 / (contextHeight * 0.001));
-  offsets[7] = vec2(-1.0 / (contextWidth * 0.001), 1.0 / (contextHeight * 0.001));
-  offsets[8] = vec2(-1.0 / (contextWidth * 0.001), 0.0);
-
-  float depths[9];
-  vec3 normals[9];
-  for (int i = 0; i < 9; i++) {
-    float depth = texture2D(map_depth, pos + offsets[i] * 0.001).x;
-    depths[i] = cameraClip.y / (depth - cameraClip.x);
-    normals[i] = texture2D(map_normal, pos + offsets[i] * 0.001).xyz;
-  }
-
-  vec4 deltas1;
-  vec4 deltas2;
-  deltas1.x = depths[1];
-  deltas1.y = depths[2];
-  deltas1.z = depths[3];
-  deltas1.w = depths[4];
-  deltas2.x = depths[5];
-  deltas2.y = depths[6];
-  deltas2.z = depths[7];
-  deltas2.w = depths[8];
-
-  deltas1 = abs(deltas1 - depths[0]);
-  deltas2 = abs(depths[0] - deltas2);
-
-  vec4 minDeltas = max(min(deltas1, deltas2), 0.00001);
-  vec4 maxDeltas = max(deltas1, deltas2);
-
-  vec4 depthResults = step(minDeltas * 35.0, maxDeltas);
-
-  deltas1.x = dot(normals[1], normals[0]);
-  deltas1.y = dot(normals[2], normals[0]);
-  deltas1.z = dot(normals[3], normals[0]);
-  deltas1.w = dot(normals[4], normals[0]);
-  deltas2.x = dot(normals[5], normals[0]);
-  deltas2.y = dot(normals[6], normals[0]);
-  deltas2.z = dot(normals[7], normals[0]);
-  deltas2.w = dot(normals[8], normals[0]);
-  deltas1 = abs(deltas1 - deltas2);
-
-  vec4 normalResults = step(0.5, deltas1);
-  vec4 results = max(normalResults, depthResults);
-
-  return (results.x + results.y + results.z + results.w) * 0.25;
-}
-
 vec3 GetWorldPosition(vec2 texCoord, float depth) {
   vec4 projectedPos = vec4(texCoord.x * 2 - 1, texCoord.y * 2 - 1, depth * 2 - 1, 1.0f);
   vec4 worldPosition = inverseProjectionViewMatrix * projectedPos;
@@ -117,18 +64,20 @@ void main(void) {
   texCoord.x /= contextWidth;
   texCoord.y /= contextHeight;
 
-  float depth = texture2D(map_depth, texCoord).x;
+  vec2 uv = texCoord * uvScale; // texCoord (0..1) sirve para reconstruir la posición; uv para leer los buffers
+  float depth = texture2D(map_depth, uv).x;
 
   vec3 worldPosition = GetWorldPosition(texCoord, depth);
 
-  vec3 base = texture2D(map_albedo, texCoord).xyz;
+  vec3 base = texture2D(map_albedo, uv).xyz;
 
-  float brightness = 0.15f;//0.25f;
-
-  // blueish tint + brightness
+  // luz de cielo: lo que mira arriba recibe el cielo (azulado) y lo que mira abajo el rebote del pasto, más tenue;
+  // a media altura queda como antes (0.15 con tinte azul). Le da volumen a lo que está a la sombra.
+  vec3 normal = texture2D(map_normal, uv).xyz;
+  float up = clamp(normal.z * 0.5 + 0.5, 0.0, 1.0);
+  vec3 ambient = mix(vec3(0.11, 0.12, 0.12), vec3(0.16, 0.18, 0.22), up);
   vec3 baseDesaturated = vec3((base.r + base.g + base.b) / 3);
-  base = baseDesaturated * 0.7 + base * 0.3;
-  base *= vec3(0.9f, 1.0f, 1.2f) * brightness;
+  base = mix(baseDesaturated, base, 0.45) * ambient; // antes 0.3: las sombras conservan algo más de color
 
   // screen space ambient occlusion
   // normal-oriented hemisphere method, (c) john chapman
@@ -137,8 +86,9 @@ void main(void) {
   vec2 noiseScale = vec2(contextWidth / 4.0f, contextHeight / 4.0f);
   float SSAO_radius = 0.18f;//0.12f;
 
-  vec3 normal = texture2D(map_normal, texCoord).xyz;
-  float SSAO = 0.0;
+  float SSAO = 1.0;
+  if (SSAO_samples > 0 && depth < 0.999) { // el cielo no tiene oclusión: se ahorra todo el bucle
+  SSAO = 0.0;
 
   vec3 viewPosition = vec3(viewMatrix * vec4(worldPosition, 1.0f));
   vec3 viewNormal = vec3(viewMatrix * vec4(normal, 0.0f));
@@ -148,7 +98,7 @@ void main(void) {
   vec3 bitangent = cross(viewNormal, tangent);
   mat3 tbn = mat3(tangent, bitangent, viewNormal);
 
-  for (int i = 0; i < SSAO_kernelSize; ++i) {
+  for (int i = 0; i < SSAO_samples; ++i) { // las primeras muestras del kernel ya están bien repartidas (best-candidate)
 
     // get sample position in viewspace coords
     vec3 sample = tbn * SSAO_kernel[i];
@@ -161,7 +111,7 @@ void main(void) {
     offset.xy /= offset.w;
     offset.xy = offset.xy * 0.5f + 0.5f;
 
-    float sampleDepth = texture(map_depth, offset.xy).x;
+    float sampleDepth = texture(map_depth, offset.xy * uvScale).x;
     // convert from non-linear [0..1] to linear [near .. far]
     sampleDepth = cameraClip.y / (sampleDepth - cameraClip.x);
 
@@ -173,24 +123,25 @@ void main(void) {
 
     SSAO += rangeCheckFalloff * rangeCheckInside;
   }
-  SSAO /= SSAO_kernelSize * 1.0f;
+  SSAO /= float(SSAO_samples);
   SSAO = 1.0f - SSAO;
   //SSAO = SSAO * 2.0f - 1.0f; // exaggerate effect
   SSAO = SSAO * 1.5f - 0.5f; // exaggerate effect
   //SSAO *= SSAO; // exaggerate effect
   SSAO = clamp(SSAO, 0.0f, 1.0f);
+  }
   //SSAO = 1; //disable
 
 
   // self-illumination
 
-  vec4 aux = texture2D(map_aux, texCoord.st);
+  vec4 aux = texture2D(map_aux, uv);
   float self_illumination = aux.w;
 
   vec3 fragColor = vec3(clamp(base * (1.0 + self_illumination), 0.0, 1.0));
 
   //stdout0 = vec4(vec3(depth / 2.0f), 1.0);
   stdout0 = vec4(fragColor * SSAO, 1.0);
-  stdout1.r = GetEdge(texCoord); // AA
+  stdout1.r = 0.0; // el antialiasing ahora es FXAA en postprocess.frag (GetEdge leía 18 texeles por píxel)
   stdout1.g = SSAO;
 }

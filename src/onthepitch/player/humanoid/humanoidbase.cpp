@@ -6,6 +6,7 @@
 #include "humanoid.hpp"
 
 #include "humanoid_utils.hpp"
+#include "cara.hpp"
 
 #include "../playerbase.hpp"
 #include "../../match.hpp"
@@ -107,6 +108,8 @@ HumanoidBase::HumanoidBase(PlayerBase *player, Match *match, boost::intrusive_pt
 
   boost::intrusive_ptr < Resource<Surface> > skin;
   skin = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch("media/objects/players/textures/skin0" + int_to_str(player->GetPlayerData()->GetSkinColor()) + ".png", true, true);
+  PlayerData *pd = player->GetPlayerData();
+  boost::intrusive_ptr < Resource<Surface> > face = Cara::Texture(pd->GetSkinColor(), pd->GetFace(PlayerData::faceEyes), pd->GetFace(PlayerData::faceEyeColor), pd->GetFace(PlayerData::faceLips));
 
   boost::intrusive_ptr<Node> bla2(new Node(*fullbodySourceNode.get(), int_to_str(player->GetID()), GetScene3D()));
   fullbodyNode = bla2;
@@ -120,6 +123,22 @@ HumanoidBase::HumanoidBase(PlayerBase *player, Match *match, boost::intrusive_pt
     if (tmesh.at(i).material.diffuseTexture != boost::intrusive_ptr< Resource<Surface> >()) {
       if (tmesh.at(i).material.diffuseTexture->GetIdentString() == "skin.jpg") {
         tmesh.at(i).material.diffuseTexture = skin;
+        tmesh.at(i).material.specular_amount = 0.002f;
+        tmesh.at(i).material.shininess = 0.2f;
+      } else if (tmesh.at(i).material.diffuseTexture->GetIdentString() == "qeye.png") { // cabeza de Quaternius: ojos del color del jugador
+        eyeSubgeom = i;
+        tmesh.at(i).material.diffuseTexture = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch("media/objects/players/textures/qeye0" + int_to_str(pd->GetFace(PlayerData::faceEyeColor) + 1) + ".png", true, true);
+        tmesh.at(i).material.specular_amount = 0.01f;
+        tmesh.at(i).material.shininess = 0.4f;
+      } else if (tmesh.at(i).material.diffuseTexture->GetIdentString() == "qhead.png") { // cabeza de Quaternius: un atlas por tono de piel
+        headSubgeom = i;
+        const Cara::Scan *scan = Cara::FindScan(pd->GetFirstName(), pd->GetLastName());
+        tmesh.at(i).material.diffuseTexture = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch(scan ? scan->texture : "media/objects/players/textures/qhead0" + int_to_str(pd->GetSkinColor()) + ".png", true, true);
+        tmesh.at(i).material.specular_amount = 0.002f;
+        tmesh.at(i).material.shininess = 0.2f;
+      } else if (tmesh.at(i).material.diffuseTexture->GetIdentString() == "face.png" || tmesh.at(i).material.diffuseTexture->GetIdentString() == "nose.png") {
+        if (tmesh.at(i).material.diffuseTexture->GetIdentString() == "nose.png") noseSubgeom = i;
+        tmesh.at(i).material.diffuseTexture = face;
         tmesh.at(i).material.specular_amount = 0.002f;
         tmesh.at(i).material.shininess = 0.2f;
       }
@@ -338,6 +357,14 @@ void HumanoidBase::PrepareFullbodyModel(std::map<Vector3, Vector3> &colorCoords)
       }
 
       weightedVerticesVec.at(subgeom).push_back(weightedVertex);
+    }
+
+    // la nariz del jugador, ya con los pesos tomados (se buscan por la posición original del vértice)
+    if ((int)subgeom == noseSubgeom) Cara::ShapeNose(uniqueMesh.data, uniqueElementOffset / 3, player->GetPlayerData()->GetFace(PlayerData::faceNose));
+    if ((int)subgeom == headSubgeom || (int)subgeom == eyeSubgeom) {
+      PlayerData *pd = player->GetPlayerData();
+      if (const Cara::Scan *scan = Cara::FindScan(pd->GetFirstName(), pd->GetLastName())) { if ((int)subgeom == headSubgeom) Cara::ShapeScan(uniqueMesh.data, uniqueElementOffset / 3, *scan); } // los ojos quedan como vienen
+      else Cara::ShapeHead(uniqueMesh.data, uniqueElementOffset / 3, pd->GetFace(PlayerData::faceEyes), pd->GetFace(PlayerData::faceNose), pd->GetFace(PlayerData::faceLips), (int)subgeom == eyeSubgeom);
     }
 
     uniqueFullbodyMesh.push_back(uniqueMesh);

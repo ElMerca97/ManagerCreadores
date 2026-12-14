@@ -66,34 +66,32 @@ namespace blunted {
     int x_margin = int(round(x_ratio * 0.5));
     int y_margin = int(round(y_ratio * 0.5));
 
-    int alpha = 0;
-    Vector3 color1;
-    if (IsFocussed()) {
-      alpha = 200;
-
-      color1 = windowManager->GetStyle()->GetColor(e_DecorationType_Bright2);
-      if (toggleable && toggled) color1 = windowManager->GetStyle()->GetColor(e_DecorationType_Toggled);
-
-    } else {
-      alpha = int(floor(200 - (fadeOut_ms / (float)fadeOutTime_ms * 100)));
-      float bias = fadeOut_ms / (float)fadeOutTime_ms;
-
-      Vector3 dark1 = windowManager->GetStyle()->GetColor(e_DecorationType_Dark1);
-      if (toggleable && toggled) dark1 = windowManager->GetStyle()->GetColor(e_DecorationType_Toggled);
-
-      Vector3 selectedColor = windowManager->GetStyle()->GetColor(e_DecorationType_Bright2);
-      if (toggleable && toggled) selectedColor = windowManager->GetStyle()->GetColor(e_DecorationType_Toggled);
-
-      color1 = selectedColor * (1 - bias) + dark1 * bias;
-    }
-    Vector3 color2 = color;
-    if (!active) {
-      color2 = windowManager->GetStyle()->GetColor(e_DecorationType_Dark2);
-    }
-    image->DrawRectangle(0, 0, w, h, color2, alpha);
-    image->DrawRectangle(x_margin, 0, w - x_margin * 2, h, color1, alpha);
+    // estilo del inicio: azul oscuro; enfocado, más claro con borde y letra dorados
+    Vector3 gold = windowManager->GetStyle()->GetColor(e_DecorationType_Bright2);
+    float bias = IsFocussed() ? 0.0f : std::min(fadeOut_ms / (float)fadeOutTime_ms, 1.0f);
+    DrawMenuTile(image, w, h, 1 - bias, gold, toggleable && toggled);
+    captionView->SetColor(!active ? windowManager->GetStyle()->GetColor(e_DecorationType_Dark2) : (bias < 0.5f && !(toggleable && toggled) ? gold : color)); // sobre el dorado, letra clara
+    captionView->SetOutlineColor(windowManager->GetStyle()->GetColor(e_DecorationType_Dark1));
 
     image->OnChange();
+  }
+
+  void DrawMenuTile(boost::intrusive_ptr<Image2D> image, int w, int h, float lit, const Vector3 &gold, bool toggled) {
+    const Vector3 restTop(30, 37, 56), restBottom(9, 11, 17), litTop(52, 64, 98), litBottom(13, 16, 26), toggledTop(96, 76, 26), toggledBottom(46, 36, 12);
+    // elegido y con el foco: sigue dorado (más claro), así lo que se eligió se distingue aunque el cursor esté encima
+    const Vector3 toggledLitTop(150, 118, 40), toggledLitBottom(70, 55, 18);
+    Vector3 top = toggled ? toggledTop * (1 - lit) + toggledLitTop * lit : restTop * (1 - lit) + litTop * lit;
+    Vector3 bottom = toggled ? toggledBottom * (1 - lit) + toggledLitBottom * lit : restBottom * (1 - lit) + litBottom * lit;
+    for (int y = 0; y < h; y++) {
+      float u = h > 1 ? y / (float)(h - 1) : 0;
+      image->DrawRectangle(0, y, w, 1, top * (1 - u) + bottom * u, 238);
+    }
+    int b = lit > 0.5f ? std::max(2, std::min(4, h / 14)) : 1;
+    Vector3 edge = lit > 0.5f ? gold : (toggled ? gold * 0.7f : Vector3(42, 47, 60));
+    image->DrawRectangle(0, 0, w, b, edge, 255);
+    image->DrawRectangle(0, h - b, w, b, edge, 255);
+    image->DrawRectangle(0, 0, b, h, edge, 255);
+    image->DrawRectangle(w - b, 0, b, h, edge, 255);
   }
 
   void Gui2Button::ProcessWindowingEvent(WindowingEvent *event) {

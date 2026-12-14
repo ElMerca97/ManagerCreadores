@@ -8,6 +8,8 @@
 
 #include "../../match.hpp"
 #include "../playerofficial.hpp"
+#include "../../intro.hpp"
+#include "../../goalcard.hpp"
 
 #include "../../../main.hpp"
 
@@ -138,6 +140,46 @@ void RefereeController::RequestCommand(PlayerCommandQueue &commandQueue) {
         command.desiredVelocityFloat = RangeVelocity((desiredPosition - CastPlayer()->GetPosition()).GetLength() * distanceToVelocityMultiplier);
         command.desiredLookAt = Vector3(desiredPosition.coords[0], 0, 0);
 
+        commandQueue.push_back(command);
+      }
+      break;
+
+    case e_OfficialType_Manager:
+    case e_OfficialType_Fan:
+      if (CastPlayer()->GetOfficialType() == e_OfficialType_Manager && Selfie::ManagerCommand(CastPlayer(), commandQueue)) break; // hat-trick: saca el teléfono (goalcard.cpp)
+      { // el técnico: en la presentación lo mueve la intro; después, parado en el banco siguiendo un poco la pelota. Los hinchas, la intro.
+        int team = CastPlayer()->GetTeamIndex();
+        Vector3 ball = match->GetBall()->Predict(0).Get2D();
+        Vector3 target = Intro::BenchSpot(team) + Vector3(clamp(ball.coords[0] * 0.08f, -2.0f, 2.0f), 0, 0), lookAt = ball;
+        float speed = walkVelocity;
+        if (CastPlayer()->GetOfficialType() == e_OfficialType_Fan) {
+          target = CastPlayer()->GetPosition().Get2D(); lookAt = target + Vector3(0, 1, 0);
+          if (Intro::FanTarget(CastPlayer(), target, lookAt, speed)) { // caminando: la anim propia (tools/creadores/cuerpo/caminar.js); si no entra, el trote que sigue
+            PlayerCommand walk;
+            walk.desiredFunctionType = e_FunctionType_Special;
+            walk.useSpecialVar1 = true;
+            walk.specialVar1 = 70;
+            walk.useDesiredMovement = false;
+            walk.useDesiredLookAt = false;
+            commandQueue.push_back(walk);
+          }
+        }
+        else Intro::ManagerTarget(team, target, lookAt, speed);
+        Vector3 position = CastPlayer()->GetPosition().Get2D(), toTarget = target - position;
+        float distance = toTarget.GetLength();
+        Vector3 facing = (lookAt - position).GetNormalized(Vector3(0, -1, 0));
+        PlayerCommand command;
+        command.desiredFunctionType = e_FunctionType_Movement;
+        command.useDesiredMovement = true;
+        command.useDesiredLookAt = true;
+        if (distance > 0.4f) {
+          command.desiredDirection = toTarget.GetNormalized(facing);
+          command.desiredVelocityFloat = distance > 2.0f ? speed : dribbleVelocity;
+        } else {
+          command.desiredDirection = facing;
+          command.desiredVelocityFloat = idleVelocity;
+        }
+        command.desiredLookAt = distance > 0.4f ? position + command.desiredDirection * 10.0f : lookAt;
         commandQueue.push_back(command);
       }
       break;

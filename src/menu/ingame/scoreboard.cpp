@@ -9,122 +9,188 @@
 #include <SDL2/SDL.h>
 
 #include "../../onthepitch/match.hpp"
+#include "../widgets/playercard.hpp"
+#include "lang.hpp"
 
 using namespace blunted;
 
-Gui2ScoreBoard::Gui2ScoreBoard(Gui2WindowManager *windowManager, Match *match) : Gui2View(windowManager, "scoreboard", 2, 2, 96, 4), match(match) {
-  x_percent = 2;
-  y_percent = 2;
-  width_percent = 96;
-  height_percent = 4;
+// Cartel de tarjeta: la carta del jugador amonestado/expulsado y la tarjeta, arriba, del lado de la cancha de su equipo.
+// Vive con el marcador (uno por partido); lo piden el árbitro (ShowFoulCard) y Match::Put (FoulCardTick, para ocultarlo).
+namespace {
+  class SurfaceImage : public Gui2Image {
+    public:
+      SurfaceImage(Gui2WindowManager *wm, const std::string &name, float x, float y, float w, float h) : Gui2Image(wm, name, x, y, w, h) {}
+      void SetSurface(SDL_Surface *s) { // se queda con la superficie
+        imageSource = windowManager->CreateImage2D(name + "source", s->w, s->h, false);
+        boost::intrusive_ptr < Resource<Surface> > res = imageSource->GetImage();
+        res->resourceMutex.lock();
+        res->GetResource()->SetData(s);
+        res->resourceMutex.unlock();
+        Redraw();
+      }
+  };
 
-  Vector3 textColor = 255;
-  Vector3 textOutlineColor = 0;
+  class OverlayPanel : public Gui2View { // por encima de la vista 2D del banco, como el marcador
+    public:
+      OverlayPanel(Gui2WindowManager *wm, const std::string &name, float x, float y, float w, float h) : Gui2View(wm, name, x, y, w, h) { isOverlay = true; }
+  };
+
+  Gui2View *cardPanel = 0;
+  SurfaceImage *cardImage = 0;
+  Gui2Image *cardColor[2] = { 0, 0 };
+  Gui2Caption *cardName = 0, *cardText = 0;
+  unsigned int cardHideAt = 0, flashHideAt = 0;
+  Gui2View *flash = 0;
+  float cardPanelW = 0;
+  const float cardPanelH = 21;
+}
+
+void ShowFoulCard(int playerDatabaseID, int teamSide, bool red) {
+  if (!cardPanel) return;
+  SDL_Surface *s = RenderCardSurface(playerDatabaseID);
+  if (!s) return;
+  cardImage->SetSurface(s);
+  CardStats stats = ReadCardStats(playerDatabaseID);
+  cardName->SetCaption(stats.name);
+  cardText->SetCaption(red ? Tr("TARJETA ROJA", "RED CARD") : Tr("TARJETA AMARILLA", "YELLOW CARD"));
+  cardText->SetColor(red ? Vector3(240, 80, 70) : Vector3(250, 215, 50));
+  cardColor[red ? 0 : 1]->Hide();
+  cardColor[red ? 1 : 0]->Show();
+  cardPanel->SetPosition(teamSide < 0 ? 1.5f : 98.5f - cardPanelW, 1.5f); // mitad izquierda o derecha, según dónde defiende
+  cardPanel->Show();
+  cardHideAt = SDL_GetTicks() + 6000;
+}
+
+// hat-trick (Selfie, onthepitch/goalcard.cpp): flash de la foto y el mismo cartel, centrado debajo del marcador
+void ShowHatTrick(int playerDatabaseID) {
+  if (!cardPanel) return;
+  SDL_Surface *s = RenderCardSurface(playerDatabaseID);
+  if (s) cardImage->SetSurface(s);
+  cardName->SetCaption(ReadCardStats(playerDatabaseID).name);
+  cardText->SetCaption(Tr("¡HAT-TRICK!", "HAT-TRICK!"));
+  cardText->SetColor(Vector3(240, 205, 114));
+  cardColor[0]->Hide();
+  cardColor[1]->Hide();
+  cardPanel->SetPosition(50.0f - cardPanelW * 0.5f, 10.0f);
+  cardPanel->Show();
+  cardHideAt = SDL_GetTicks() + 5000;
+  if (flash) { flash->Show(); flashHideAt = SDL_GetTicks() + 140; }
+}
+
+void FoulCardTick() {
+  if (cardPanel && cardHideAt && SDL_GetTicks() > cardHideAt) { cardPanel->Hide(); cardHideAt = 0; }
+  if (flash && flashHideAt && SDL_GetTicks() > flashHideAt) { flash->Hide(); flashHideAt = 0; }
+}
+
+// Marcador como el de ManagerCreadores_Final (MatchScreen._build_scoreboard): panel oscuro con borde dorado arriba al
+// centro; escudo y nombre de cada club a los lados, el resultado grande en el medio y el reloj debajo.
+namespace {
+  const float panelX = 28, panelY = 1.5f, panelW = 44, panelH = 6.5f;
+  const float centerX = panelW * 0.5f;
+  const float nameGap = 4.5f; // del centro del panel al nombre de cada club
+}
+
+Gui2ScoreBoard::Gui2ScoreBoard(Gui2WindowManager *windowManager, Match *match) : Gui2View(windowManager, "scoreboard", panelX, panelY, panelW, panelH), match(match) {
+  isOverlay = true; // por encima de la vista 2D del banco (BenchPanel), que se crea después
+  x_percent = panelX;
+  y_percent = panelY;
+  width_percent = panelW;
+  height_percent = panelH;
+
+  const Vector3 text(244, 245, 247), gold(240, 205, 114), outline(10, 11, 15);
 
   goalCount[0] = 0;
   goalCount[1] = 0;
-  int x, y, w, h;
-  windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
+  content_yOffset = 0;
+  leagueLogo = 0;
+  tvLogo = 0;
 
-  // percentages
-  float xOffset[9];
-  xOffset[0] = 1; // league logo
-  xOffset[1] = 5; // time
-  xOffset[2] = 15; // t1 logo
-  xOffset[3] = 19; // t1 name
-  xOffset[4] = 25; // t1 score
-  xOffset[5] = 29; // t2 logo
-  xOffset[6] = 33; // t2 name
-  xOffset[7] = 39; // t2 score
-  xOffset[8] = 43; // end
-  float relToAbsMultiplier = w / (width_percent * 1.0f);
-  content_yOffset = 0.2f;
-  float content_xOffset = 0.2f;
-
-  float bgAlpha = 100.0f;
-
-  Gui2Image *bg = new Gui2Image(windowManager, "image_scoreboard_bg", 0, 0, xOffset[8] + 1, height_percent);
+  Gui2Image *bg = new Gui2Image(windowManager, "image_scoreboard_bg", 0, 0, panelW, panelH);
   bg->LoadImage("media/menu/scoreboard_bg.png");
   this->AddView(bg);
   bg->Show();
 
-  leagueLogo = new Gui2Image(windowManager, "game_scoreboard_leaguelogo", xOffset[0], 0, height_percent / windowManager->GetAspectRatio(), height_percent);
-  this->AddView(leagueLogo);
-  leagueLogo->LoadImage("media/menu/league.png"); // todo: actual league picca
-  leagueLogo->Show();
+  float logoH = panelH - 1.5f;
+  float logoW = logoH / windowManager->GetAspectRatio();
+  for (int t = 0; t < 2; t++) {
+    teamLogo[t] = new Gui2Image(windowManager, "game_scoreboard_team" + int_to_str(t + 1) + "logo", t == 0 ? 1.0f : panelW - 1.0f - logoW, 0.75f, logoW, logoH);
+    this->AddView(teamLogo[t]);
+    teamLogo[t]->LoadLogo(match->GetTeam(t)->GetTeamData()->GetLogoUrl(), 1.0f); // la barra no da para más alto
+    teamLogo[t]->Show();
 
-  timeCaption = new Gui2Caption(windowManager, "game_scoreboard_timecaption", xOffset[1] + content_xOffset, 0, 5, height_percent * 0.9f, "0:00");
-  teamNameCaption[0] = new Gui2Caption(windowManager, "game_scoreboard_team1name", xOffset[3] + content_xOffset, 0, 5, height_percent * 0.9f, match->GetTeam(0)->GetTeamData()->GetShortName());
-  teamNameCaption[1] = new Gui2Caption(windowManager, "game_scoreboard_team2name", xOffset[6] + content_xOffset, 0, 5, height_percent * 0.9f, match->GetTeam(1)->GetTeamData()->GetShortName());
-  goalCountCaption[0] = new Gui2Caption(windowManager, "game_scoreboard_team1goals", xOffset[4] + content_xOffset, 0, 5, height_percent * 0.9f, "0");
-  goalCountCaption[1] = new Gui2Caption(windowManager, "game_scoreboard_team2goals", xOffset[7] + content_xOffset, 0, 5, height_percent * 0.9f, "0");
+    teamNameCaption[t] = new Gui2Caption(windowManager, "game_scoreboard_team" + int_to_str(t + 1) + "name", 0, 1.9f, 12, 2.7f, match->GetTeam(t)->GetTeamData()->GetShortName());
+    teamNameCaption[t]->SetColor(text);
+    teamNameCaption[t]->SetOutlineColor(outline);
+    float w = teamNameCaption[t]->GetTextWidthPercent();
+    teamNameCaption[t]->SetPosition(t == 0 ? centerX - nameGap - w : centerX + nameGap, 1.9f);
+    this->AddView(teamNameCaption[t]);
+    teamNameCaption[t]->Show();
+  }
 
-  timeCaption->SetColor(textColor);
-  timeCaption->SetOutlineColor(textOutlineColor);
-  teamNameCaption[0]->SetColor(textColor);
-  teamNameCaption[0]->SetOutlineColor(textOutlineColor);
-  teamNameCaption[1]->SetColor(textColor);
-  teamNameCaption[1]->SetOutlineColor(textOutlineColor);
-  goalCountCaption[0]->SetColor(textColor);
-  goalCountCaption[0]->SetOutlineColor(textOutlineColor);
-  goalCountCaption[1]->SetColor(textColor);
-  goalCountCaption[1]->SetOutlineColor(textOutlineColor);
-
-  tvLogo = new Gui2Image(windowManager, "game_scoreboard_tvlogo", width_percent - (height_percent * 2.0f) / windowManager->GetAspectRatio(), 0, (height_percent * 2.0f) / windowManager->GetAspectRatio(), height_percent);
-  this->AddView(tvLogo);
-  tvLogo->LoadImage("media/menu/tvlogo.png");
-  tvLogo->Show();
-
-  this->AddView(timeCaption);
-  timeCaption->Show();
-  this->AddView(teamNameCaption[0]);
-  teamNameCaption[0]->Show();
-  this->AddView(teamNameCaption[1]);
-  teamNameCaption[1]->Show();
+  // un solo texto "1 - 0" centrado; goalCountCaption[1] queda sin usar
+  goalCountCaption[0] = new Gui2Caption(windowManager, "game_scoreboard_score", 0, 0.3f, 8, 4.1f, "0 - 0");
+  goalCountCaption[0]->SetColor(text);
+  goalCountCaption[0]->SetOutlineColor(outline);
   this->AddView(goalCountCaption[0]);
   goalCountCaption[0]->Show();
-  this->AddView(goalCountCaption[1]);
-  goalCountCaption[1]->Show();
+  goalCountCaption[1] = 0;
+
+  timeCaption = new Gui2Caption(windowManager, "game_scoreboard_timecaption", 0, 4.4f, 8, 1.8f, "0:00");
+  timeCaption->SetColor(gold);
+  timeCaption->SetOutlineColor(outline);
+  this->AddView(timeCaption);
+  timeCaption->Show();
 
   SetGoalCount(0, 0);
-  SetGoalCount(1, 0);
-
-  teamLogo[0] = new Gui2Image(windowManager, "game_scoreboard_team1logo", xOffset[2], 0, height_percent / windowManager->GetAspectRatio(), height_percent);
-  this->AddView(teamLogo[0]);
-  teamLogo[0]->LoadImage(match->GetTeam(0)->GetTeamData()->GetLogoUrl());
-  teamLogo[0]->Show();
-
-  teamLogo[1] = new Gui2Image(windowManager, "game_scoreboard_team2logo", xOffset[5], 0, height_percent / windowManager->GetAspectRatio(), height_percent);
-  this->AddView(teamLogo[1]);
-  teamLogo[1]->LoadImage(match->GetTeam(1)->GetTeamData()->GetLogoUrl());
-  teamLogo[1]->Show();
+  SetTimeStr("0:00");
 
   this->Show();
+
+  // cartel de tarjeta (oculto hasta la primera amonestación)
+  float cardH = cardPanelH - 2, cardW = cardH * (240.0f / 340.0f) / windowManager->GetAspectRatio();
+  float iconH = 6.5f, iconW = iconH * 0.7f / windowManager->GetAspectRatio();
+  cardPanelW = cardW + 2.5f + 15.0f;
+  cardPanel = new OverlayPanel(windowManager, "game_cardpanel", 1.5f, 1.5f, cardPanelW, cardPanelH);
+  windowManager->GetRoot()->AddView(cardPanel);
+  Gui2Image *cbg = new Gui2Image(windowManager, "game_cardpanel_bg", 0, 0, cardPanelW, cardPanelH);
+  cbg->LoadImage("media/menu/scoreboard_bg.png");
+  cardPanel->AddView(cbg);
+  cbg->Show();
+  cardImage = new SurfaceImage(windowManager, "game_cardpanel_card", 1, 1, cardW, cardH);
+  cardPanel->AddView(cardImage);
+  cardImage->Show();
+  for (int c = 0; c < 2; c++) {
+    cardColor[c] = new Gui2Image(windowManager, "game_cardpanel_icon" + int_to_str(c), cardW + 2.5f + 7.5f - iconW * 0.5f, 2.5f, iconW, iconH);
+    cardColor[c]->LoadImage(c ? "media/menu/tarjeta_roja.png" : "media/menu/tarjeta_amarilla.png");
+    cardPanel->AddView(cardColor[c]);
+  }
+  cardName = new Gui2Caption(windowManager, "game_cardpanel_name", cardW + 2.0f, 10.5f, 15.0f, 2.6f, "");
+  cardName->SetColor(text);
+  cardName->SetOutlineColor(outline);
+  cardPanel->AddView(cardName);
+  cardName->Show();
+  cardText = new Gui2Caption(windowManager, "game_cardpanel_text", cardW + 2.0f, 14.0f, 15.0f, 2.2f, "");
+  cardText->SetOutlineColor(outline);
+  cardPanel->AddView(cardText);
+  cardText->Show();
+  cardPanel->Hide();
+  cardHideAt = 0;
+
+  // flash blanco de la foto (pantalla completa)
+  flash = new OverlayPanel(windowManager, "game_flash", 0, 0, 100, 100);
+  Gui2Image *white = new Gui2Image(windowManager, "game_flash_img", 0, 0, 100, 100);
+  white->LoadImage("media/menu/flash.png");
+  flash->AddView(white);
+  white->Show();
+  windowManager->GetRoot()->AddView(flash);
+  flash->Hide();
+  flashHideAt = 0;
 }
 
 Gui2ScoreBoard::~Gui2ScoreBoard() {
-  /* will be cleaned up while deleting gui2 tree automatically
-  bg->Exit();
-  delete bg;
-  leagueLogo->Exit();
-  delete leagueLogo;
-  timeCaption->Exit();
-  delete timeCaption;
-  teamNameCaption[0]->Exit();
-  delete teamNameCaption[0];
-  teamNameCaption[1]->Exit();
-  delete teamNameCaption[1];
-  goalCountCaption[0]->Exit();
-  delete goalCountCaption[0];
-  goalCountCaption[1]->Exit();
-  delete goalCountCaption[1];
-  teamLogo[0]->Exit();
-  delete teamLogo[0];
-  teamLogo[1]->Exit();
-  delete teamLogo[1];
-  tvLogo->Exit();
-  delete tvLogo;
-  */
+  cardPanel = 0; // lo borra el árbol de gui2
+  flash = 0;
+  // los hijos se borran con el árbol de gui2
 }
 
 void Gui2ScoreBoard::GetImages(std::vector < boost::intrusive_ptr<Image2D> > &target) {
@@ -135,14 +201,14 @@ void Gui2ScoreBoard::Redraw() {
 }
 
 void Gui2ScoreBoard::SetTimeStr(const std::string &timeStr) {
+  if (timeStr == this->timeStr) return;
   this->timeStr = timeStr;
   timeCaption->SetCaption(timeStr);
+  timeCaption->SetPosition(centerX - timeCaption->GetTextWidthPercent() * 0.5f, 4.4f);
 }
 
 void Gui2ScoreBoard::SetGoalCount(int teamID, int goalCount) {
   this->goalCount[teamID] = goalCount;
-  std::string goalStr = "";
-  if (goalCount < 10) goalStr.append(" ");
-  goalStr.append(int_to_str(goalCount));
-  goalCountCaption[teamID]->SetCaption(goalStr);
+  goalCountCaption[0]->SetCaption(int_to_str(this->goalCount[0]) + " - " + int_to_str(this->goalCount[1]));
+  goalCountCaption[0]->SetPosition(centerX - goalCountCaption[0]->GetTextWidthPercent() * 0.5f, 0.3f);
 }

@@ -3,6 +3,7 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "controllerselect.hpp"
+#include "../lang.hpp"
 
 #include "../main.hpp"
 
@@ -11,6 +12,7 @@
 #include "startmatch/teamselect.hpp"
 
 #include "pagefactory.hpp"
+#include "uistyle.hpp"
 
 using namespace blunted;
 
@@ -18,21 +20,16 @@ ControllerSelectPage::ControllerSelectPage(Gui2WindowManager *windowManager, con
 
   inGame = pageData.properties->GetBool("isInGame");
 
-  Gui2Image *bg1 = new Gui2Image(windowManager, "image_gameover_bg", 10, 15, 80, 70);
-  this->AddView(bg1);
-  bg1->LoadImage("media/menu/backgrounds/black.png");
-  bg1->Show();
-
-  Gui2Caption *t1 = new Gui2Caption(windowManager, "caption_controllerselect_t1", 0, 0, 28, 3, "Team 1");
-  Gui2Caption *t2 = new Gui2Caption(windowManager, "caption_controllerselect_t2", 0, 0, 28, 3, "Team 2");
-
-  t1->SetPosition(25 - t1->GetTextWidthPercent() * 0.5, 10);
-  t2->SetPosition(75 - t2->GetTextWidthPercent() * 0.5, 10);
-
-  this->AddView(t1);
-  t1->Show();
-  this->AddView(t2);
-  t2->Show();
+  // como el FIFA: cada control se mueve a la columna del equipo que maneja; al medio, la CPU
+  UiStyle::Title(windowManager, this, "controllerselect_title", 8, 5, Tr("Elegir lado", "Choose side"));
+  UiStyle::Text(windowManager, this, "controllerselect_help", 8, 92, 2.6, Tr("Izquierda / derecha: mover el control  ·  Enter: seguir  ·  Esc: volver", "Left / right: move controller  ·  Enter: continue  ·  Esc: back"), UiStyle::MUTED);
+  UiStyle::Panel(windowManager, this, "controllerselect_panel", 8, 15, 84, 72);
+  const std::string columns[3] = { Tr("Local", "Home"), "CPU", Tr("Visitante", "Away") };
+  for (int c = 0; c < 3; c++) {
+    Gui2Caption *caption = UiStyle::Text(windowManager, this, "caption_controllerselect_t" + int_to_str(c), 0, 18, 3.6, columns[c], c == 1 ? UiStyle::MUTED : UiStyle::GOLD);
+    caption->SetPosition(25 + c * 25 - caption->GetTextWidthPercent() * 0.5f, 18);
+  }
+  for (int c = 0; c < 2; c++) UiStyle::Image(windowManager, this, "controllerselect_sep" + int_to_str(c), 37.5f + c * 25, 18, 0.25f, 66, "media/menu/ui/grey.png");
 
   this->SetFocus();
 
@@ -74,7 +71,7 @@ ControllerSelectPage::~ControllerSelectPage() {
 void ControllerSelectPage::SetImagePositions() {
   for (unsigned int i = 0; i < sides.size(); i++) {
     int x = 43 + sides.at(i).side * 25;
-    sides.at(i).controllerImage->SetPosition(x, 20 + i * 15);
+    sides.at(i).controllerImage->SetPosition(x, 26 + i * 15);
   }
 }
 

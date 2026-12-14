@@ -103,6 +103,9 @@ namespace blunted {
     std::deque < boost::intrusive_ptr<Geometry> >::iterator visibleGeometryIter = visibleGeometry.begin();
     while (visibleGeometryIter != visibleGeometry.end()) {
       boost::intrusive_ptr<GraphicsGeometry_GeometryInterpreter> interpreter = static_pointer_cast<GraphicsGeometry_GeometryInterpreter>((*visibleGeometryIter)->GetInterpreter(e_SystemType_Graphics));
+      // objeto a medio crear o borrar desde otro hilo (todavía/ya sin parte gráfica): se saltea este cuadro.
+      // Antes se usaba igual y el juego se cerraba en pleno partido (crash.txt: EnqueueView +0x102)
+      if (!interpreter) { visibleGeometryIter++; continue; }
 
       (*visibleGeometryIter)->LockSubject();
 
@@ -126,6 +129,7 @@ namespace blunted {
       LightQueueEntry entry;
 
       boost::intrusive_ptr<GraphicsLight_LightInterpreter> interpreter = static_pointer_cast<GraphicsLight_LightInterpreter>((*visibleLightIter)->GetInterpreter(e_SystemType_Graphics));
+      if (!interpreter) { visibleLightIter++; continue; } // igual que con la geometría
 
       (*visibleLightIter)->LockSubject();
       if (interpreter->GetShadow()) {

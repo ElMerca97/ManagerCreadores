@@ -50,6 +50,7 @@ class Referee {
     const RefereeBuffer &GetBuffer() { return buffer; };
 
     void AlterSetPiecePrepareTime(unsigned long newTime_ms);
+    void ForceSetPiece(e_SetPiece setPiece, const Vector3 &restartPos, int teamID, int prepareDelay_ms); // la cinemática: corta el juego y prepara esta jugada
 
     void BallTouched();
     void TripNotice(Player *tripee, Player *tripper, int tackleType); // 1 == standing tackle resulting in little trip, 2 == standing tackle resulting in fall, 3 == sliding tackle

@@ -101,6 +101,8 @@ add_library(leaguelib ${LEAGUE_SOURCES} ${LEAGUE_HEADERS})
 add_library(gamelib ${GAME_SOURCES} ${GAME_HEADERS})
 add_library(hidlib ${HID_SOURCES} ${HID_HEADERS})
 add_library(menulib ${MENU_SOURCES} ${MENU_HEADERS})
+find_package(nlohmann_json CONFIG REQUIRED)
+target_link_libraries(menulib nlohmann_json::nlohmann_json)
 add_library(datalib ${DATA_SOURCES} ${DATA_HEADERS})
 
 set(LIBRARIES gamelib hidlib menulib datalib leaguelib blunted2
@@ -108,7 +110,7 @@ set(LIBRARIES gamelib hidlib menulib datalib leaguelib blunted2
    ${OPENAL_LIBRARY} ${OPENGL_LIBRARY})
 
 
-add_executable(gameplayfootball WIN32 ${CORE_SOURCES} ${CORE_HEADERS})
+add_executable(gameplayfootball WIN32 ${CORE_SOURCES} ${CORE_HEADERS} src/manager_creadores.rc)
 target_link_libraries(gameplayfootball ${LIBRARIES})
 
 # Ejecutable del mod

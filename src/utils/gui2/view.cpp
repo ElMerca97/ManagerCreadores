@@ -156,6 +156,20 @@ namespace blunted {
   void Gui2View::GetImages(std::vector < boost::intrusive_ptr<Image2D> > &target) {
   }
 
+  void Gui2View::OnContextResize() {
+    std::vector < boost::intrusive_ptr<Image2D> > images;
+    GetImages(images);
+    int x, y, w, h;
+    windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
+    for (unsigned int i = 0; i < images.size(); i++) {
+      if (images[i] == boost::intrusive_ptr<Image2D>()) continue;
+      images[i]->Resize(w, h); // escala lo que ya tenía dibujado; si el widget sabe redibujarse, Redraw lo rehace nítido
+      images[i]->OnChange();
+    }
+    Redraw();
+    for (unsigned int i = 0; i < children.size(); i++) children[i]->OnContextResize();
+  }
+
   void Gui2View::Process() {
     for (unsigned int i = 0; i < children.size(); i++) {
       //printf("gui2view %s :: processing child %s\n", name.c_str(), children.at(i)->GetName().c_str());

@@ -16,6 +16,7 @@
 #include "utils/gui2/widgets/iconselector.hpp"
 
 #include "../../onthepitch/match.hpp"
+#include "../uistyle.hpp"
 
 using namespace blunted;
 
@@ -33,6 +34,7 @@ class TeamSelectPage : public Gui2Page {
     void SetupTeamSelect1();
     void SetupTeamSelect2();
     void GoOptionsMenu();
+    void UpdateRatings(int side); // media y ATA/MED/DEF del equipo elegido
 
     virtual void ProcessWindowingEvent(WindowingEvent *event);
 
@@ -47,6 +49,8 @@ class TeamSelectPage : public Gui2Page {
     Gui2IconSelector *teamSelect2;
     Gui2IconSelector *competitionSelect1;
     Gui2IconSelector *competitionSelect2;
+    Gui2Caption *overall[2];
+    UiStyle::Rating ratings[2][3];
 
 };
 

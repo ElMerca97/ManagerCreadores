@@ -89,12 +89,12 @@ class GameTask : public IUserTask {
     virtual std::string GetName() const { return "game"; }
 
     boost::mutex matchLifetimeMutex;
+    boost::timed_mutex matchPutBufferMutex; // público: los cambios de jugador (menú) activan jugadores en pleno partido
 
   protected:
     Match *match;
     MenuScene *menuScene;
 
-    boost::timed_mutex matchPutBufferMutex;
     boost::mutex menuSceneLifetimeMutex;
 
     boost::shared_ptr<Scene3D> scene3D;

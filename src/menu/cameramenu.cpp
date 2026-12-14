@@ -3,49 +3,54 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "cameramenu.hpp"
+#include "../lang.hpp"
 
 #include "../main.hpp"
 
+#include "utils/gui2/widgets/caption.hpp"
+#include "managers/usereventmanager.hpp"
+
 using namespace blunted;
 
+namespace {
+  // pulsa por el usuario la tecla F1..F10 de esa cámara: la lee Match::UpdateIngameCamera, que corre aun en pausa
+  void PickCamera(int mode) {
+    UserEventManager::GetInstance().SetKeyboardState(SDLK_F1 + mode, true);
+  }
+}
+
+// Las cámaras FC y PES, una por botón (las mismas que F1..F10 durante el partido).
 CameraPage::CameraPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
 
-  sliderZoom = new Gui2Slider(windowManager, "camzoomslider", 0, 0, 30, 6, "zoom");
-  sliderHeight = new Gui2Slider(windowManager, "camheightslider", 0, 0, 30, 6, "height");
-  sliderFOV = new Gui2Slider(windowManager, "camfovslider", 0, 0, 30, 6, "fov (perspective)");
-  sliderAngleFactor = new Gui2Slider(windowManager, "camangleslider", 0, 0, 30, 6, "horizontal angle");
-  sliderZoom->AddHelperValue(Vector3(80, 80, 250), "default", _default_CameraZoom);
-  sliderHeight->AddHelperValue(Vector3(80, 80, 250), "default", _default_CameraHeight);
-  sliderFOV->AddHelperValue(Vector3(80, 80, 250), "default", _default_CameraFOV);
-  sliderAngleFactor->AddHelperValue(Vector3(80, 80, 250), "default", _default_CameraAngleFactor);
+  sliderZoom = sliderHeight = sliderFOV = sliderAngleFactor = 0;
 
-  Gui2Grid *grid = new Gui2Grid(windowManager, "camgrid", 30, 30, 50, 50);
+  Gui2Caption *title = new Gui2Caption(windowManager, "caption_camera", 30, 18, 40, 4, Tr("Cámara", "Camera"));
+  this->AddView(title);
+  title->Show();
 
-  grid->AddView(sliderZoom, 0, 0);
-  grid->AddView(sliderHeight, 1, 0);
-  grid->AddView(sliderFOV, 2, 0);
-  grid->AddView(sliderAngleFactor, 3, 0);
-
+  const char *names[10][2] = { { "FC Tele retransmisión", "FC Tele Broadcast" }, { "FC Cooperativa", "FC Co-op" }, { "FC Dinámica", "FC Dynamic" },
+                               { "FC De fondo a fondo", "FC End to End" }, { "FC Pro (jugador)", "FC Pro" },
+                               { "PES Ancha", "PES Wide" }, { "PES Larga", "PES Long" }, { "PES Dinámica ancha", "PES Dynamic Wide" },
+                               { "PES Vista de aficionado", "PES Fan View" }, { "PES TV en directo", "PES Live Broadcast" } };
+  Gui2Grid *grid = new Gui2Grid(windowManager, "camgrid", 30, 24, 40, 48);
+  Gui2Button *first = 0;
+  for (int i = 0; i < 10; i++) {
+    Gui2Button *button = new Gui2Button(windowManager, "button_cam" + int_to_str(i), 0, 0, 40, 4.2, "F" + int_to_str(i + 1) + "   " + Tr(names[i][0], names[i][1]));
+    button->sig_OnClick.connect(boost::bind(&PickCamera, i));
+    grid->AddView(button, i, 0);
+    if (!first) first = button;
+  }
   grid->UpdateLayout(0.5);
-
-  sliderZoom->sig_OnChange.connect(boost::bind(&CameraPage::UpdateCamera, this));
-  sliderHeight->sig_OnChange.connect(boost::bind(&CameraPage::UpdateCamera, this));
-  sliderFOV->sig_OnChange.connect(boost::bind(&CameraPage::UpdateCamera, this));
-  sliderAngleFactor->sig_OnChange.connect(boost::bind(&CameraPage::UpdateCamera, this));
-  this->sig_OnClose.connect(boost::bind(&CameraPage::OnClose, this));
-
   this->AddView(grid);
   grid->Show();
 
-  sliderZoom->SetFocus();
+  Gui2Caption *hint = new Gui2Caption(windowManager, "caption_camera_hint", 0, 82, 80, 2.5, Tr("+ / -  o rueda: zoom   ·   Retroceso: restablecer   ·   C: siguiente (desde el banco)", "+ / -  or wheel: zoom   ·   Backspace: reset   ·   C: next (from the bench)"));
+  hint->SetColor(Vector3(154, 161, 174));
+  hint->SetPosition(50 - hint->GetTextWidthPercent() * 0.5f, 82);
+  this->AddView(hint);
+  hint->Show();
 
-  float zoom, height, fov, angleFactor;
-  GetGameTask()->GetMatch()->GetCameraParams(zoom, height, fov, angleFactor);
-
-  sliderZoom->SetValue(zoom);
-  sliderHeight->SetValue(height);
-  sliderFOV->SetValue(fov);
-  sliderAngleFactor->SetValue(angleFactor);
+  first->SetFocus();
 
   this->Show();
 }
@@ -54,14 +59,7 @@ CameraPage::~CameraPage() {
 }
 
 void CameraPage::OnClose() {
-  if (Verbose()) printf("saving camera settings\n");
-  GetConfiguration()->SaveFile(GetConfigFilename());
 }
 
 void CameraPage::UpdateCamera() {
-  GetConfiguration()->Set("camera_zoom", sliderZoom->GetValue());
-  GetConfiguration()->Set("camera_height", sliderHeight->GetValue());
-  GetConfiguration()->Set("camera_fov", sliderFOV->GetValue());
-  GetConfiguration()->Set("camera_anglefactor", sliderAngleFactor->GetValue());
-  GetGameTask()->GetMatch()->SetCameraParams(sliderZoom->GetValue(), sliderHeight->GetValue(), sliderFOV->GetValue(), sliderAngleFactor->GetValue());
 }

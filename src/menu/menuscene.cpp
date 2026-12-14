@@ -8,6 +8,7 @@
 #include "scene/objectfactory.hpp"
 
 #include "../main.hpp"
+#include "playerpreview.hpp"
 
 MenuScene::MenuScene() {
   Log(e_Notice, "MenuScene", "MenuScene", "Starting MenuScene");
@@ -77,6 +78,7 @@ MenuScene::MenuScene() {
 }
 
 MenuScene::~MenuScene() {
+  PlayerPreview::Destroy(containerNode);
   scene3D->DeleteNode(containerNode);
 }
 
@@ -133,6 +135,12 @@ void MenuScene::Process() {
     lightOffset.Rotate2D(2.0f * pi * (i / 3.0f) + timeOffset);
     hoverLights[i]->SetPosition(hoverLightPosition + lightOffset);
   }
+
+  // con un jugador a la vista las luces de colores del fondo se bajan: le teñían la cara y quemaban las camisetas claras
+  float hover = PlayerPreview::Process(camera, containerNode) ? 0.2f : 1.0f; // editor de jugadores
+  hoverLights[0]->SetColor(Vector3(1.0f, 0.3f, 0.3f) * 2.0f * hover);
+  hoverLights[1]->SetColor(Vector3(0.3f, 1.0f, 0.3f) * 2.0f * hover);
+  hoverLights[2]->SetColor(Vector3(0.3f, 0.3f, 1.0f) * 2.0f * hover);
 
 }
 

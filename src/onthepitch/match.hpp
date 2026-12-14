@@ -110,6 +110,7 @@ class Match {
 
     void SetRandomSunParams();
     void RandomizeAdboards(boost::intrusive_ptr<Node> stadiumNode);
+    std::string stadiumDir; // carpeta del estadio elegido (media/objects/stadiums/<nombre>); vacía con el estadio viejo
     void UpdateControllerSetup();
     void SpamMessage(const std::string &msg, int time_ms = 3000);
     int GetScore(int teamID) { return matchData->GetGoalCount(teamID); }
@@ -165,6 +166,8 @@ class Match {
 
     unsigned long GetIterations() const { return iterations.GetData(); }
     unsigned long GetMatchTime_ms() const { return matchTime_ms; }
+    unsigned long PhaseEnd_ms() const; // fin reglamentario del tiempo en curso + el agregado (0 si no hay)
+    int GetAddedMinutes() const { return addedMinutes; }
     unsigned long GetActualTime_ms() const { return actualTime_ms; }
 
     void GameOver();
@@ -275,6 +278,7 @@ class Match {
 
     Gui2ScoreBoard *scoreboard;
     Gui2Radar *radar;
+    class Gui2MatchHud *hud;
     Gui2TacticsDebug *tacticsDebug;
     Gui2Caption *messageCaption;
     unsigned long messageCaptionRemoveTime_ms;
@@ -282,6 +286,7 @@ class Match {
     mutable Lockable<unsigned long> iterations;
     TaskSequenceInfo gameSequenceInfo;
     unsigned long matchTime_ms;
+    int addedMinutes = 0; // tiempo agregado del tiempo en curso: se sortea al llegar al 45 / 90
     unsigned long actualTime_ms;
     unsigned long buf_matchTime_ms;
     unsigned long buf_actualTime_ms;

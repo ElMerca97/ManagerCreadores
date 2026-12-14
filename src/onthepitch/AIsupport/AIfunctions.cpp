@@ -1106,17 +1106,12 @@ void AI_GetAutoPass(e_FunctionType passType, const Vector3 &vector, Vector3 &res
       powerFactor;
 }
 
-void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDirection, float inputPower, float autoDirectionBias, float autoPowerBias, Vector3 &resultingDirection, float &resultingPower, Player *&targetPlayer, Player *forcedTargetPlayer) {
+void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDirection, float inputPower, float autoDirectionBias, float autoPowerBias, Vector3 &resultingDirection, float &resultingPower, Player *&targetPlayer, Player *forcedTargetPlayer, bool throughBall) {
 
-  // cheat for digital input
-
-  bool fullAutoDirection = false;
+  // ayuda de pase (teclado y mando): la dirección va siempre al compañero al que se apunta; la fuerza la pone la persona
+  // y el pase puede quedar corto o largo (y el error del toque depende del jugador)
+  bool fullAutoDirection = player->GetExternalController() != 0;
   bool fullAutoPower = false;
-  if (player->GetExternalController()) {
-    if (static_cast<HumanController*>(player->GetExternalController())->GetHIDevice()->GetDeviceType() == e_HIDeviceType_Keyboard) {
-      fullAutoDirection = true;
-    }
-  }
 
   float adaptedAutoDirectionBias = autoDirectionBias;
   float adaptedAutoPowerBias = autoPowerBias;
@@ -1130,7 +1125,9 @@ void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDir
   if (player->TouchAnim()) {
     playerPos = player->GetTouchPos().Get2D();
   }
-  Vector3 manualTarget = playerPos + inputDirection * clamp(inputPower * 60.0f, 1.0f, 100.0f);
+  // la fuerza dice hasta dónde (cancha F7 de 60 x 40): a fondo, un pase corto llega a ~35 m, uno al hueco a ~45 y un centro a ~55
+  float reach = passType == e_FunctionType_HighPass ? 55.0f : passType == e_FunctionType_LongPass ? 45.0f : 35.0f;
+  Vector3 manualTarget = playerPos + inputDirection * clamp(inputPower * reach, 1.0f, 100.0f);
   //if (player->GetDebug()) SetGreenDebugPilon(manualTarget);
 
   std::vector<Player*> players;
@@ -1179,7 +1176,7 @@ void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDir
         // rate
         float distanceRating =
             std::pow(NormalizedClamp((targetPos - manualTarget).GetLength(),
-                                     0.0f, 70.0f),
+                                     0.0f, 40.0f),
                      0.8f) *
             0.8f;  // pow() this so small differences matter more - from some
                    // point on, it just doesn't really matter that much anymore
@@ -1239,7 +1236,7 @@ void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDir
   }
 
   Vector3 offset;
-  if (passType == e_FunctionType_LongPass) {
+  if (passType == e_FunctionType_LongPass || throughBall) {
     float targetDistance = autoTargetRel.GetLength()   * adaptedAutoDirectionBias +
                            manualTargetRel.GetLength() * (1.0f - adaptedAutoDirectionBias);
     offset = Vector3(-player->GetTeam()->GetSide() * targetDistance * 0.2f, 0, 0);
@@ -1254,7 +1251,7 @@ void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDir
   AI_GetAutoPass(passType, resultingTargetRel, resultingDirection, resultingPower);
 }
 
-Vector3 AI_GetShotDirection(Player *player, const Vector3 &inputDirection, float autoDirectionBias) {
+Vector3 AI_GetShotDirection(Player *player, const Vector3 &inputDirection, float autoDirectionBias, float sideScale) {
 
   Vector3 manualDirection = inputDirection;
 
@@ -1266,7 +1263,7 @@ Vector3 AI_GetShotDirection(Player *player, const Vector3 &inputDirection, float
   // more attenuation towards the sides
   sideFactor = std::pow(fabs(sideFactor), 0.7f) * signSide(sideFactor);
 
-  goalPos.coords[1] = sideFactor * goalHalfWidth * 0.9f * player->GetTeam()->GetSide();
+  goalPos.coords[1] = sideFactor * goalHalfWidth * sideScale * player->GetTeam()->GetSide();
   Vector3 autoDirection = (goalPos - (player->GetPosition() + player->GetMovement() * 0.12f)).GetNormalized(0);
 
   //SetYellowDebugPilon(goalPos);

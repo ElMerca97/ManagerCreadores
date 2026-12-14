@@ -27,7 +27,28 @@ namespace blunted {
     if (value) {
       //Log(e_FatalError, "Database", "Database", "Could not open database '" + filename + "'");
       return false;
-    } else return true;
+    }
+    AddNicknameColumn();
+    return true;
+  }
+
+  // apodos (menu/editor.cpp, narración): las bases y partidas guardadas de antes no tienen la columna; se agrega al abrirlas
+  void Database::AddNicknameColumn() {
+    // festejo y cara elegidos en el editor (0 = al azar / automático)
+    const char *cols[6] = { "nickname", "celebration", "eyes", "eyecolor", "nose", "lips" };
+    bool hasPlayers = false, has[6] = { false, false, false, false, false, false };
+    sqlite3_stmt *st = 0;
+    if (sqlite3_prepare_v2(db, "pragma table_info(players)", -1, &st, 0) == SQLITE_OK) {
+      while (sqlite3_step(st) == SQLITE_ROW) {
+        hasPlayers = true;
+        const char *col = (const char*)sqlite3_column_text(st, 1);
+        for (int i = 0; i < 6; i++) if (col && std::string(col) == cols[i]) has[i] = true;
+      }
+    }
+    sqlite3_finalize(st);
+    if (!hasPlayers) return;
+    if (!has[0]) sqlite3_exec(db, "alter table players add column nickname VARCHAR(64) default ''", 0, 0, 0);
+    for (int i = 1; i < 6; i++) if (!has[i]) sqlite3_exec(db, ("alter table players add column " + std::string(cols[i]) + " INTEGER default 0").c_str(), 0, 0, 0);
   }
 
   DatabaseResult *Database::Query(const std::string &query) {

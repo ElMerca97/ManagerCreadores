@@ -47,6 +47,9 @@ ReplayPage::~ReplayPage() {
 
 void ReplayPage::OnClose() {
 
+  // al salir del juego durante una repetición, la página se cierra después de borrar el partido: no hay nada que restaurar
+  if (!GetGameTask() || GetGameTask()->GetMatch() != match) return;
+
   match->replayState.Lock();
   match->replayState->viewTime_ms = maxTime_ms;
   match->replayState->cam = cam;
@@ -67,6 +70,7 @@ void ReplayPage::Autorun(int replayHistoryOffset_ms, bool stayInReplay) {
   signed long tmp = maxTime_ms - replayHistoryOffset_ms;
   actualTime_ms = clamp(tmp, minTime_ms, maxTime_ms);
   this->stayInReplay = stayInReplay;
+  endHold_ms = 0;
 }
 
 void ReplayPage::Process() {
@@ -74,6 +78,11 @@ void ReplayPage::Process() {
     Vector3 direction;
     direction.coords[0] = 0.5f;
     ProcessInput(direction, false, false);
+  }
+  // al terminar, un segundo quieta y de vuelta al partido, como con Esc (si nadie la toca: CPU contra CPU quedaba trabado)
+  if (endHold_ms >= 0 && actualTime_ms >= (signed long)maxTime_ms && (endHold_ms += 10) >= 1000) {
+    GoBack();
+    return;
   }
 }
 
@@ -129,6 +138,7 @@ void ReplayPage::ProcessJoystickEvent(JoystickEvent *event) {
 }
 
 void ReplayPage::ProcessInput(const Vector3 &direction, bool button1, bool button2) {
+  if (button1 || button2) endHold_ms = -1; // el jugador cambió de cámara o la frenó: la cierra él con Esc
 
   // autorun
   if (button2 && autoRun == false) {

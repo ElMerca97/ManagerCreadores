@@ -15,6 +15,39 @@
 
 namespace blunted {
 
+  int graphicsQuality = e_Quality_Medium;
+
+  static const GraphicsPreset presets[e_Quality_Count] = {
+    // escala, sombra, muestras, ssao, césped, anisotropía
+    // muy baja y baja también a resolución completa: a 0.5/0.75 el juego se veía borroso y pixelado; ahorran en sombras y SSAO
+    { 1.0f,     0, 1, false, 1024,  2 }, // muy baja: PCs de oficina / gráficos integrados viejos
+    { 1.0f,  1024, 1, false, 2048,  4 }, // baja
+    { 1.0f,  2048, 4, true,  2048,  4 }, // media
+    { 1.0f,  2048, 5, true,  2048,  8 }, // alta (5 lecturas con PCF por hardware: casi igual que 9 y cuesta la mitad)
+    { 1.5f,  4096, 5, true,  4096, 16 }, // ultra: supersampling (hasta ~4K internos)
+  };
+  static GraphicsPreset customPreset = presets[e_Quality_Medium];
+
+  const GraphicsPreset &GetGraphicsPreset() {
+    if (graphicsQuality == e_Quality_Custom) return customPreset;
+    return presets[std::min(std::max(graphicsQuality, 0), (int)e_Quality_Count - 1)];
+  }
+
+  const GraphicsPreset &GetQualityPreset(int quality) {
+    return presets[std::min(std::max(quality, 0), (int)e_Quality_Count - 1)];
+  }
+
+  void LoadGraphicsQuality(const Properties &config) {
+    graphicsQuality = std::min(std::max(config.GetInt("graphics_quality", e_Quality_Medium), 0), (int)e_Quality_Custom);
+    const GraphicsPreset &base = presets[e_Quality_Medium];
+    customPreset.renderScale = std::min(std::max((float)config.GetReal("gfx_render_scale", base.renderScale), 0.25f), 2.0f);
+    customPreset.shadowMapSize = std::min(std::max(config.GetInt("gfx_shadow_size", base.shadowMapSize), 0), 8192);
+    customPreset.shadowSamples = std::min(std::max(config.GetInt("gfx_shadow_samples", base.shadowSamples), 1), 9);
+    customPreset.ssao = config.GetBool("gfx_ssao", base.ssao);
+    customPreset.pitchSize = std::min(std::max(config.GetInt("gfx_pitch_size", base.pitchSize), 512), 4096);
+    customPreset.anisotropy = std::min(std::max((float)config.GetReal("gfx_anisotropy", base.anisotropy), 1.0f), 16.0f);
+  }
+
   GraphicsSystem::GraphicsSystem() : systemType(e_SystemType_Graphics) {
     renderer3DTask = NULL;
     task = NULL;
@@ -29,6 +62,8 @@ namespace blunted {
     vertexBufferResourceManager = boost::shared_ptr < ResourceManager<VertexBuffer> > (new ResourceManager<VertexBuffer>("vertexbuffer"));
     ResourceManagerPool::GetInstance().RegisterManager(e_ResourceType_Texture, textureResourceManager);
     ResourceManagerPool::GetInstance().RegisterManager(e_ResourceType_VertexBuffer, vertexBufferResourceManager);
+
+    LoadGraphicsQuality(config);
 
     // start thread for renderer
     if (config.Get("graphics3d_renderer", "opengl") == "opengl") renderer3DTask = new OpenGLRenderer3D();
@@ -99,6 +134,14 @@ namespace blunted {
 
   Renderer3D *GraphicsSystem::GetRenderer3D() {
     return renderer3DTask;
+  }
+
+  void GraphicsSystem::SetVideoMode(int width, int height, bool fullscreen) {
+    boost::intrusive_ptr<Renderer3DMessage_ResizeContext> resize(new Renderer3DMessage_ResizeContext(width, height, fullscreen));
+    renderer3DTask->messageQueue.PushMessage(resize);
+    resize->Wait();
+    this->width = width;
+    this->height = height;
   }
 
   MessageQueue<Overlay2DQueueEntry> &GraphicsSystem::GetOverlay2DQueue() {

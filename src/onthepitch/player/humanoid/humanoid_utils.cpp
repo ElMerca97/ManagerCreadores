@@ -409,7 +409,14 @@ Vector3 GetShotVector(Match *match, Player *player, const Vector3 &nextStartPos,
   if (animMaxPowerFactor == 0.0f) animMaxPowerFactor = 1.0f;
   if (Verbose()) printf("(power) animMaxPowerFactor: %f\n", animMaxPowerFactor);
 
-  float power = clamp(powerFactor * adaptedDesiredPower, 0.0f, (32.0f + player->GetStat("physical_shotpower") * 13.0f) * (0.2f + animMaxPowerFactor * 0.8f));
+  // tipos de tiro de una persona (HumanController, como el FC): colocado más suave y con rosca; potente más fuerte y menos preciso
+  const int shotType = currentAnim->originatingCommand.touchInfo.shotType;
+  if (shotType > 1) Log(e_Notice, "Humanoid", "tiro", shotType == 2 ? "colocado" : shotType == 3 ? "potente" : shotType == 4 ? "picada" : "rabona");
+  if (shotType == 2) adaptedDesiredPower *= 0.72f;
+  if (shotType == 3) adaptedDesiredPower *= 1.2f;
+  if (shotType == 6) adaptedDesiredPower *= 0.85f; // rabona: cruzando la pierna sale más suave
+
+  float power = clamp(powerFactor * adaptedDesiredPower, 0.0f, (32.0f + player->GetStat("physical_shotpower") * 13.0f) * (0.2f + animMaxPowerFactor * 0.8f) * (shotType == 3 ? 1.15f : 1.0f));
 
   // add this after previous stat-clamp, because using the current ball movement is like an added (power) bonus that everybody profits from, even sucky players
   float playerMovBallMovPowerFactor = (touchMovement - ball->GetMovement()).GetLength();
@@ -448,6 +455,9 @@ Vector3 GetShotVector(Match *match, Player *player, const Vector3 &nextStartPos,
                          (0.6f + playerMovBallMovEasinessFactor * 0.4f) *
                          (0.6f + powerEasinessFactor * 0.4f);
   float difficultyFactor = clamp(1.0f - easinessFactor, 0.0f, 1.0f);
+  if (shotType == 2) difficultyFactor *= 0.6f;
+  if (shotType == 3) difficultyFactor = clamp(difficultyFactor * 1.15f + 0.05f, 0.0f, 1.0f);
+  if (shotType == 6) difficultyFactor = clamp(difficultyFactor * 1.2f + 0.12f, 0.0f, 1.0f);
 
   if (Verbose()) printf("(ease) RESULTING difficultyFactor: %f\n", difficultyFactor);
 
@@ -455,6 +465,28 @@ Vector3 GetShotVector(Match *match, Player *player, const Vector3 &nextStartPos,
   // best case result
 
   float desiredHeight = 0.05f;
+  if (shotType > 0) {
+    // como el FIFA: cuanto más se carga, más alto sale (a fondo se va por arriba)
+    desiredHeight = 0.02f + std::pow(currentAnim->originatingCommand.touchInfo.desiredPower, 2.5f) * 0.30f;
+    if (shotType == 2) desiredHeight *= 0.6f;
+    if (shotType == 3) {
+      // potente: del medio del arco para abajo. Altura de llegada 0.2-1.1 m según la carga, compensando la caída de la pelota
+      float d = std::max(4.0f, (Vector3(-player->GetTeam()->GetSide() * pitchHalfW, 0, 0) - ball->Predict(0)).Get2D().GetLength());
+      float t = d / std::max(20.0f, power);
+      float h = 0.2f + currentAnim->originatingCommand.touchInfo.desiredPower * 0.9f;
+      desiredHeight = clamp((h + 4.9f * t * t - ball->Predict(0).coords[2]) / d, 0.0f, 0.2f);
+    }
+    if (shotType == 6) desiredHeight *= 0.8f;
+  }
+  if (shotType == 4) {
+    // picada: por arriba del arquero, la fuerza decide cuán lejos cae
+    float p = currentAnim->originatingCommand.touchInfo.desiredPower;
+    Vector3 lob = currentAnim->originatingCommand.touchInfo.desiredDirection.Get2D().GetNormalized(spatialState.directionVec) * (9.0f + p * 9.0f) + Vector3(0, 0, 5.5f + p * 3.5f);
+    lob = lob + Vector3(random(-1, 1), random(-1, 1), random(-0.5f, 0.5f)) * difficultyFactor * 2.0f;
+    xRot = yRot = 0;
+    zRot = random(-20, 20) * difficultyFactor;
+    return lob;
+  }
   Vector3 desiredShot = (currentAnim->originatingCommand.touchInfo.desiredDirection.Get2D() + Vector3(0, 0, desiredHeight)).GetNormalized() * power;
   if (Verbose()) {
     desiredShot.Print();
@@ -513,6 +545,8 @@ Vector3 GetShotVector(Match *match, Player *player, const Vector3 &nextStartPos,
   radian amount = bodyTouchAngle * 0.25f;
   shot.Rotate2D(amount * (0.4f + 0.6f * NormalizedClamp(shot.GetLength(), 0.0f, 70.0f)));
   zRot = amount * -420 + (random(-20, 20) * plannedCurveFactor);
+  if (shotType == 2) { shot.Rotate2D(amount * 0.25f); zRot *= 1.8f; } // colocado: rosca hacia el palo lejano
+  if (shotType == 3) zRot *= 0.3f;
 
   //SetRedDebugPilon(match->GetBall()->Predict(0).Get2D() + touchVec.Get2D() * 0.4f);
 

@@ -34,8 +34,8 @@ namespace blunted {
       }
     }
 
-    joyButtonActivate = 1;
-    joyButtonEscape = 1;
+    joyButtonActivate = 0; // A / cruz (mandos reconocidos: managers/usereventmanager.cpp)
+    joyButtonEscape = 1;   // B / círculo
     activeJoystick = 0;
 
     keyboard = true;

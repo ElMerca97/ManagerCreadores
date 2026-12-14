@@ -300,6 +300,8 @@ class HumanoidBase {
     std::vector<FloatArray> uniqueFullbodyMesh;
     std::vector < std::vector<WeightedVertex> > weightedVerticesVec; // < subgeoms < vertices > >
     unsigned int fullbodySubgeomCount;
+    int headSubgeom = -1, eyeSubgeom = -1; // cabeza de Quaternius ("qhead.png", "qeye.png"): se deforman con Cara::ShapeHead
+    int noseSubgeom = -1; // submalla de la nariz (textura "nose.png"): se deforma en PrepareFullbodyModel, ver cara.hpp
     std::vector<int*> uniqueIndicesVec;
     std::vector<Joint> joints;
     Vector3 fullbodyOffset;

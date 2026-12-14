@@ -15,6 +15,7 @@ namespace blunted {
   bool Renderer3DMessage_RenderView::Execute(void *caller) {
 
     Renderer3D *renderer = static_cast<Renderer3D*>(caller);
+    renderer->ProfileMark("a_espera");
 
     renderer->ClearBuffer(Vector3(0, 0, 0), false, true);
 
@@ -116,7 +117,7 @@ namespace blunted {
     renderer->BindFrameBuffer(view.gBufferID);
 
     // framebuffer starts at lower left 0,0
-    renderer->SetViewport(0, 0, view.width, view.height);
+    renderer->SetViewport(0, 0, view.renderWidth, view.renderHeight);
 
     renderer->SetMatrix("projectionMatrix", projectionMatrix);
     renderer->SetMatrix("viewMatrix", viewMatrix);
@@ -145,8 +146,10 @@ namespace blunted {
       renderer->ClearBuffer(Vector3(0, 0, 0), true, true);
     }
 
+    renderer->SetFramebufferGammaCorrection(true); // el albedo es sRGB: se guarda codificado y se lee lineal
     renderer->RenderVertexBuffer(buffer.visibleGeometry, e_RenderMode_Full);
-
+    renderer->SetFramebufferGammaCorrection(false);
+    renderer->ProfileMark("b_gbuffer");
 
 
     // lighting phase
@@ -173,8 +176,10 @@ namespace blunted {
     // ambient
     renderer->UseShader("ambient");
 
-    renderer->SetUniformFloat("ambient", "contextWidth", (float)view.width);
-    renderer->SetUniformFloat("ambient", "contextHeight", (float)view.height);
+    renderer->SetUniformFloat("ambient", "contextWidth", (float)view.renderWidth);
+    renderer->SetUniformFloat("ambient", "contextHeight", (float)view.renderHeight);
+    float uvX = view.renderWidth / (float)view.allocWidth, uvY = view.renderHeight / (float)view.allocHeight; // la parte de los buffers que se usa
+    renderer->SetUniformFloat2("ambient", "uvScale", uvX, uvY);
     renderer->SetUniformFloat("ambient", "contextX", (float)0);
     renderer->SetUniformFloat("ambient", "contextY", (float)0);
     renderer->SetUniformFloat2("ambient", "cameraClip", depthParamNear, depthParamFar);
@@ -187,6 +192,7 @@ namespace blunted {
     renderer->SetDepthMask(false);
 
     renderer->RenderOverlay2D();
+    renderer->ProfileMark("c_ambiente");
 
     // lights
     //renderer->SetMatrixMode(e_MatrixMode_ModelView);
@@ -196,8 +202,9 @@ namespace blunted {
     renderer->SetBlendingMode(e_BlendingMode_On);
     renderer->SetBlendingFunction(e_BlendingFunction_One, e_BlendingFunction_One);
 
-    renderer->SetUniformFloat("lighting", "contextWidth", (float)view.width);
-    renderer->SetUniformFloat("lighting", "contextHeight", (float)view.height);
+    renderer->SetUniformFloat("lighting", "contextWidth", (float)view.renderWidth);
+    renderer->SetUniformFloat("lighting", "contextHeight", (float)view.renderHeight);
+    renderer->SetUniformFloat2("lighting", "uvScale", uvX, uvY);
     renderer->SetUniformFloat("lighting", "contextX", (float)0);
     renderer->SetUniformFloat("lighting", "contextY", (float)0);
     renderer->SetUniformMatrix4("lighting", "inverseProjectionViewMatrix", inverseProjectionViewMatrix);
@@ -210,6 +217,7 @@ namespace blunted {
     renderer->SetDepthMask(false);
 
     renderer->RenderLights(buffer.visibleLights, projectionMatrix, viewMatrix);
+    renderer->ProfileMark("d_sol");
 
     renderer->SetBlendingMode(e_BlendingMode_Off);
     renderer->SetDepthMask(true);
@@ -240,10 +248,13 @@ namespace blunted {
 
     renderer->SetUniformFloat("postprocess", "contextWidth", (float)view.width);
     renderer->SetUniformFloat("postprocess", "contextHeight", (float)view.height);
+    renderer->SetUniformFloat2("postprocess", "uvScale", uvX, uvY);
     renderer->SetUniformFloat("postprocess", "contextX", (float)view.x);
     renderer->SetUniformFloat("postprocess", "contextY", (float)(height - (view.y + view.height)));
     renderer->SetUniformFloat2("postprocess", "cameraClip", depthParamNear, depthParamFar);
     renderer->SetUniformFloat("postprocess", "fogScale", 0.8f - NormalizedClamp(buffer.cameraFOV, 20, 100) * 0.6f);
+    renderer->SetUniformFloat("postprocess", "night", cinemaFX.night);
+    renderer->SetUniformFloat("postprocess", "natural", cinemaFX.natural);
 
     renderer->SetViewport(view.x, height - (view.y + view.height), view.width, view.height);
 
@@ -260,6 +271,7 @@ namespace blunted {
     renderer->SetFramebufferGammaCorrection(true);
     renderer->RenderOverlay2D();
     renderer->SetFramebufferGammaCorrection(false);
+    renderer->ProfileMark("e_post");
 
     renderer->SetTextureUnit(2);
     renderer->BindTexture(0);
@@ -291,6 +303,7 @@ namespace blunted {
 
   bool Renderer3DMessage_RenderShadowMap::Execute(void *caller) {
     Renderer3D *renderer = static_cast<Renderer3D*>(caller);
+    renderer->ProfileMark("a_espera");
 
     // SORTING update: because we pass a const reference, we need to sort vertexbuffers in graphics_light (or wherever we invoke this)
 
@@ -345,6 +358,7 @@ namespace blunted {
     //renderer->SetPerspective(width / (height * 1.0));
 
     renderer->SetCullingMode(e_CullingMode_Back);
+    renderer->ProfileMark("f_sombra");
 
     return true;
   }

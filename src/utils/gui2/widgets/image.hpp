@@ -19,7 +19,10 @@ namespace blunted {
 
       virtual void GetImages(std::vector < boost::intrusive_ptr<Image2D> > &target);
 
-      void LoadImage(const std::string &filename);
+      void LoadImage(const std::string &filename) { LoadImageCropped(filename, 1.0f, 1.0f); }
+      // escudos: sin deformar (encaja con su proporción) y scale veces el recuadro, centrado en él
+      void LoadLogo(const std::string &filename, float scale = 1.25f);
+      void LoadImageCropped(const std::string &filename, float cropW, float cropH); // sólo ese trozo de arriba a la izquierda (fracción)
       virtual void Redraw();
 
       virtual void SetSize(float new_width_percent, float new_height_percent);

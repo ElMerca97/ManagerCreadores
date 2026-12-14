@@ -12,7 +12,7 @@
 #include "utils/gui2/widgets/grid.hpp"
 #include "utils/gui2/widgets/button.hpp"
 #include "utils/gui2/widgets/image.hpp"
-#include "utils/gui2/widgets/slider.hpp"
+#include "utils/gui2/widgets/choice.hpp"
 #include "utils/gui2/widgets/iconselector.hpp"
 
 using namespace blunted;
@@ -27,9 +27,12 @@ class MatchOptionsPage : public Gui2Page {
 
     Gui2Button *buttonStart;
 
+    void UpdateKits();
+
   protected:
-    Gui2Slider *difficultySlider;
-    Gui2Slider *matchDurationSlider;
+    Gui2Choice *difficultyChoice, *durationChoice, *stadiumChoice;
+    Gui2Choice *kitChoice[2] = { 0, 0 };
+    Gui2Image *kitImage[2][2] = { { 0, 0 }, { 0, 0 } }; // [lado][camiseta 1 o 2]
 
 };
 
