@@ -40,16 +40,17 @@ const float _default_MatchDuration = 0.4f;
 
 const float _default_QuantizedDirectionBias = 0.0f;
 
-const float _default_AgilityFactor = 0.5f;
-const float _default_AccelerationFactor = 0.5f;
+// estilo FIFA/PES: giros y arranques más rápidos, pases más asistidos (main.cpp pasa las configs viejas de fábrica a estos)
+const float _default_AgilityFactor = 0.7f;
+const float _default_AccelerationFactor = 0.65f;
 
-const float _default_ShortPass_AutoDirection = 0.4f;
-const float _default_ShortPass_AutoPower = 0.45f;
-const float _default_ThroughPass_AutoDirection = 0.2f;
-const float _default_ThroughPass_AutoPower = 0.4f;
-const float _default_HighPass_AutoDirection = 0.2f;
-const float _default_HighPass_AutoPower = 0.3f;
-const float _default_Shot_AutoDirection = 0.2f;
+const float _default_ShortPass_AutoDirection = 0.7f;
+const float _default_ShortPass_AutoPower = 0.7f;
+const float _default_ThroughPass_AutoDirection = 0.5f;
+const float _default_ThroughPass_AutoPower = 0.6f;
+const float _default_HighPass_AutoDirection = 0.45f;
+const float _default_HighPass_AutoPower = 0.5f;
+const float _default_Shot_AutoDirection = 0.35f;
 
 const float distanceToVelocityMultiplier = 2.6f; // for example: when we need to travel 4 meters, we need to go at velo 4 * distanceToVelocityMultiplier
 
@@ -74,7 +75,8 @@ typedef std::list<int> DataSet;
 typedef std::deque<int> DataSet;
 #endif
 
-const SDL_Keycode defaultKeyIDs[18] = { SDLK_UP, SDLK_RIGHT, SDLK_DOWN, SDLK_LEFT, SDLK_w, SDLK_a, SDLK_s, SDLK_d, SDLK_w, SDLK_a, SDLK_s, SDLK_d, SDLK_q, SDLK_z, SDLK_e, SDLK_c, SDLK_F1, SDLK_RETURN };
+// W A S D en cruz como los botones del mando: W = Y (arriba), A = X (izquierda), S = A (abajo), D = B (derecha)
+const SDL_Keycode defaultKeyIDs[18] = { SDLK_UP, SDLK_RIGHT, SDLK_DOWN, SDLK_LEFT, SDLK_w, SDLK_d, SDLK_s, SDLK_a, SDLK_w, SDLK_d, SDLK_s, SDLK_a, SDLK_q, SDLK_z, SDLK_e, SDLK_c, SDLK_F1, SDLK_RETURN };
 
 class Player;
 

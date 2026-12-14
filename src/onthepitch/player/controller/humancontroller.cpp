@@ -336,7 +336,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
       // ruleta: la anim de skills.js con specialvar1 52; sale 45° hacia el lado del giro
       PlayerCommand spin = commandQueue.at(ballControlIndex);
       spin.useSpecialVar1 = true;
-      spin.specialVar1 = 52;
+      spin.specialVar1 = spinVar;
       spin.desiredDirection = CastPlayer()->GetDirectionVec().GetRotated2D(spinSide * 0.25f * pi);
       spin.desiredVelocityFloat = walkVelocity;
       spin.useDesiredLookAt = true;
@@ -493,6 +493,23 @@ void HumanController::Process() {
         allowShot = false;
       }
 
+      // Habilidad + Regate / Pase corto / Pase alto: bicicleta, elástica, croqueta en vez del pase. Sale 45° hacia el lado de las
+      // flechas; si la anim no encaja con la carrera (parado o corriendo), queda el control normal
+      if (hid->GetButton(e_ButtonFunction_Special) && !match->IsInSetPiece() && match->GetDesignatedPossessionPlayer() == player) {
+        int var = 0;
+        if (hid->GetButton(e_ButtonFunction_Dribble) && !hid->GetPreviousButtonState(e_ButtonFunction_Dribble)) var = 53;
+        if (hid->GetButton(e_ButtonFunction_ShortPass) && !hid->GetPreviousButtonState(e_ButtonFunction_ShortPass)) var = 54;
+        if (hid->GetButton(e_ButtonFunction_HighPass) && !hid->GetPreviousButtonState(e_ButtonFunction_HighPass)) var = 55;
+        if (var) {
+          Vector3 in = hid->GetDirection();
+          spinVar = var;
+          spinSide = in.GetLength() > 0.5f && in.GetAngle2D(CastPlayer()->GetDirectionVec()) < 0 ? -1 : 1;
+          spinUntil_ms = match->GetActualTime_ms() + 700;
+          allowShortPass = allowHighPass = false;
+          Log(e_Notice, "HumanController", "habilidad", "skill pedida: " + int_to_str(var));
+        }
+      }
+
       if (hid->GetButton(e_ButtonFunction_ShortPass) && !hid->GetPreviousButtonState(e_ButtonFunction_ShortPass) && allowShortPass) {
         actionMode = 2;
         actionButton = e_ButtonFunction_ShortPass;
@@ -548,7 +565,7 @@ void HumanController::Process() {
       spinSector = sector;
       spinLast_ms = now;
       if (spinSteps >= 3) { // tres cuartos de vuelta seguidos
-        if (hasPossession) { spinUntil_ms = now + 700; spinSide = spinSign; Log(e_Notice, "HumanController", "habilidad", "ruleta pedida"); }
+        if (hasPossession) { spinUntil_ms = now + 700; spinSide = spinSign; spinVar = 52; Log(e_Notice, "HumanController", "habilidad", "ruleta pedida"); }
         spinSteps = 0;
       }
     }
@@ -594,6 +611,7 @@ void HumanController::Reset() {
   spinSide = 1;
   spinLast_ms = 0;
   spinUntil_ms = 0;
+  spinVar = 52;
   heldSkill = heldSprint = heldSwitch = heldDribble = false;
 
   lastSwitchTime_ms = -10000;

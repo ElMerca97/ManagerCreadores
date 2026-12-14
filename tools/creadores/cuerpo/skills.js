@@ -1,7 +1,7 @@
 // Skills de regate (media/animations/ballcontrol/skills/*.anim): controles de balón con firulete antes del toque.
 // Llegan caminando con pelota (5 m/s, lo que pide el motor para un control) y salen 45° a la derecha (el motor también
-// carga cada anim en espejo: hacia la izquierda). Llevan specialvar1 = 50: el filtro de propiedades de CrudeSelection
-// las deja afuera del regate normal; la IA las pide con ese valor (elizacontroller.cpp).
+// carga cada anim en espejo: hacia la izquierda). Cada una lleva su specialvar1 (51-55): el filtro de propiedades de CrudeSelection
+// las deja afuera del regate normal; la IA (elizacontroller.cpp) y la persona (humancontroller.cpp) piden la que quieren.
 // Pasos: cada pie queda plantado en el suelo mientras apoya (no patina) y vuela al próximo apoyo, o por un camino propio.
 // Uso: node tools/creadores/cuerpo/skills.js   (escribe en data/ y out/)
 const fs = require("fs");
@@ -99,15 +99,15 @@ function build(def) {
 const ballAt = (f) => [0, -0.55 - V * f];
 
 const SKILLS = [
-  { file: "bicicleta", name: "Bicicleta", end: 81, turnAt: 54, touch: [54, "r"],
+  { file: "bicicleta", name: "Bicicleta", special: 53, end: 81, turnAt: 54, touch: [54, "r"],
     // la izquierda pasa por encima de la pelota de adentro hacia afuera y apoya bien abierta; sale con la derecha
     steps: [[0, "r"], [14, "l"], [28, "r"], [46, "l", { side: 0.34, via: [[36, [-0.02, ballAt(36)[1] + 0.12, 0.3]], [41, [0.16, ballAt(41)[1] - 0.05, 0.32]]] }], [54, "r", { ahead: 0.45, side: 0.0 }], [68, "l"], [81, "r"]],
     pose: (f) => ({ body: [[f > 36 && f < 54 ? 11 * Math.sin(((f - 36) / 18) * Math.PI) : 0, F.Y]] }) },
-  { file: "elastica", name: "Elástica", end: 78, turnAt: 50, touch: [50, "r"],
+  { file: "elastica", name: "Elástica", special: 54, end: 78, turnAt: 50, touch: [50, "r"],
     // la derecha empuja hacia afuera con el exterior y vuelve hacia adentro: firulete en el aire antes del toque
     steps: [[0, "l"], [14, "r"], [30, "l", { side: 0.16 }], [50, "r", { ahead: 0.45, side: -0.02, via: [[40, [-0.22, ballAt(40)[1] + 0.05, 0.12]], [45, [-0.14, ballAt(45)[1], 0.11]]] }], [64, "l"], [78, "r"]],
     pose: (f) => ({ middle: [[f > 36 && f < 52 ? -8 : 0, F.Y]] }) },
-  { file: "croqueta", name: "Croqueta", end: 80, turnAt: 50, touch: [50, "r"],
+  { file: "croqueta", name: "Croqueta", special: 55, end: 80, turnAt: 50, touch: [50, "r"],
     // pasa la pelota de la izquierda a la derecha con dos toques rápidos al costado
     steps: [[0, "r"], [14, "l"], [30, "r", { side: 0.16 }], [40, "l", { ahead: 0.42, side: 0.02 }], [50, "r", { ahead: 0.4, side: 0.04 }], [64, "l"], [80, "r"]] },
   { file: "ruleta", name: "Ruleta", special: 52, end: 84, turnAt: 58, touch: [58, "r"],

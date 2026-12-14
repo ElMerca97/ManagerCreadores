@@ -216,7 +216,7 @@ const repeat = (m, times) => Array.from({ length: times }, () => m).flat();
 const CLIPS = {
   bombo: () => mix([drums(1), 0.2], [murmullo(1), 0.05]),
   trompetas: () => mix([trumpets(RIFF), 0.2], [drums(1), 0.1], [murmullo(1), 0.04]),
-  canto: () => mix([voices(CHANT, 0.5, 70, "o"), 0.22], [drums(1), 0.07], [murmullo(1), 0.05]),
+  // canto: ya no se sintetiza; hinchada_canto*.wav son grabaciones reales (Wikimedia Commons, ver CREDITOS.txt)
   palmas: () => mix([claps(), 0.16], [voices(repeat(VAMOS, 4), 0.5, 60, "a"), 0.16], [murmullo(1), 0.05]),
   festejo: () => mix([roar(), 0.2], [trumpets(FANFARE, 1, true), 0.14], [drums(1, true), 0.08], [voices([["A4", 6], [null, 2]], 0.5, 60, "a"), 0.12]),
 };

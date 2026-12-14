@@ -173,7 +173,7 @@ void GameTask::ProcessPhase() {
   }
 
   // sin partido ni escena de menú es la intro (con su propio audio): música apagada
-  Music::Update(match ? Music::C_Match : menuScene ? Music::C_Menu : Music::C_None);
+  Music::Update(match ? Music::C_None : menuScene ? Music::C_Menu : Music::C_None); // en el partido, sin música: la hinchada y el relator
 
 }
 

@@ -249,15 +249,22 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
     { Tr("Pase alto / centro", "High pass / cross"), highPass, "B", false },
     { Tr("Tiro (más carga: más fuerte y más alto)", "Shot (more charge: harder and higher)"), shot, "X", false },
     { Tr("Pedir desmarque a un compañero", "Call a teammate's run"), sw, "LB", false },
-    { Tr("HABILIDADES (botón de habilidad) Y TIROS", "SKILLS (skill button) AND SHOTS"), "", "", true },
+    { Tr("HABILIDADES (conduciendo sin correr; salen hacia el lado de las flechas)", "SKILLS (dribbling, not sprinting; exit towards the arrows)"), "", "", true },
+    { Tr("Bicicleta", "Step-over"), skill + " + " + dribble, "LT + RT", false },
+    { Tr("Elástica", "Elastico"), skill + " + " + shortPass, "LT + A", false },
+    { Tr("Croqueta", "La croqueta"), skill + " + " + highPass, "LT + B", false },
+    { Tr("Ruleta (girar: abajo, derecha, arriba, izquierda)", "Roulette (rotate: down, right, up, left)"), skill + Tr(" + girar las flechas", " + rotate arrows"), Tr("LT + girar el stick", "LT + rotate stick"), false },
     { Tr("Pase picado (por arriba, al espacio)", "Lobbed through pass"), skill + " + " + longPass, "LT + Y", false },
+    { Tr("TIROS ESPECIALES", "SPECIAL SHOTS"), "", "", true },
     { Tr("Picada / vaselina", "Chip shot"), skill + " + " + shot, "LT + X", false },
     { Tr("Rabona", "Rabona"), skill + " + " + sprint + " + " + shot, "LT + RB + X", false },
-    { Tr("Ruleta (girar: abajo, derecha, arriba, izquierda)", "Roulette (rotate: down, right, up, left)"), skill + Tr(" + girar las flechas", " + rotate arrows"), Tr("LT + girar el stick", "LT + rotate stick"), false },
     { Tr("Tiro potente (" + sw + " y " + sprint + " juntas, media carga o más)", "Power shot (" + sw + " and " + sprint + " together, half charge or more)"), sw + " + " + sprint + " + " + shot, "LB + RB + X", false },
     { Tr("Tiro colocado (con rosca)", "Finesse shot"), dribble + " + " + shot, "RT + X", false },
     { Tr("Amague de tiro (mientras carga el tiro)", "Fake shot (while charging)"), shot + Tr(" y después ", " then ") + shortPass, Tr("X y después A", "X then A"), false },
     { Tr("Arrancar con pelota larga", "Knock-on sprint"), dribble + " + " + sprint, "RT + RB", false },
+    { Tr("Chilena (quieto y de espaldas al arco, con el centro en el aire)", "Bicycle kick (standing, back to goal, ball in the air)"), shot, "X", false },
+    { Tr("Cabezazo (pelota a la altura de la cabeza)", "Header (ball at head height)"), shot + " / " + shortPass, "X / A", false },
+    { Tr("Palomita (corriendo hacia un centro a media altura)", "Diving header (sprinting onto a mid-height cross)"), sprint + " + " + shot, "RB + X", false },
     { Tr("SIN LA PELOTA", "OFF THE BALL"), "", "", true },
     { Tr("Presionar al rival", "Pressure"), key(e_ButtonFunction_Pressure), "A", false },
     { Tr("Presión de todo el equipo", "Team pressure"), key(e_ButtonFunction_TeamPressure), "X", false },
@@ -270,7 +277,11 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
   UiStyle::Panel(windowManager, this, "controlslist_panel", 4, 4, 92, 92);
   UiStyle::Title(windowManager, this, "controlslist_title", 6, 5.5f, Tr("Controles y comandos   (Esc para volver)", "Controls and moves   (Esc to go back)"));
 
-  float y = 14.0f, h = 2.3f;
+  // filas más juntas si no entran: de 14 a 82 (abajo van las ayudas)
+  int headers = 0;
+  for (const Row &r : rows) headers += r.header ? 1 : 0;
+  const float step = std::min(2.65f, (82.0f - 14.0f - headers * 0.6f) / rows.size());
+  float y = 14.0f, h = step * 0.87f;
   for (size_t i = 0; i < rows.size(); i++) {
     const Row &r = rows[i];
     Vector3 color = r.header ? UiStyle::GOLD : UiStyle::WHITE;
@@ -278,7 +289,7 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
     UiStyle::Text(windowManager, this, "controlslist_a" + int_to_str(i), 7, y, h, r.action, color);
     if (!r.keyboard.empty()) UiStyle::Text(windowManager, this, "controlslist_k" + int_to_str(i), 55, y, h, r.keyboard, r.header ? UiStyle::GOLD : UiStyle::WHITE);
     if (!r.gamepad.empty()) UiStyle::Text(windowManager, this, "controlslist_g" + int_to_str(i), 78, y, h, r.gamepad, r.header ? UiStyle::GOLD : UiStyle::WHITE);
-    y += 2.65f;
+    y += step;
   }
 
   // ayudas (no hay que hacer nada: funcionan solas)
@@ -1559,16 +1570,15 @@ AudioPage::AudioPage(Gui2WindowManager *windowManager, const Gui2PageData &pageD
   };
 
   sliderVolume = addSlider(Tr("Volumen general", "Master volume"), "audio_volume", 0.5f);
+  addSlider(Tr("Volumen del relator (al mínimo, apagado)", "Commentator volume (lowest: off)"), "audio_relator", 1.0f);
   addMusic(Tr("Música del menú", "Menu music"), Music::C_Menu, "music_menu");
   addSlider(Tr("Volumen música del menú", "Menu music volume"), "music_volume_menu", 0.7f);
-  addMusic(Tr("Música del partido", "Match music"), Music::C_Match, "music_match");
-  addSlider(Tr("Volumen música del partido", "Match music volume"), "music_volume_match", 0.3f);
 
   grid->UpdateLayout(0.5);
   this->AddView(grid);
   grid->Show();
 
-  UiStyle::Text(windowManager, this, "audio_note", 11, 53, 2.4f, Tr("Izquierda / derecha cambia el tema y suena al momento. El del partido se escucha debajo del público.", "Left / right changes the track and plays it right away. Match music plays under the crowd."), UiStyle::MUTED);
+  UiStyle::Text(windowManager, this, "audio_note", 11, 53, 2.4f, Tr("Izquierda / derecha cambia el tema y suena al momento. En el partido no hay música: suenan la hinchada y el relator.", "Left / right changes the track and plays it right away. Matches have no music: just the crowd and the commentator."), UiStyle::MUTED);
   UiStyle::Text(windowManager, this, "audio_note2", 11, 57, 2.4f, Tr("Tus temas: copiá mp3, wav, wma o m4a a la carpeta media/music del juego.", "Your tracks: copy mp3, wav, wma or m4a files to the game's media/music folder."), UiStyle::GOLD);
 
   sliderVolume->SetFocus();

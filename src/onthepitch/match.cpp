@@ -35,6 +35,7 @@
 #include "cinematic.hpp"
 #include "goalcard.hpp"
 #include "hinchada.hpp"
+#include "relator.hpp"
 #include "lang.hpp"
 
 extern int creadoresMouseWheel; // vueltas de la rueda del ratón, las suma UserEventManager
@@ -399,6 +400,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   GoalCard::Start(this);
   Selfie::Reset(this);
   Hinchada::Start(this);
+  Relator::Start(this);
 
   // for usage in destructor
   scene3D = GetScene3D();
@@ -499,6 +501,7 @@ void Match::Exit() {
   Cinematic::Stop(this);
   GoalCard::Stop(this);
   Hinchada::Stop(this);
+  Relator::Stop(this);
 
   // remove, don't delete, because main.cpp is owner
   GetDynamicNode()->RemoveObject(GetGreenDebugPilon());
@@ -1178,6 +1181,7 @@ void Match::Process() {
   GoalCard::Tick(this);
   Selfie::Tick(this);
   Hinchada::Tick(this);
+  Relator::Tick(this);
 
   if (gameOver) {
     // todonow: just once ^
@@ -1359,6 +1363,7 @@ void Match::Process() {
           // sin texto de gol (también en contra)
         }
 
+        Relator::Event(ownGoal ? "gol_en_contra" : "gol", lastGoalScorer);
         MatchBridge::OnGoal(GetLastGoalTeamID(), lastGoalScorer ? lastGoalScorer->GetPlayerData()->GetDatabaseID() : -1, ownGoal, matchTime_ms);
         Career::OnGoal(GetLastGoalTeamID(), lastGoalScorer ? lastGoalScorer->GetPlayerData()->GetDatabaseID() : -1, ownGoal); // goleadores del modo carrera
         goalLog[GetLastGoalTeamID() & 1].push_back((lastGoalScorer ? lastGoalScorer->GetPlayerData()->GetLastName() : std::string("Gol")) + " " + int_to_str(matchTime_ms / 60000 + 1) + "'" + (ownGoal ? " (e/c)" : ""));

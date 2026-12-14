@@ -9,6 +9,7 @@
 #endif
 
 #include "main.hpp"
+#include "gamedefines.hpp"
 #include "menu/matchbridge.hpp"
 #include "onthepitch/aim.hpp"
 #include <boost/filesystem.hpp>
@@ -338,6 +339,23 @@ int main(int argc, char** argv) {
   if (argc > 1 && argv[1][0] != '-') configFile = argv[1];
   MatchBridge::ParseArgs(argc, argv);
   config->LoadFile(configFile.c_str());
+
+  // v1.3: partido más fluido y teclado con la cruz del mando. Sólo cambia lo que sigue con el valor de fábrica anterior.
+  if (config->GetInt("ajustes_version", 0) < 13) {
+    struct { const char *key; float old, now; } gp[] = {
+      { "gameplay_agilityfactor", 0.5f, _default_AgilityFactor }, { "gameplay_accelerationfactor", 0.5f, _default_AccelerationFactor },
+      { "gameplay_shortpass_autodirection", 0.4f, _default_ShortPass_AutoDirection }, { "gameplay_shortpass_autopower", 0.45f, _default_ShortPass_AutoPower },
+      { "gameplay_throughpass_autodirection", 0.2f, _default_ThroughPass_AutoDirection }, { "gameplay_throughpass_autopower", 0.4f, _default_ThroughPass_AutoPower },
+      { "gameplay_highpass_autodirection", 0.2f, _default_HighPass_AutoDirection }, { "gameplay_highpass_autopower", 0.3f, _default_HighPass_AutoPower },
+      { "gameplay_shot_autodirection", 0.2f, _default_Shot_AutoDirection } };
+    for (auto &g : gp) if (fabs(config->GetReal(g.key, g.old) - g.old) < 0.001f) config->Set(g.key, (real)g.now);
+    for (int f : { 5, 9 }) { // pase alto/barrida en A y tiro/presión de equipo en D -> al revés, como B y X del mando
+      std::string a = "input_keyboard_" + int_to_str(f), d = "input_keyboard_" + int_to_str(f + 2);
+      if (config->GetInt(a.c_str(), SDLK_a) == SDLK_a && config->GetInt(d.c_str(), SDLK_d) == SDLK_d) { config->SetInt(a.c_str(), SDLK_d); config->SetInt(d.c_str(), SDLK_a); }
+    }
+    config->SetInt("ajustes_version", 13);
+    config->SaveFile(configFile);
+  }
 
   // sin esto, con la escala de Windows en 125% el juego recibe una resolución achicada y Windows lo estira (borroso)
   SetProcessDPIAware();

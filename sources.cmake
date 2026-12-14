@@ -472,6 +472,7 @@ set(GAME_SOURCES
    src/onthepitch/cinematic.cpp
    src/onthepitch/goalcard.cpp
    src/onthepitch/hinchada.cpp
+   src/onthepitch/relator.cpp
    src/onthepitch/AIsupport/mentalimage.cpp
    src/onthepitch/AIsupport/AIfunctions.cpp
    src/onthepitch/proceduralpitch.cpp

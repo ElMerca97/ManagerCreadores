@@ -14,6 +14,7 @@
 #include "../menu/matchbridge.hpp"
 #include "../menu/career.hpp"
 #include "drill.hpp"
+#include "relator.hpp"
 #include "lang.hpp"
 
 Referee::Referee(Match *match) : match(match) {
@@ -119,6 +120,7 @@ void Referee::Process() {
         if (match->GetMatchPhase() == e_MatchPhase_1stExtraTime) nextPhase = e_MatchPhase_2ndExtraTime;
         if (match->GetMatchPhase() == e_MatchPhase_2ndExtraTime) nextPhase = e_MatchPhase_Penalties;
         match->SetMatchPhase(nextPhase);
+        Relator::Event(nextPhase == e_MatchPhase_2ndHalf ? "entretiempo" : "final");
       }
     }
 
@@ -150,9 +152,10 @@ void Referee::Process() {
 
         } else if ((ballPos.coords[0] > 0 && lastSide > 0) || (ballPos.coords[0] < 0 && lastSide < 0)) {
           buffer.desiredSetPiece = e_SetPiece_Corner;
+          Relator::Event("corner");
           buffer.stopTime = match->GetActualTime_ms();
-          buffer.prepareTime = match->GetActualTime_ms() + 2000;
-          buffer.startTime = buffer.prepareTime + 2000;
+          buffer.prepareTime = match->GetActualTime_ms() + 1200; // reanudación rápida, como en FIFA/PES (antes 2 s + 2 s)
+          buffer.startTime = buffer.prepareTime + 1000;
           float y = ballPos.coords[1];
           if (y > 0) y = pitchHalfH; else
                      y = -pitchHalfH;
@@ -161,9 +164,10 @@ void Referee::Process() {
 
         } else {
           buffer.desiredSetPiece = e_SetPiece_GoalKick;
+          Relator::Event("saque_arco");
           buffer.stopTime = match->GetActualTime_ms();
-          buffer.prepareTime = match->GetActualTime_ms() + 2000;
-          buffer.startTime = buffer.prepareTime + 2000;
+          buffer.prepareTime = match->GetActualTime_ms() + 1200;
+          buffer.startTime = buffer.prepareTime + 1000;
           buffer.restartPos = Vector3(pitchHalfW * 0.92 * -lastSide, 0, 0);
           buffer.teamID = abs(lastTouchTeam->GetID() - 1);
         }
@@ -185,8 +189,8 @@ void Referee::Process() {
           buffer.teamID = abs(lastTouchTeam->GetID() - 1);
           buffer.desiredSetPiece = e_SetPiece_ThrowIn;
           buffer.stopTime = match->GetActualTime_ms();
-          buffer.prepareTime = match->GetActualTime_ms() + 2000;
-          buffer.startTime = buffer.prepareTime + 2000;
+          buffer.prepareTime = match->GetActualTime_ms() + 1200;
+          buffer.startTime = buffer.prepareTime + 1000;
           buffer.restartPos.coords[0] = clamp(ballPos.coords[0], -pitchHalfW + 0.6f, pitchHalfW - 0.6f);
           if (ballPos.coords[1] >  0) buffer.restartPos.coords[1] = pitchHalfH;
           if (ballPos.coords[1] <= 0) buffer.restartPos.coords[1] = -pitchHalfH;
@@ -307,12 +311,13 @@ void Referee::BallTouched() {
           match->StopPlay();
           buffer.desiredSetPiece = e_SetPiece_FreeKick;
           buffer.stopTime = match->GetActualTime_ms();
-          buffer.prepareTime = match->GetActualTime_ms() + 2000;
-          buffer.startTime = buffer.prepareTime + 2000;
+          buffer.prepareTime = match->GetActualTime_ms() + 1200;
+          buffer.startTime = buffer.prepareTime + 1000;
           buffer.restartPos = playerIter->second;
           buffer.teamID = abs(lastTouchTeamID - 1);
           buffer.active = true;
           match->SpamMessage(Tr("¡Fuera de juego!", "Offside!"));
+          Relator::Event("offside");
           break;
         } else break;
       }
@@ -435,9 +440,9 @@ bool Referee::CheckFoul() {
     if (!penalty) {
       buffer.desiredSetPiece = e_SetPiece_FreeKick;
       buffer.stopTime = match->GetActualTime_ms();
-      buffer.prepareTime = match->GetActualTime_ms() + 2000;
+      buffer.prepareTime = match->GetActualTime_ms() + 1200;
       if (foul.foulType >= 2) buffer.prepareTime += 10000;
-      buffer.startTime = buffer.prepareTime + 2000;
+      buffer.startTime = buffer.prepareTime + 1000;
       buffer.restartPos = foul.foulPosition;
     } else {
       buffer.desiredSetPiece = e_SetPiece_Penalty;
@@ -459,6 +464,7 @@ bool Referee::CheckFoul() {
     if (foul.foulType >= 2) { void ShowFoulCard(int, int, bool); ShowFoulCard(foul.foulPlayer->GetPlayerData()->GetDatabaseID(), foul.foulPlayer->GetTeam()->GetSide(), foul.foulType == 3); }
     else if (buffer.desiredSetPiece == e_SetPiece_Penalty) match->SpamMessage(Tr("¡Penal!", "Penalty!"));
 
+    Relator::Event(buffer.desiredSetPiece == e_SetPiece_Penalty ? "penal" : foul.foulType == 3 ? "roja" : foul.foulType == 2 ? "amarilla" : "falta");
     foul.hasBeenProcessed = true;
 
     return true;

@@ -15,6 +15,7 @@
 #include "scene/resources/soundbuffer.hpp"
 
 #include "match.hpp"
+#include "relator.hpp"
 
 #include "../main.hpp"
 
@@ -323,6 +324,7 @@ BallSpatialInfo Ball::CalculatePrediction() {
 
       if (woodwork) {
         Recorder::Event("palo", clamp(momentumPredict.GetLength() * 0.05f, 0.01f, 1.0f));
+        Relator::Event("palo");
         goalpostsound->SetGain(clamp(momentumPredict.GetLength() * 0.05f, 0.01f, 1.0f) * 0.5f * GetConfiguration()->GetReal("audio_volume", 0.5f));
         goalpostsound->Poke(e_SystemType_Audio);
       }

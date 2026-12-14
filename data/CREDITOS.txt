@@ -1,0 +1,11 @@
+MANAGER CREADORES - CREDITOS DE SONIDO
+
+Canto de la hinchada (media/sounds/hinchada_canto.wav, hinchada_canto2.wav, hinchada_canto3.wav)
+  Fragmentos de "River, decime qué se siente - 5 May 2013" de Lucas Lajous, Wikimedia Commons.
+  Licencia Creative Commons Atribución 3.0 (CC BY 3.0): https://creativecommons.org/licenses/by/3.0/
+  Original: https://commons.wikimedia.org/wiki/File:River,_decime_qu%C3%A9_se_siente_-_5_May_2013.webm
+  Cambios: solo el audio, recortado en tres partes de 16 s con fundidos.
+
+Voz del relator (media/sounds/relator/)
+  Voz neuronal es-UY-MateoNeural de Microsoft (lectura en voz alta de Microsoft Edge),
+  generada con el paquete msedge-tts (https://github.com/Migushthe2nd/MsEdgeTTS, licencia MIT).

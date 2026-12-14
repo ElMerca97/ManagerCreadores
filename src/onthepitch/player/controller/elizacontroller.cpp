@@ -1102,7 +1102,7 @@ float ElizaController::_GetPassingOdds(const Vector3 &target, e_FunctionType pas
   return odds;
 }
 
-// skills de regate (ballcontrol/skills, specialvar1 = 50; tools/creadores/cuerpo/skills.js): caminando con la pelota y un rival
+// skills de regate (ballcontrol/skills, specialvar1 52-55; tools/creadores/cuerpo/skills.js): caminando con la pelota y un rival
 // delante a 1.5-4 m, a veces (más con buen regate) se pide el mismo control con firulete, 45° hacia el lado contrario al
 // rival. Va antes del control normal en la cola: si ninguna skill encaja con la pelota, queda el normal
 void ElizaController::_AddSkill(std::vector<PlayerCommand> &commandQueue, size_t index) {
@@ -1122,7 +1122,7 @@ void ElizaController::_AddSkill(std::vector<PlayerCommand> &commandQueue, size_t
   }
   PlayerCommand skill = commandQueue.at(index);
   skill.useSpecialVar1 = true;
-  skill.specialVar1 = (skillNextTry_ms / 1000) % 4 == 0 ? 52 : 50; // una de cada cuatro, la ruleta (que tiene su propio valor para que la pida la persona)
+  skill.specialVar1 = 52 + (int)((skillNextTry_ms / 1000) % 4); // ruleta, bicicleta, elástica o croqueta: cada una con su valor para que la persona pida la suya
   skill.desiredDirection = CastPlayer()->GetDirectionVec().GetRotated2D(skillSide * 0.25f * pi);
   skill.desiredVelocityFloat = walkVelocity;
   skill.useDesiredLookAt = true;

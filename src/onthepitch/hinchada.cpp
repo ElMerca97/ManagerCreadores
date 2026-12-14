@@ -28,14 +28,17 @@ namespace Hinchada {
     struct Tex { const char *name; int w, h; };
     const Tex TEXTURES[3] = { { "trapo", 512, 256 }, { "bandera", 256, 128 }, { "publico", 2048, 256 } };
     const char *SIDES[2] = { "local", "visita" };
-    const char *CLIPS[5] = { "bombo", "trompetas", "canto", "palmas", "festejo" };
-    enum { BOMBO, TROMPETAS, CANTO, PALMAS, FESTEJO };
+    // canto, canto2 y canto3: la hinchada de Boca de verdad (Wikimedia Commons, CC BY 3.0, ver CREDITOS.txt); el resto, sintetizado
+    const int NCLIPS = 7;
+    const char *CLIPS[NCLIPS] = { "bombo", "trompetas", "canto", "palmas", "canto2", "canto3", "festejo" };
+    enum { BOMBO, TROMPETAS, CANTO, PALMAS, CANTO2, CANTO3, FESTEJO };
 
     Match *match = 0;
     SDL_Surface *surfaces[3][2] = {};   // quedan vivas: el renderizador las copia después (UpdateTexture no espera)
     bool painted[3][2] = {};
     int tries = 0;
-    boost::intrusive_ptr<Sound> clips[5];
+    boost::intrusive_ptr<Sound> clips[NCLIPS];
+    unsigned long clipMs[NCLIPS] = {};
     unsigned long nextChant = 0, quietUntil = 0;
     int lastClip = -1;
 
@@ -158,7 +161,7 @@ namespace Hinchada {
       clips[clip]->Poke(e_SystemType_Audio);
       lastClip = clip;
       Log(e_Notice, "Hinchada", "Play", std::string("suena ") + CLIPS[clip]);
-      quietUntil = now + 9000; // los clips duran 8 s: no se pisan
+      quietUntil = now + clipMs[clip] + 1000; // no se pisan
     }
 
   }
@@ -179,9 +182,10 @@ namespace Hinchada {
         painted[t][side] = false;
       }
     }
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < NCLIPS; i++) {
       std::string file = std::string("media/sounds/hinchada_") + CLIPS[i] + ".wav";
       if (!boost::filesystem::exists(file)) continue;
+      clipMs[i] = (unsigned long)((boost::filesystem::file_size(file) - 44) * 1000 / (44100 * 4)); // 44,1 kHz estéreo 16 bits
       boost::intrusive_ptr < Resource<SoundBuffer> > buffer = ResourceManagerPool::GetInstance().GetManager<SoundBuffer>(e_ResourceType_SoundBuffer)->Fetch(file, true, true);
       clips[i] = boost::static_pointer_cast<Sound>(ObjectFactory::GetInstance().CreateObject(std::string("hinchada_") + CLIPS[i], e_ObjectType_Sound));
       GetScene3D()->CreateSystemObjects(clips[i]);
@@ -194,7 +198,7 @@ namespace Hinchada {
 
   void Stop(Match *m) {
     if (m != match) return;
-    for (int i = 0; i < 5; i++) if (clips[i]) { GetScene3D()->DeleteObject(clips[i]); clips[i].reset(); }
+    for (int i = 0; i < NCLIPS; i++) if (clips[i]) { GetScene3D()->DeleteObject(clips[i]); clips[i].reset(); }
     match = 0;
   }
 
@@ -207,8 +211,8 @@ namespace Hinchada {
     unsigned long now = m->GetActualTime_ms();
     if (now < quietUntil || now < nextChant) return;
     // un repertorio que no repite el anterior; cada 25 a 55 s
-    int pick;
-    do pick = rand() % 4; while (pick == lastClip && lastClip >= 0);
+    int pick = BOMBO;
+    for (int k = 0; k < 20; k++) { pick = rand() % FESTEJO; if (pick != lastClip && clips[pick]) break; } // sin bucle infinito si faltan archivos
     if (lastClip < 0) pick = BOMBO;
     Play(pick, now, pick == PALMAS ? 0.8f : 1.0f);
     nextChant = now + 25000 + rand() % 30000;

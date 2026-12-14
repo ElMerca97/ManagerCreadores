@@ -55,6 +55,7 @@ class HumanController : public PlayerController {
     // ruleta (Habilidad + flechas en giro: abajo, derecha, arriba, izquierda): cuarto de vuelta actual, pasos seguidos en el
     // mismo sentido y hasta cuándo se pide la anim de ruleta (specialvar1 52)
     int spinSector, spinSteps, spinSign, spinSide;
+    int spinVar; // qué skill se pide: 52 ruleta, 53 bicicleta, 54 elástica, 55 croqueta (Habilidad + Regate / Pase corto / Pase alto)
     unsigned long spinLast_ms, spinUntil_ms;
     bool heldSkill, heldSprint, heldSwitch, heldDribble; // modificadores apretados en algún momento de la carga (no hace falta soltarlos después del botón)
 
