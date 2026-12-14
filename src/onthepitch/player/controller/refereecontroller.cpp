@@ -154,7 +154,10 @@ void RefereeController::RequestCommand(PlayerCommandQueue &commandQueue) {
         float speed = walkVelocity;
         if (CastPlayer()->GetOfficialType() == e_OfficialType_Fan) {
           target = CastPlayer()->GetPosition().Get2D(); lookAt = target + Vector3(0, 1, 0);
-          if (Intro::FanTarget(CastPlayer(), target, lookAt, speed)) { // caminando: la anim propia (tools/creadores/cuerpo/caminar.js); si no entra, el trote que sigue
+          // caminando: la anim propia (tools/creadores/cuerpo/caminar.js), que va derecho hacia donde mira; si el destino queda de costado, primero el trote que sigue lo gira
+          bool fanWalking = Intro::FanTarget(CastPlayer(), target, lookAt, speed);
+          Vector3 toFan = target - CastPlayer()->GetPosition().Get2D();
+          if (fanWalking && toFan.GetLength() > 0.6f && toFan.GetNormalized(0).GetDotProduct(CastPlayer()->GetDirectionVec()) > 0.9f) {
             PlayerCommand walk;
             walk.desiredFunctionType = e_FunctionType_Special;
             walk.useSpecialVar1 = true;

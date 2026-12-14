@@ -166,7 +166,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
       bool doCommand = true;
 
       if (team->GetController()->GetSetPieceType() == e_SetPiece_GoalKick) {
-        if (random(0.0f, 1.0f) > 0.4f && team->GetHumanGamerCount() == 0) {
+        if (random(0.0f, 1.0f) > 0.4f && (team->GetHumanGamerCount() == 0 || team->GetLockedPlayer() != -1)) {
           actionCommand.desiredFunctionType = e_FunctionType_HighPass;
           desiredTargetPosition = Vector3((pitchHalfW * -team->GetSide()) * 0.2f, random(-pitchHalfH, pitchHalfH), 0.0f);
         } else {
@@ -279,7 +279,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
   }
 
   // dribble, pass, etcetera
-  else if (match->IsInPlay() && !match->IsInSetPiece() && match->GetDesignatedPossessionPlayer() == player && team->GetHumanGamerCount() == 0 && CastPlayer()->GetFormationEntry().role != e_PlayerRole_GK) {
+  else if (match->IsInPlay() && !match->IsInSetPiece() && match->GetDesignatedPossessionPlayer() == player && (team->GetHumanGamerCount() == 0 || team->GetLockedPlayer() != -1) && CastPlayer()->GetFormationEntry().role != e_PlayerRole_GK) {
     if (CastPlayer()->GetTimeNeededToGetToBall_ms() < 1000) {
       GetOnTheBallCommands(commandQueue, rawInputDirection, rawInputVelocityFloat);
     }

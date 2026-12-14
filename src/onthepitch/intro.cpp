@@ -94,7 +94,7 @@ namespace Intro {
     }
 
     // cada grupo camina por su mitad de la calle hasta la puerta y entra: en dos o tres filas, desparejos; el
-    // visitante arranca más lejos, así llega cuando la cámara lo muestra (después del local); caminan a ~1 m/s
+    // visitante arranca más lejos, así llega cuando la cámara lo muestra (después del local); caminan a ~0,85 m/s
     void PlaceFans() {
       fans.clear();
       laneY = ReadLane();
@@ -104,9 +104,9 @@ namespace Intro {
         float side = team == 0 ? -1.0f : 1.0f;
         Fan f;
         f.official = o;
-        f.start = Vector3(side * ((team == 0 ? 4.0f : 9.0f) + i * 0.7f + random(0.0f, 0.8f)), laneY + random(-2.0f, 0.3f), 0);
+        f.start = Vector3(side * ((team == 0 ? 3.0f : 5.0f) + i * 0.5f + random(0.0f, 0.6f)), laneY + random(-2.0f, 0.3f), 0);
         f.end = Vector3(side * random(0.2f, 1.8f), laneY + gateY + random(0.8f, 2.6f), 0); // adentro del zaguán
-        o->CastHumanoid()->ResetPosition(f.start, Vector3(-side, 0, 0));
+        o->CastHumanoid()->ResetPosition(f.start, f.start + Vector3(-side * 10, 0, 0)); // mirando por la calle hacia la puerta (es un punto, no una dirección)
         fans.push_back(f);
       }
     }
