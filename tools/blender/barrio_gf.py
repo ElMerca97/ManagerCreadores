@@ -366,6 +366,21 @@ def hang(path, t, d, z_top, w, h, material):
     quad(st, st_uv, [(*p0, z_top - h), (*p1, z_top - h), (*p1, z_top), (*p0, z_top)], material, UV01)
 
 
+def team_flag(x, y, z0, side, facing, pole=3.6, w=1.6, h=1.0):
+    """Bandera del club (hinchada/bandera_local|visita.png, la pinta el juego) en un palo que sostiene la gente.
+    facing 'x': la tela en el plano x = cte (cabeceras); 'y': en y = cte, de frente a la cámara de TV."""
+    top = z0 + pole
+    box(st, st_uv, (x, y, z0 + pole / 2.0), (0.06, 0.06, pole), METAL)
+    if facing == "x":
+        front = [(x, y, top - h), (x, y + w, top - h), (x, y + w, top), (x, y, top)]
+        back = [(px + 0.03, py, pz) for px, py, pz in front]
+    else:
+        front = [(x, y, top - h), (x + w, y, top - h), (x + w, y, top), (x, y, top)]
+        back = [(px, py + 0.03, pz) for px, py, pz in front]
+    quad(st, st_uv, front, TEAM["bandera_" + side], UV01)
+    quad(st, st_uv, back[::-1], TEAM["bandera_" + side], UV01[::-1])
+
+
 def frame(bm, uvl, inner, outer, material, scale, z=0.0):
     (ix, iy), (ox, oy) = inner, outer
     for x0, y0, x1, y1 in ((-ox, -oy, ox, -iy), (-ox, iy, ox, oy), (-ox, -iy, -ix, iy), (ix, -iy, ox, iy)):
@@ -545,6 +560,25 @@ if E <= 4:
     for t in (0.3, 0.7):
         hang(WEST, t, FENCE_X - EX0 - 0.05, FH + 0.1 if E > 1 else 1.15, 4.0, 1.2 if E > 1 else 0.9, TEAM["trapo_local"])
     hang(SOUTH, 0.5, FENCE_Y - NY - 0.05, FH + 0.1 if E > 1 else 1.15, 4.0, 1.2 if E > 1 else 0.9, TEAM["trapo_local"])
+
+# --- banderas del club en manos de la gente: local al oeste y en la mitad izquierda de enfrente, visita al revés
+# (la 7 y la 8 ya las tienen en lo alto de las populares) ---
+if E <= 6:
+    if E <= 5:                                                    # enfrente de la cámara (en la 6 ahí está la platea)
+        yN, zN = (26.0, 0.0) if E <= 3 else (NY + 0.3 + 4 * 0.8 + 0.48, 0.45 + 4 * 0.38)
+        for x in (-26.0, -16.0):
+            team_flag(x, yN, zN, "local", "y")
+        for x in (14.4, 24.4):
+            team_flag(x, yN, zN, "visita", "y")
+    xE, zE = (EX0 + 0.7, 0.0) if E <= 4 else (EX0 + 0.4 + 2 * 1.2 + 0.72, 0.3 + 2 * 0.5)   # gente de pie / talud
+    for y in (-11.0, 3.0):
+        team_flag(-xE, y, zE, "local", "x")
+        team_flag(xE, y, zE, "visita", "x")
+elif E >= 9:
+    d, z = 10 * 0.8 + 0.48, 1.5 + 10 * 0.45 + 0.15               # fila 10 de la bandeja, en las cabeceras
+    for y in (-9.0, 1.0):
+        team_flag(-(EX0 + d), y, z, "local", "x")
+        team_flag(EX0 + d, y, z, "visita", "x")
 
 # --- desde la 6: tribuna principal de cemento techada con el túnel ---
 TUNNEL_ROW = 4

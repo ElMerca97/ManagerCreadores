@@ -115,3 +115,7 @@ target_link_libraries(gameplayfootball ${LIBRARIES})
 
 # Ejecutable del mod
 set_target_properties(gameplayfootball PROPERTIES OUTPUT_NAME ManagerCreadores)
+# 32 bits: sin esto solo puede usar 2 GB y en PCs con pantallas grandes se quedaba sin memoria al cargar el partido; con esto, 4 GB en Windows de 64 bits
+if(MSVC)
+  target_link_options(gameplayfootball PRIVATE /LARGEADDRESSAWARE)
+endif()

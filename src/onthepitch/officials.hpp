@@ -44,6 +44,9 @@ class Officials {
     std::vector<PlayerData*> fanData;
     bool fansUpdating = false; // se mueven y se dibujan sólo mientras la presentación los muestra (y un rato para esconderlos)
     int fansHideSteps = 0;
+    std::vector< boost::intrusive_ptr<Geometry> > fanFlags; // la bandera del club en la mano de algunos hinchas
+    std::vector<PlayerOfficial*> fanFlagOwners;
+    bool fanFlagsShown = false;
 
     boost::intrusive_ptr<Geometry> yellowCard;
     boost::intrusive_ptr<Geometry> redCard;

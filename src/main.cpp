@@ -12,6 +12,8 @@
 #include "menu/matchbridge.hpp"
 #include "onthepitch/aim.hpp"
 #include <boost/filesystem.hpp>
+#include <exception>
+#include <typeinfo>
 
 #include "base/utils.hpp"
 #include "base/math/bluntmath.hpp"
@@ -308,6 +310,7 @@ static LONG WINAPI CrashLog(EXCEPTION_POINTERS *e) {
   }
 #endif
   fclose(f);
+  CopyFileA("log.txt", "crash_log.txt", FALSE); // log.txt se pisa al volver a abrir el juego: queda lo que pasó justo antes del cierre
   return EXCEPTION_CONTINUE_SEARCH;
 }
 #endif
@@ -316,6 +319,15 @@ int main(int argc, char** argv) {
 
 #ifdef WIN32
   SetUnhandledExceptionFilter(CrashLog);
+  // excepción de C++ sin atrapar (p. ej. std::bad_alloc al quedarse sin memoria): no pasa por CrashLog, terminaba sin dejar rastro
+  std::set_terminate([] {
+    std::string what = "sin excepción";
+    try { if (std::current_exception()) std::rethrow_exception(std::current_exception()); }
+    catch (const std::exception &e) { what = std::string(typeid(e).name()) + ": " + e.what(); } catch (...) { what = "excepción desconocida"; }
+    if (FILE *f = fopen("crash.txt", "w")) { fprintf(f, "terminate: %s\n", what.c_str()); fclose(f); }
+    CopyFileA("log.txt", "crash_log.txt", FALSE);
+    abort();
+  });
 #endif
 
   // si lo abre ManagerCreadores_Final, el directorio de trabajo no es el del juego: las rutas son relativas al exe
@@ -329,9 +341,13 @@ int main(int argc, char** argv) {
 
   // sin esto, con la escala de Windows en 125% el juego recibe una resolución achicada y Windows lo estira (borroso)
   SetProcessDPIAware();
-  if (!config->Exists("context_x")) { // primera vez (recién instalado): la resolución del monitor, para que no se vea pixelado al estirarse
+  // la resolución del monitor la primera vez (recién instalado) y, en pantalla completa, nunca menos que la del monitor:
+  // con la de la laptop guardada y jugando en un monitor más grande, la imagen se estiraba y se veía pixelada
+  bool fullscreen = config->GetBool("context_fullscreen", false);
+  if (!config->Exists("context_x") || fullscreen) {
     SDL_DisplayMode desktop;
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && SDL_GetDesktopDisplayMode(0, &desktop) == 0) {
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && SDL_GetDesktopDisplayMode(0, &desktop) == 0 &&
+        (!config->Exists("context_x") || config->GetInt("context_x", 0) < desktop.w || config->GetInt("context_y", 0) < desktop.h)) {
       config->SetInt("context_x", desktop.w);
       config->SetInt("context_y", desktop.h);
     }

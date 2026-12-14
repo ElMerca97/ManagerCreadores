@@ -76,6 +76,16 @@ Officials::Officials(Match *match, boost::intrusive_ptr<Node> fullbodySourceNode
         fan->CastHumanoid()->ResetPosition(Vector3(0, -400, 0), Vector3(0));
         fans.push_back(fan);
         fanData.push_back(data);
+        if (rand() % 10 < 5) { // la mitad lleva la bandera de su club (la textura la pinta hinchada.cpp)
+          boost::intrusive_ptr<Geometry> flag = static_pointer_cast<Geometry>(ObjectFactory::GetInstance().CreateObject("bandera_mano", e_ObjectType_Geometry));
+          GetScene3D()->CreateSystemObjects(flag);
+          flag->SetGeometryData(ResourceManagerPool::GetInstance().GetManager<GeometryData>(e_ResourceType_GeometryData)->Fetch(std::string("media/objects/stadiums/hinchada/bandera_mano_") + (team == 0 ? "local" : "visita") + ".ase", true));
+          flag->SetLocalMode(e_LocalMode_Absolute);
+          flag->SetPosition(Vector3(0, 0, -10));
+          match->GetDynamicNode()->AddObject(flag); // colgada del nodo dinámico, como el teléfono (si no, no se dibuja)
+          fanFlags.push_back(flag);
+          fanFlagOwners.push_back(fan);
+        }
       }
     }
     fansUpdating = !fans.empty();
@@ -123,6 +133,7 @@ Officials::~Officials() {
   redCard.reset();
   yellowCard.reset();
   phone.reset();
+  fanFlags.clear();
   if (Verbose()) printf("done\n");
 }
 
@@ -169,6 +180,17 @@ void Officials::Put() {
   linesmen[1]->Put();
   if (manager) manager->Put();
   if (fansUpdating) for (PlayerOfficial *f : fans) f->Put();
+  if (fansUpdating || fanFlagsShown) { // la bandera en la mano derecha, el palo siempre parado
+    for (unsigned int i = 0; i < fanFlags.size(); i++) {
+      const NodeMap &nodeMap = fanFlagOwners[i]->GetNodeMap();
+      std::map < const std::string, boost::intrusive_ptr<Node> >::const_iterator hand = nodeMap.find("right_elbow");
+      if (fansUpdating && hand != nodeMap.end()) {
+        boost::intrusive_ptr<Spatial> bodyPart = hand->second;
+        fanFlags[i]->SetPosition(bodyPart->GetDerivedPosition() + bodyPart->GetDerivedRotation() * Vector3(0.04, 0, -0.27));
+      } else fanFlags[i]->SetPosition(Vector3(0, 0, -10));
+    }
+    fanFlagsShown = fansUpdating;
+  }
 
   if (manager && phone) { // en la mano derecha del DT mientras posa (como la tarjeta del árbitro)
     const NodeMap &nodeMap = manager->GetNodeMap();

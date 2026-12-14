@@ -63,15 +63,38 @@ namespace Intro {
     struct Fan { PlayerOfficial *official; Vector3 start, end; };
     std::vector<Fan> fans;
     float laneY = -55; // la calle de afuera, del lado de la cámara de TV (hinchas.txt de cada estadio)
+    float gateY = 1.6f; // el frente de la puerta de entrada, desde la calle hacia la cancha (2º número de hinchas.txt)
     Gui2View *fanBanners[2] = { 0, 0 };
+    boost::intrusive_ptr<Geometry> gate;
 
     float ReadLane() {
       std::ifstream file(match->stadiumDir + "/hinchas.txt");
-      float y = 0;
-      return match->stadiumDir.empty() || !(file >> y) || y > -30 ? -55.0f : y; // el estadio viejo (test) también tiene la calle a -55
+      float y = 0, g = 1.6f;
+      bool ok = !match->stadiumDir.empty() && (file >> y) && y <= -30;
+      gateY = ok && (file >> g) ? g : 1.6f;
+      return ok ? y : -55.0f; // el estadio viejo (test) también tiene la calle a -55
     }
 
-    // cada grupo trota por su mitad de la calle hacia el medio, donde está la entrada: en dos o tres filas, desparejos
+    // la puerta de entrada (tools/blender/entrada_gf.py) en la calle, en el medio: cartel del local y una bandera de cada club
+    void CreateGate() {
+      laneY = ReadLane();
+      gate = static_pointer_cast<Geometry>(ObjectFactory::GetInstance().CreateObject("entrada", e_ObjectType_Geometry));
+      GetScene3D()->CreateSystemObjects(gate);
+      gate->SetGeometryData(ResourceManagerPool::GetInstance().GetManager<GeometryData>(e_ResourceType_GeometryData)->Fetch("media/objects/stadiums/hinchada/entrada.ase", true));
+      gate->SetLocalMode(e_LocalMode_Absolute);
+      gate->SetPosition(Vector3(0, laneY + gateY, 0), false);
+      match->GetDynamicNode()->AddObject(gate);
+    }
+
+    void ClearGate() {
+      if (!gate) return;
+      match->GetDynamicNode()->RemoveObject(gate);
+      gate->Exit();
+      gate.reset();
+    }
+
+    // cada grupo camina por su mitad de la calle hasta la puerta y entra: en dos o tres filas, desparejos; el
+    // visitante arranca más lejos, así llega cuando la cámara lo muestra (después del local); caminan a ~1 m/s
     void PlaceFans() {
       fans.clear();
       laneY = ReadLane();
@@ -81,18 +104,11 @@ namespace Intro {
         float side = team == 0 ? -1.0f : 1.0f;
         Fan f;
         f.official = o;
-        f.start = Vector3(side * (36 + i * 0.8f + random(0.0f, 1.0f)), laneY + random(-2.2f, 2.2f), 0);
-        f.end = f.start - Vector3(side * 40, 0, 0);
+        f.start = Vector3(side * ((team == 0 ? 4.0f : 9.0f) + i * 0.7f + random(0.0f, 0.8f)), laneY + random(-2.0f, 0.3f), 0);
+        f.end = Vector3(side * random(0.2f, 1.8f), laneY + gateY + random(0.8f, 2.6f), 0); // adentro del zaguán
         o->CastHumanoid()->ResetPosition(f.start, Vector3(-side, 0, 0));
         fans.push_back(f);
       }
-    }
-
-    // el que va más adelante del grupo (la cámara se mantiene delante de él)
-    float FansLead(int team) {
-      float side = team == 0 ? -1.0f : 1.0f, lead = side * 1000;
-      for (const Fan &f : fans) if (f.official->GetTeamIndex() == team) lead = side < 0 ? std::max(lead, f.official->GetPosition().coords[0]) : std::min(lead, f.official->GetPosition().coords[0]);
-      return lead;
     }
 
     Vector3 FansCenter(int team) {
@@ -420,7 +436,10 @@ namespace Intro {
   bool FanTarget(PlayerOfficial *official, Vector3 &target, Vector3 &lookAt, float &speed) {
     if (!FansActive()) return false;
     for (const Fan &f : fans) if (f.official == official) {
-      target = f.end;
+      // por la calle hasta la boca de la puerta y recién ahí adentro (derecho chocaban los pilares)
+      const Vector3 at = official->GetPosition();
+      bool outside = at.coords[1] < laneY + gateY - 0.4f;
+      target = outside && std::fabs(at.coords[0]) > 1.9f ? Vector3(f.end.coords[0], laneY - 0.2f, 0) : f.end;
       lookAt = Vector3(0, 0, 0); // mirando hacia la cancha
       speed = dribbleVelocity;  // sólo si no entra la anim de caminar (refereecontroller.cpp)
       return true;
@@ -442,6 +461,7 @@ namespace Intro {
     if (!active) return;
     CreateSparks();
     CreateManga();
+    CreateGate();
     Gui2WindowManager *wm = GetMenuTask()->GetWindowManager();
     for (int t = 0; t < 2; t++) {
       boards[t] = new LineupBoard(wm, "intro_lineup" + int_to_str(t), m->GetTeam(t), t == 0);
@@ -457,6 +477,7 @@ namespace Intro {
     if (m != match) return;
     if (!sparks[0].empty()) ClearSparks();
     ClearManga();
+    ClearGate();
     for (int t = 0; t < 2; t++) if (boards[t]) { boards[t]->Exit(); delete boards[t]; boards[t] = 0; }
     for (int t = 0; t < 2; t++) if (fanBanners[t]) { fanBanners[t]->Exit(); delete fanBanners[t]; fanBanners[t] = 0; }
     fans.clear();
@@ -551,13 +572,13 @@ namespace Intro {
     unsigned long t = Elapsed();
     const Vector3 tunnelEye(3.5f, 11.0f, 2.3f), tunnelLook(0, TUNNEL_Y - 2, 1.4f);
     if (t < FANS_END && !fans.empty()) {
-      // los hinchas por la calle: la cámara va delante del grupo, a la altura de la gente, con la tribuna de costado
+      // los hinchas por la calle llegando a la puerta: desde la vereda de enfrente, con la puerta de un costado del cuadro
       int team = t < FANS_HOME_END ? 0 : 1;
       float side = team == 0 ? -1.0f : 1.0f, u = ((t - (team == 0 ? 0 : FANS_HOME_END)) / (float)FANS_HOME_END);
       Vector3 center = FansCenter(team);
-      eye = Vector3(FansLead(team) - side * (3.2f - 0.8f * u), laneY - 3.4f + 0.6f * u, 1.8f + 0.4f * u);
-      look = Vector3(center.coords[0], center.coords[1] + 1.0f, 1.1f);
-      fov = 52;
+      eye = Vector3(side * (9.0f - 2.5f * u), laneY - 8.5f + 1.0f * u, 2.2f);
+      look = Vector3(side * 2.5f + (center.coords[0] - side * 2.5f) * 0.35f, laneY + gateY * 0.5f, 2.1f);
+      fov = 58;
       smoothLook = look;
     } else if (t < ARRIVAL_END) {
       // desde afuera, detrás de la tribuna de enfrente, por encima del techo y hasta el túnel

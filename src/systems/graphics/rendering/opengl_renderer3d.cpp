@@ -110,7 +110,9 @@ struct GLfunctions {
     for (unsigned int i = 0; i < views.size(); i++) {
       View &v = views[i];
       if (!v.alive || v.allocWidth <= 0) continue;
-      float d = std::min(1.0f, std::max(dynScale, 0.75f * v.width / v.allocWidth)); // nunca menos del 75% de la ventana
+      // nunca menos del 75% de la ventana ni de ~1080p: más abajo, en pantallas grandes, se veía como una foto agrandada
+      float floor1080 = std::min(1.0f, sqrtf(1920.0f * 1080.0f / float(v.allocWidth * v.allocHeight)));
+      float d = std::min(1.0f, std::max(dynScale, std::max(0.75f * v.width / v.allocWidth, floor1080)));
       v.renderWidth = std::max(1, int(v.allocWidth * d));
       v.renderHeight = std::max(1, int(v.allocHeight * d));
     }
