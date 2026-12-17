@@ -342,7 +342,7 @@ MatchTacticsPage::MatchTacticsPage(Gui2WindowManager *windowManager, const Gui2P
   formationLabel->SetColor(MUTED);
   grid->AddView(formationLabel, 0, 0);
   for (int i = 0; i < Career::FORMATION_COUNT; i++) {
-    Gui2Button *b = new Gui2Button(windowManager, "mtactics_f" + int_to_str(i), 0, 0, 14, 2.9, Career::FORMATION_NAMES[i]);
+    Gui2Button *b = new Gui2Button(windowManager, "mtactics_f" + int_to_str(i), 0, 0, 14, 2.9, Career::FormationName(i, matchF11));
     b->SetToggleable(true);
     b->SetToggled(i == FormationShown(match));
     b->sig_OnClick.connect(boost::bind(&MatchTacticsPage::PickFormation, this, i));
@@ -513,7 +513,7 @@ namespace {
     return (number.empty() ? "" : number + "  ") + p->GetPlayerData()->GetLastName();
   }
 
-  // 7 de campo de la formación de la carrera (Career::FORMATIONS); cada uno va al puesto de su misma línea y lado
+  // los de campo (7 u 10) de la formación de la carrera (Career::FORMATIONS); cada uno va al puesto de su misma línea y lado
   void ApplyFormation(Team *team, int index) {
     std::vector<Player*> field;
     for (Player *p : team->GetAllPlayers()) if (p->IsActive() && team->GetFormationEntry(p->GetID()).role != e_PlayerRole_GK) field.push_back(p);
@@ -523,11 +523,11 @@ namespace {
       return key(pa.coords[0], pa.coords[1]) < key(pb.coords[0], pb.coords[1]);
     });
     std::vector<FormationEntry> slots;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < Career::Outfield(matchF11); i++) {
       float sx, sy;
-      Career::FormationSlot(index, i, sx, sy);
+      Career::FormationSlot(index, i, sx, sy, matchF11);
       FormationEntry e;
-      e.role = GetRoleFromString(Career::FormationRole(index, i));
+      e.role = GetRoleFromString(Career::FormationRole(index, i, matchF11));
       e.databasePosition = Vector3((sx - 0.2f) / 0.55f * 2.0f - 1.0f, (0.5f - sy) * 2.0f, 0); // como Career::SetFormation
       e.position = e.databasePosition * 0.6f + GetDefaultRolePosition(e.role) * 0.4f;
       slots.push_back(e);
@@ -683,10 +683,10 @@ void BenchPanel::BuildTab() {
     }
     hint->SetCaption(Tr("Se aplican al momento", "Applied right away"));
   } else if (openTab == 1) {
-    NewCaption("bench_fhead", x, y, 2.4f, Tr("Formación (7 de campo + arquero)", "Formation (7 outfield + keeper)"), GOLD, true);
+    NewCaption("bench_fhead", x, y, 2.4f, (matchF11 ? Tr("Formación (10 de campo + arquero)", "Formation (10 outfield + keeper)") : Tr("Formación (7 de campo + arquero)", "Formation (7 outfield + keeper)")), GOLD, true);
     y += 3.6f;
     for (int i = 0; i < Career::FORMATION_COUNT; i++) {
-      Gui2Button *b = NewButton("bench_f" + int_to_str(i), x, y + i * 4.2f, 14, 3.4f, Career::FORMATION_NAMES[i], true);
+      Gui2Button *b = NewButton("bench_f" + int_to_str(i), x, y + i * 4.2f, 14, 3.4f, Career::FormationName(i, matchF11), true);
       b->SetToggleable(true);
       b->SetToggled(i == FormationShown(match));
       b->sig_OnClick.connect(boost::bind(&BenchPanel::PickFormation, this, i));
@@ -739,7 +739,7 @@ void BenchPanel::PickFormation(int index) {
   ApplyFormation(match->GetTeam(teamID), index);
   FormationShown(match) = index;
   for (unsigned int i = 0; i < formationButtons.size(); i++) formationButtons[i]->SetToggled((int)i == index);
-  match->SpamMessage(Tr("Nueva formación: ", "New formation: ") + Career::FORMATION_NAMES[index], 2500);
+  match->SpamMessage(Tr("Nueva formación: ", "New formation: ") + Career::FormationName(index, matchF11), 2500);
 }
 
 void BenchPanel::PickOut(int index) {
