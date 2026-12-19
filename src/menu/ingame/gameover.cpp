@@ -10,6 +10,7 @@
 #include "../pagefactory.hpp"
 #include "../career.hpp"
 #include "../legend.hpp"
+#include "../torneo.hpp"
 #include "../gameplan.hpp"
 #include "../matchbridge.hpp"
 
@@ -125,6 +126,7 @@ void GameOverPage::GoMainMenu() {
     float rating = legend ? shownRating : 6.0f;
     Legend::FinishMatch(match->GetMatchData()->GetGoalCount(side), match->GetMatchData()->GetGoalCount(1 - side), rating, goals);
   }
+  if (Torneo::MatchPending()) Torneo::FinishMatch(match->GetMatchData()->GetGoalCount(0), match->GetMatchData()->GetGoalCount(1));
   if (Career::IsActive() && Career::PendingUserMatch() >= 0) Career::FinishUserMatch(match->GetMatchData()->GetGoalCount(0), match->GetMatchData()->GetGoalCount(1));
   this->Exit();
   GetMenuTask()->SetMenuAction(e_MenuAction_Menu);

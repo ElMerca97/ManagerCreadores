@@ -171,5 +171,5 @@ if (require.main === module) {
   });
   console.log("ok", FESTEJOS.length, "festejos");
 }
-module.exports = { buildAnim, poseQuats, FESTEJOS, X, Y, Z, RUN_END };
+module.exports = { buildAnim, poseQuats, FESTEJOS, X, Y, Z, RUN_END, P, both, arms, feet, UP, LOOK_UP };
 

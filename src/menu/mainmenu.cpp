@@ -14,6 +14,7 @@
 #include "uistyle.hpp"
 #include "music.hpp"
 #include "career.hpp"
+#include "torneo.hpp"
 #include "utils/gui2/widgets/caption.hpp"
 #include <boost/filesystem.hpp>
 
@@ -341,6 +342,17 @@ namespace {
     Centered(wm, t, "main_legend_t3", w * 0.5f, y + ih * 0.30f + 12.2f, 2.0f, Tr("y hacé tu carrera", "and build your career"), iw - 2, UiStyle::MUTED);
   }
 
+  // Liga: la copa del último torneo (o la primera) en su vitrina
+  void BuildTorneo(Gui2WindowManager *wm, Gui2View *tile, float w, float h) {
+    float x = 1.3f, y = 5.0f, iw = w - 2.6f, ih = h * 0.66f;
+    UiStyle::Image(wm, tile, "main_torneo_win", x, y, iw, ih, "media/menu/ui/inset.png");
+    UiStyle::Image(wm, tile, "main_torneo_winedge", x, y, iw, 0.35f, "media/menu/ui/gold.png");
+    float ch = ih * 0.62f, cw = ch * (2.0f / 3.0f) / wm->GetAspectRatio();
+    UiStyle::Image(wm, tile, "main_torneo_cup", w * 0.5f - cw * 0.5f, y + 1.2f, cw, ch, Torneo::CupImage(0));
+    Centered(wm, tile, "main_torneo_t1", w * 0.5f, y + ih * 0.70f, 2.2f, Tr("Grupos, sorteo y final", "Groups, draw and final"), iw - 2, UiStyle::GOLD);
+    Centered(wm, tile, "main_torneo_t2", w * 0.5f, y + ih * 0.70f + 3.2f, 1.9f, Tr("Crea tu equipo con leyendas", "Build your team with legends"), iw - 2, UiStyle::MUTED);
+  }
+
   void BuildQuit(Gui2WindowManager *wm, Gui2View *t, float w, float h) {
     UiStyle::Image(wm, t, "main_quit_mark", 1.3f, 4.2f, w - 2.6f, 0.5f, "media/menu/ui/red.png"); // la única roja: la que cierra
     Centered(wm, t, "main_quit_t1", w * 0.5f, h * 0.36f, 2.6f, Tr("¿Ya te vas?", "Leaving already?"), w - 2.6f);
@@ -356,8 +368,8 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
   int cw, ch, cbpp;
   GetScene2D()->GetContextSize(cw, ch, cbpp);
   float screenW = 100.0f * cw / (ch * windowManager->GetAspectRatio()), screenX = 50 - screenW * 0.5f;
-  const int bgFile[7] = { 0, 1, 2, 2, 3, 4, 5 }; // Ser Leyenda usa el de los jugadores, como Editar equipos
-  for (int i = 0; i < 7; i++) {
+  const int bgFile[8] = { 0, 1, 2, 0, 2, 3, 4, 5 }; // Ser Leyenda usa el de los jugadores, como Editar equipos; la Liga, el estadio
+  for (int i = 0; i < 8; i++) {
     backgrounds.push_back(UiStyle::Image(windowManager, this, "main_bg" + int_to_str(i), screenX, 0, screenW, 100, "media/menu/backgrounds/main_" + int_to_str(bgFile[i]) + ".jpg"));
     backgrounds.back()->Hide();
   }
@@ -374,6 +386,7 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
     { "JUGAR", "PLAY", "Partido amistoso", "Friendly match", "Saque inicial", "Kick off", "Elegí dos equipos, el estadio y jugá un partido.", "Pick two teams and a stadium and play a match.", BuildFriendly },
     { "CARRERA", "CAREER", "Modo carrera", "Career mode", Career::SaveExists() ? "Continuar" : "Nueva carrera", Career::SaveExists() ? "Continue" : "New career", "Dirigí un club de la Liga Creadores: torneos, plantel, tácticas y entrenamiento.", "Manage a Liga Creadores club: tournaments, squad, tactics and training.", BuildCareer },
     { "LEYENDA", "LEGEND", "Ser Leyenda", "Become a Legend", "Tu carrera como jugador", "Your career as a player", "Creá tu propio jugador y hacé tu carrera.", "Create your own player and build his career.", BuildLegend },
+    { "LIGA", "LEAGUE", "Liga", "League", Torneo::SaveExists() ? "Continuar torneo" : "Nuevo torneo", Torneo::SaveExists() ? "Continue tournament" : "New tournament", "Armá un torneo de 8 a 32 equipos con grupos o eliminación, sorteo y una final con copa.", "Set up a 8 to 32 team tournament with groups or knockout, a draw and a final with a trophy.", BuildTorneo },
     { "EQUIPOS", "TEAMS", "Editar equipos", "Edit teams", "Plantillas y jugadores", "Squads and players", "Cambiá jugadores, escudos, camisetas y formaciones.", "Change players, crests, kits and formations.", BuildEditor },
     { "AJUSTES", "SETTINGS", "Opciones", "Settings", "Juego, video y música", "Game, video and music", "Controles, gráficos, sonido y música del menú y del partido, idioma.", "Controls, graphics, sound and music for menus and matches, language.", BuildSettings },
     { "EXTRAS", "EXTRAS", "Créditos", "Credits", "El equipo", "The team", "Quiénes hicieron el juego.", "Who made the game.", BuildCredits },
@@ -421,11 +434,12 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
   buttons.at(0)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoControllerSelect, this));
   buttons.at(1)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLeague, this));
   buttons.at(2)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLegend, this));
-  buttons.at(3)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoEditor, this));
-  buttons.at(4)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoSettings, this));
-  buttons.at(5)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoCredits, this));
-  if (!IsReleaseVersion()) buttons.at(6)->sig_OnClick.connect(boost::bind(&MenuTask::QuitGame, GetMenuTask()));
-  else buttons.at(6)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoOutro, this));
+  buttons.at(3)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoTorneo, this));
+  buttons.at(4)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoEditor, this));
+  buttons.at(5)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoSettings, this));
+  buttons.at(6)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoCredits, this));
+  if (!IsReleaseVersion()) buttons.at(7)->sig_OnClick.connect(boost::bind(&MenuTask::QuitGame, GetMenuTask()));
+  else buttons.at(7)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoOutro, this));
 
   // aviso de Ser Leyenda: al elegirla aparece "Próximamente" en el centro unos segundos
 
@@ -514,9 +528,17 @@ void MainMenuPage::GoLegend() {
   delete this;
 }
 
-void MainMenuPage::GoEditor() {
+void MainMenuPage::GoTorneo() {
   this->Exit();
   pageData.properties->Set("selectedButtonID", 3);
+  Properties properties;
+  windowManager->GetPageFactory()->CreatePage((int)e_PageID_Torneo_Start, properties, 0);
+  delete this;
+}
+
+void MainMenuPage::GoEditor() {
+  this->Exit();
+  pageData.properties->Set("selectedButtonID", 4);
   Properties properties;
   windowManager->GetPageFactory()->CreatePage((int)e_PageID_Editor, properties, 0);
   delete this;
@@ -526,7 +548,7 @@ void MainMenuPage::GoSettings() {
 
   this->Exit();
 
-  pageData.properties->Set("selectedButtonID", 4);
+  pageData.properties->Set("selectedButtonID", 5);
   Properties properties;
   windowManager->GetPageFactory()->CreatePage((int)e_PageID_Settings, properties, 0);
 
@@ -536,7 +558,7 @@ void MainMenuPage::GoSettings() {
 void MainMenuPage::GoCredits() {
   this->Exit();
 
-  pageData.properties->Set("selectedButtonID", 5);
+  pageData.properties->Set("selectedButtonID", 6);
   Properties properties;
   windowManager->GetPageFactory()->CreatePage((int)e_PageID_Credits, properties, 0);
 

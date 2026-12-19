@@ -108,6 +108,7 @@ class MainMenuPage : public Gui2Page {
     void GoControllerSelect();
     void GoLeague();
     void GoLegend();
+    void GoTorneo();
     void GoEditor();
     void GoSettings();
     void GoCredits();

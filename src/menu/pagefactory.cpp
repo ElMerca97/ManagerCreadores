@@ -27,6 +27,7 @@
 #include "league/league_system.hpp"
 #include "league/league_team.hpp"
 #include "careerpages.hpp"
+#include "torneopages.hpp"
 #include "editor.hpp"
 
 #include "../main.hpp"
@@ -359,6 +360,14 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
     case e_PageID_Legend_New: page = new LegendNewPage(windowManager, pageData); break;
     case e_PageID_Legend: page = new LegendPage(windowManager, pageData); break;
     case e_PageID_Legend_Table: page = new LegendTablePage(windowManager, pageData); break;
+    case e_PageID_Torneo_Start: page = new TorneoStartPage(windowManager, pageData); break;
+    case e_PageID_Torneo_New: page = new TorneoNewPage(windowManager, pageData); break;
+    case e_PageID_Torneo_Pick: page = new TorneoPickPage(windowManager, pageData); break;
+    case e_PageID_Torneo_Create: page = new TorneoCreatePage(windowManager, pageData); break;
+    case e_PageID_Torneo_Draw: page = new TorneoDrawPage(windowManager, pageData); break;
+    case e_PageID_Torneo: page = new TorneoPage(windowManager, pageData); break;
+    case e_PageID_Torneo_Table: page = new TorneoTablePage(windowManager, pageData); break;
+    case e_PageID_Torneo_Champion: page = new TorneoChampionPage(windowManager, pageData); break;
     case e_PageID_Language: page = new LanguagePage(windowManager, pageData); break;
     case e_PageID_MatchTactics: page = new MatchTacticsPage(windowManager, pageData); break;
     case e_PageID_MatchSubs: page = new MatchSubsPage(windowManager, pageData); break;

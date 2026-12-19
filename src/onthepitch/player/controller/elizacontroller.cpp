@@ -19,6 +19,7 @@
 
 #include "elizacontroller.hpp"
 #include "../../intro.hpp"
+#include "../../ceremony.hpp"
 #include "../../cinematic.hpp"
 #include "../../goalcard.hpp"
 
@@ -61,6 +62,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
   _CalculateSituation();
 
   _Preprocess(); // calculate some variables
+  if (Ceremony::Command(CastPlayer(), commandQueue)) return; // la final de la Liga: festejo, copa y vuelta olímpica
   if (Intro::Command(CastPlayer(), commandQueue)) return; // presentación del partido: salen del túnel y van a sus puestos
   if (Cinematic::Command(CastPlayer(), commandQueue)) return; // video de presentación: barrida y chilena armadas
 

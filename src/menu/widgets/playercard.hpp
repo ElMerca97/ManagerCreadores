@@ -12,6 +12,7 @@ struct CardStats {
   int attributes[6] = { 0, 0, 0, 0, 0, 0 }; // VEL TIR PAS REG DEF FIS
   std::string name, position; // POR DEF MED DEL
   std::string photo; // "" si no tiene
+  bool diamond = false; // leyenda de la Liga (Torneo::LEGEND_MARK)
 };
 
 CardStats ReadCardStats(int playerDatabaseID);

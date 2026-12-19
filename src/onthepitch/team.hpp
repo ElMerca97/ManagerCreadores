@@ -23,6 +23,7 @@ class Team {
     void InitPlayers(boost::intrusive_ptr<Node> fullbodyNode, std::map<Vector3, Vector3> &colorCoords);
     // cambio: `in` (del banco) ocupa el puesto de `out` (en la cancha); false si no se puede
     bool Substitute(Player *out, Player *in);
+    bool SwapPositions(Player *a, Player *b); // dos que están en cancha cambian de puesto (el arquero también: cambia la camiseta)
 
     Match *GetMatch() { return match; }
     TeamAIController *GetController() { return teamController; }

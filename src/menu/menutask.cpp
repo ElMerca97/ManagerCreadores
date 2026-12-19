@@ -8,6 +8,7 @@
 
 #include "pagefactory.hpp"
 #include "career.hpp"
+#include "torneo.hpp"
 #include "matchbridge.hpp"
 #include "../lang.hpp"
 
@@ -162,7 +163,7 @@ extern bool forceHalftimePage; // ingame/gamepage.cpp
 
 // Modo guion para probar sin nadie delante: CREADORES_SCRIPT=<archivo>, una orden por línea:
 //   wait <ms> · key <tecla SDL: Return, Escape, Down, F2, 3...> · down/up <tecla> · type <texto> · shot <ruta.bmp> · log <texto> · quit
-//   girar <grados|libre> · kit <0|1|2> (vista previa del editor) · drill <0 penales|1 tiros libres|2 córners> (antes de empezar el partido)
+//   finpartido (termina el partido en el acto) · girar <grados|libre> · kit <0|1|2> (vista previa del editor) · drill <0 penales|1 tiros libres|2 córners> (antes de empezar el partido)
 // Las teclas entran como si se pulsaran (aunque la ventana no tenga el foco) y las capturas salen del propio render.
 namespace {
   struct Script {
@@ -227,6 +228,7 @@ namespace {
       SetScriptCamera(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]), v[6]);
     }
     else if (cmd == "drill") Drill::Start((Drill::Kind)atoi(arg.c_str()));
+    else if (cmd == "finpartido" && GetGameTask()->GetMatch()) GetGameTask()->GetMatch()->GameOver(); // pitazo final ya (prueba de la ceremonia de la Liga)
     else if (cmd == "tirocpu") forcedCpuShotType = atoi(arg.c_str()); // tirocpu 2: la CPU tira colocado (humanoid_utils.cpp)
     else if (cmd == "golcarta" && GetGameTask()->GetMatch()) { // golcarta <0|1>: la carta 3D del gol de un jugador de ese equipo, sin esperar un gol
       Match *m = GetGameTask()->GetMatch();
@@ -289,6 +291,10 @@ void MenuTask::ProcessPhase() {
       } else {
         QuitGame();
       }
+    } else if (Torneo::IsActive()) {
+      // Liga: al centro del torneo (o al campeón, si fue la final); si el partido se abandonó, no cuenta
+      Torneo::CancelMatch();
+      windowManager->GetPageFactory()->CreatePage((int)(Torneo::GetState() == Torneo::S_Finished && Torneo::JustFinished() ? e_PageID_Torneo_Champion : e_PageID_Torneo), properties, 0);
     } else if (Legend::IsActive()) {
       // Ser Leyenda: a la pantalla de la leyenda; si el partido se abandonó, no cuenta
       Legend::CancelMatch();

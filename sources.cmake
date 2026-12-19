@@ -469,6 +469,7 @@ set(GAME_SOURCES
    src/onthepitch/drill.cpp
    src/onthepitch/aim.cpp
    src/onthepitch/intro.cpp
+   src/onthepitch/ceremony.cpp
    src/onthepitch/cinematic.cpp
    src/onthepitch/goalcard.cpp
    src/onthepitch/hinchada.cpp
@@ -524,6 +525,8 @@ set(MENU_HEADERS
    src/menu/matchbridge.hpp
    src/menu/careerpages.hpp
    src/menu/legend.hpp
+   src/menu/torneo.hpp
+   src/menu/torneopages.hpp
    src/menu/legendpages.hpp
    src/menu/ingame/phasemenu.hpp
    src/menu/ingame/replaymenu.hpp
@@ -542,6 +545,8 @@ set(MENU_SOURCES
    src/menu/matchbridge.cpp
    src/menu/careerpages.cpp
    src/menu/legend.cpp
+   src/menu/torneo.cpp
+   src/menu/torneopages.cpp
    src/menu/legendpages.cpp
    src/menu/league/league_system.cpp
    src/menu/league/league_team.cpp

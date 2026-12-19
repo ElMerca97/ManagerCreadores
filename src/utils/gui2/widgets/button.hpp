@@ -51,6 +51,7 @@ namespace blunted {
       virtual bool IsToggled() { return this->toggled; }
       virtual void SetToggled(bool onOff) { this->toggled = onOff; Redraw(); }
       virtual void SetActive(bool onOff) { this->active = onOff; if (onOff) SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1)); else SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Dark2)); Redraw(); }
+      bool IsActive() const { return active; }
 
       virtual void ProcessWindowingEvent(WindowingEvent *event);
 

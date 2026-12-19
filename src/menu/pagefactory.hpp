@@ -95,7 +95,15 @@ enum e_PageID {
   e_PageID_Legend_Start,
   e_PageID_Legend_New,
   e_PageID_Legend,
-  e_PageID_Legend_Table
+  e_PageID_Legend_Table,
+  e_PageID_Torneo_Start,
+  e_PageID_Torneo_New,
+  e_PageID_Torneo_Pick,
+  e_PageID_Torneo_Create,
+  e_PageID_Torneo_Draw,
+  e_PageID_Torneo,
+  e_PageID_Torneo_Table,
+  e_PageID_Torneo_Champion
 };
 
 class PageFactory : public Gui2PageFactory {

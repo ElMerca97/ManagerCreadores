@@ -205,6 +205,17 @@ bool Team::Substitute(Player *out, Player *in) {
   return true;
 }
 
+bool Team::SwapPositions(Player *a, Player *b) {
+  if (a == b || !a->IsActive() || !b->IsActive()) return false;
+  FormationEntry ea = GetFormationEntry(a->GetID()), eb = GetFormationEntry(b->GetID());
+  SetFormationEntry(a->GetID(), eb);
+  SetFormationEntry(b->GetID(), ea);
+  if (ea.role == e_PlayerRole_GK || eb.role == e_PlayerRole_GK) // la camiseta de arquero pasa al nuevo
+    for (int i = 0; i < (signed int)players.size(); i++)
+      if (players.at(i) == a || players.at(i) == b) players.at(i)->SetKit(NumberedKit(KitFile(this, players.at(i)), ShirtNumber(players.at(i), i)));
+  return true;
+}
+
 signed int Team::GetSide() {
   signed int side;
   if (id == 0) side = -1;

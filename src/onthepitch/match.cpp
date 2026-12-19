@@ -32,6 +32,7 @@
 #include "menu/ingame/matchhud.hpp"
 #include "aim.hpp"
 #include "intro.hpp"
+#include "ceremony.hpp"
 #include "cinematic.hpp"
 #include "goalcard.hpp"
 #include "hinchada.hpp"
@@ -401,6 +402,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   messageCaptionRemoveTime_ms = actualTime_ms + 5000;
   Cinematic::Start(this); // antes que la intro: en el recorrido del estadio no hay salida de los equipos
   Intro::Start(this);
+  Ceremony::Start(this);
   GoalCard::Start(this);
   Selfie::Reset(this);
   Hinchada::Start(this);
@@ -502,6 +504,7 @@ void Match::Exit() {
 
   messageCaption->Hide();
   Intro::Stop(this);
+  Ceremony::Stop(this);
   Cinematic::Stop(this);
   GoalCard::Stop(this);
   Hinchada::Stop(this);
@@ -1183,12 +1186,13 @@ void Match::Process() {
   Aim::Tick(this);
   Intro::Tick(this);
   Cinematic::Tick(this);
+  Ceremony::Tick(this);
   GoalCard::Tick(this);
   Selfie::Tick(this);
   Hinchada::Tick(this);
   Relator::Tick(this);
 
-  if (gameOver) {
+  if (gameOver && !Ceremony::Holding(this)) { // la final de la Liga: primero la entrega de la copa
     // todonow: just once ^
     sig_OnGameOver(this);
   }
@@ -1413,7 +1417,7 @@ void Match::Process() {
   float introFov;
   const bool scripted = scriptFov > 0; // la de los guiones manda sobre todas, también sobre la presentación
   if (scripted) { introEye = scriptEye; introLook = scriptLook; introFov = scriptFov; }
-  if (scripted || Cinematic::Camera(this, introEye, introLook, introFov) || Intro::Camera(this, introEye, introLook, introFov)) { // presentación del partido
+  if (scripted || Cinematic::Camera(this, introEye, introLook, introFov) || Ceremony::Camera(this, introEye, introLook, introFov) || Intro::Camera(this, introEye, introLook, introFov)) { // presentación del partido
     Vector3 dir = introLook - introEye;
     float horizontal = sqrt(dir.coords[0] * dir.coords[0] + dir.coords[1] * dir.coords[1]);
     cameraOrientation.SetAngleAxis(atan2(horizontal, -dir.coords[2]), Vector3(1, 0, 0));
@@ -1637,6 +1641,7 @@ void Match::Put() {
     teams[0]->Put();
     teams[1]->Put();
     officials->Put();
+    Ceremony::Put(this);
 
   } else { // pause
     ProcessReplayMessages();
@@ -1671,11 +1676,11 @@ void Match::Put() {
 
 
     // radar: en penales y tiros libres se oculta, como en el FIFA (con la cámara detrás del pateador lo tapaba)
-    bool hideRadar = Aim::Active() || Intro::Active() || Cinematic::Active() || BenchPanelShows2D() || Selfie::Active(); // y en la presentación del partido
+    bool hideRadar = Aim::Active() || Intro::Active() || Ceremony::Active() || Cinematic::Active() || BenchPanelShows2D() || Selfie::Active(); // y en la presentación del partido
     if (hideRadar == radar->IsVisible()) { if (hideRadar) radar->Hide(); else radar->Show(); }
-    bool hideHud = Intro::Active() || Cinematic::Active() || BenchPanelShows2D();
+    bool hideHud = Intro::Active() || Ceremony::Active() || Cinematic::Active() || BenchPanelShows2D();
     if (hideHud == hud->IsVisible()) { if (hideHud) hud->Hide(); else hud->Show(); }
-    if (Cinematic::Active()) { if (scoreboard->IsVisible()) scoreboard->Hide(); messageCaption->Hide(); } // el video va limpio
+    if (Cinematic::Active() || Ceremony::Active()) { if (scoreboard->IsVisible()) scoreboard->Hide(); messageCaption->Hide(); } // el video y la entrega de la copa van limpios
     radar->Put();
     hud->Put();
 

@@ -36,10 +36,13 @@ namespace {
     { 70, "silver", "PLATA", Vector3(244, 246, 250), Vector3(223, 229, 238) },
     { 0, "bronze", "BRONCE", Vector3(243, 210, 180), Vector3(217, 150, 95) },
   };
+  // las leyendas de la Liga (Crea tu equipo): carta de diamante, sea cual sea la media
+  const Tier DIAMOND = { 0, "diamond", "DIAMANTE", Vector3(240, 252, 255), Vector3(150, 235, 255) };
   const Tier &TierFor(int overall) {
     for (const Tier &t : TIERS) if (overall >= t.min) return t;
     return TIERS[5];
   }
+  const Tier &TierOf(const CardStats &s) { return s.diamond ? DIAMOND : TierFor(s.overall); }
 
   Vector3 PositionColor(const std::string &p) {
     if (p == "POR") return Vector3(242, 193, 78);
@@ -59,7 +62,7 @@ static float ProfileValue(const std::string &xml, const std::string &key) {
 
 CardStats ReadCardStats(int playerDatabaseID) {
   CardStats s;
-  DatabaseResult *r = GetDB()->Query("select firstname, lastname, role, base_stat, profile_xml from players where id = " + int_to_str(playerDatabaseID));
+  DatabaseResult *r = GetDB()->Query("select firstname, lastname, role, base_stat, profile_xml, nationalteam_id from players where id = " + int_to_str(playerDatabaseID));
   if (r->data.empty()) { delete r; return s; }
   std::vector<std::string> row = r->data[0];
   delete r;
@@ -72,11 +75,15 @@ CardStats ReadCardStats(int playerDatabaseID) {
     s.attributes[a] = std::min(99, std::max(1, int(round(s.overall + (p - 0.5f) * 80))));
   }
   s.name = row[1].empty() ? row[0] : row[1];
+  s.diamond = atoi(row[5].c_str()) == -9; // Torneo::LEGEND_MARK
   // foto: media/menu/faces/<nombre_apellido>.png (tools/creadores/fotos_cartas.js)
-  // shortcut: sin quitar tildes (se vuelven _); si un jugador con tilde tiene foto, normalizar como el script
-  std::string slug;
-  for (char c : row[0] + "_" + row[1]) {
-    char l = (char)tolower((unsigned char)c);
+  // las letras con tilde (UTF-8, latín 1) cuentan sin la tilde: "Pelé" -> pele (tools/creadores/fotos_leyendas.js)
+  const char *FOLD = "aaaaaaaceeeeiiiidnooooo_ouuuuy_saaaaaaaceeeeiiiidnooooo_ouuuuy_y";
+  std::string slug, name = row[0] + "_" + row[1];
+  for (size_t i = 0; i < name.size(); i++) {
+    unsigned char u = (unsigned char)name[i];
+    if (u == 0xC3 && i + 1 < name.size() && (unsigned char)name[i + 1] >= 0x80 && (unsigned char)name[i + 1] <= 0xBF) u = (unsigned char)FOLD[(unsigned char)name[++i] - 0x80];
+    char l = (char)tolower(u);
     bool ok = (l >= 'a' && l <= 'z') || (l >= '0' && l <= '9');
     if (ok) slug += l; else if (!slug.empty() && slug.back() != '_') slug += '_';
   }
@@ -127,7 +134,7 @@ namespace blunted {
 
   void PlayerCard::Build() {
     CardStats s = ReadCardStats(playerID);
-    const Tier &t = TierFor(s.overall);
+    const Tier &t = TierOf(s);
 
     background = new Gui2Image(windowManager, name + "_bg" + int_to_str(generation), pad, cardH * 0.02f, cardW, cardH);
     background->LoadImage(std::string("media/menu/cards/card_") + t.id + (s.photo.empty() ? ".png" : "_foto.png")); // con foto, sin la silueta
@@ -209,7 +216,7 @@ SDL_Surface *RenderCardSurface(int playerDatabaseID) {
   if (!font) font = TTF_OpenFont("C:/Windows/Fonts/segoeuib.ttf", 96);
   CardStats s = ReadCardStats(playerDatabaseID);
   if (s.overall == 0) return 0;
-  const Tier &t = TierFor(s.overall);
+  const Tier &t = TierOf(s);
   SDL_Surface *out = SDL_CreateRGBSurfaceWithFormat(0, int(240 * k), int(340 * k), 32, SDL_PIXELFORMAT_RGBA32);
   if (!out) return 0;
   SDL_FillRect(out, 0, SDL_MapRGBA(out->format, 0, 0, 0, 0));

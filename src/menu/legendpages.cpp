@@ -1,5 +1,6 @@
 #include "legendpages.hpp"
 #include "legend.hpp"
+#include "torneo.hpp"
 #include "career.hpp"
 #include "careerpages.hpp"
 #include "pagefactory.hpp"
@@ -61,6 +62,7 @@ namespace {
 
 LegendStartPage::LegendStartPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   if (Career::IsActive()) Career::Close(); // una partida a la vez
+  if (Torneo::IsActive()) Torneo::Close();
   UiStyle::Panel(windowManager, this, "legendstart_bg", 25, 25, 50, 46);
   UiStyle::Title(windowManager, this, "legendstart_title", 28, 28, Tr("Ser Leyenda", "Become a Legend"));
   UiStyle::Text(windowManager, this, "legendstart_sub", 28, 34, 2.4, Tr("Creá tu jugador: de agente libre a la gloria", "Create your player: from free agent to glory"), UiStyle::MUTED);

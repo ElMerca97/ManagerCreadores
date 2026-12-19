@@ -14,6 +14,7 @@
 #include "lang.hpp"
 #include "managers/usereventmanager.hpp"
 #include "onthepitch/intro.hpp"
+#include "onthepitch/ceremony.hpp"
 #include "menu/music.hpp"
 #include "menu/career.hpp"
 #include "menu/legend.hpp"
@@ -180,7 +181,7 @@ void GameTask::ProcessPhase() {
       match->SpamMessage(Tr("Velocidad x", "Speed x") + int_to_str(creadoresSpeed), 1000);
     }
     // Enter, espacio o el botón de pase saltean la presentación del partido
-    if (Intro::Active() && !match->GetPause()) { // con un menú abierto (pausa, entretiempo) el Enter es del menú
+    if ((Intro::Active() || Ceremony::Active()) && !match->GetPause()) { // con un menú abierto (pausa, entretiempo) el Enter es del menú
       bool skip = false;
       for (int key : { SDLK_RETURN, SDLK_SPACE }) {
         if (!UserEventManager::GetInstance().GetKeyboardState(key)) continue;
@@ -188,7 +189,7 @@ void GameTask::ProcessPhase() {
         skip = true;
       }
       for (IHIDevice *c : GetControllers()) skip |= c->GetButton(e_ButtonFunction_ShortPass) && !c->GetPreviousButtonState(e_ButtonFunction_ShortPass);
-      if (skip) Intro::Skip(match);
+      if (skip) { Intro::Skip(match); Ceremony::Skip(match); }
     }
     // en pausa (menús, repeticiones) un solo paso: el partido no avanza y no hace falta repetir
     for (int step = 0; step < creadoresSpeed; step++) {

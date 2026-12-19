@@ -13,6 +13,7 @@
 #include "../main.hpp"
 #include "../menu/matchbridge.hpp"
 #include "../menu/career.hpp"
+#include "../menu/torneo.hpp"
 #include "drill.hpp"
 #include "relator.hpp"
 #include "lang.hpp"
@@ -224,7 +225,7 @@ void Referee::Process() {
               // partido de liga de ManagerCreadores_Final: el empate vale, termina al final del segundo tiempo
               // shortcut: sin prórroga ni penales en modo partido; si Final juega copas, leer la regla del MatchInput
               // como en el FIFA/PES: el empate vale en amistosos, ligas y Ser Leyenda; sólo las eliminatorias de la carrera van a prórroga
-              bool needsWinner = Career::IsActive() && Career::PendingUserMatch() >= 0 && Career::PendingKnockout();
+              bool needsWinner = (Career::IsActive() && Career::PendingUserMatch() >= 0 && Career::PendingKnockout()) || Torneo::PendingKnockout();
               if (match->GetScore(0) != match->GetScore(1) || MatchBridge::Active() || !needsWinner) {
                 match->GameOver();
                 return;

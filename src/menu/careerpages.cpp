@@ -9,6 +9,7 @@
 #include "../lang.hpp"
 #include "../onthepitch/cinematic.hpp"
 #include "uistyle.hpp"
+#include "torneo.hpp"
 #include "startmatch/loadingmatch.hpp"
 
 #include <algorithm>
@@ -64,6 +65,7 @@ namespace {
 // ---------- inicio: continuar o nueva ----------
 
 CareerStartPage::CareerStartPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
+  if (Torneo::IsActive()) Torneo::Close(); // una partida a la vez
   const bool m = UiStyle::MOBILE; // celular: botones grandes para tocar
   const float bw = m ? 44 : 50, bh = m ? 14 : 4;
   Background(windowManager, this, m ? 25 : 22, m ? 18 : 25, m ? 50 : 56, m ? 60 : 40);

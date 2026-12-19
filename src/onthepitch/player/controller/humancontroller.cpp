@@ -5,6 +5,7 @@
 #include "humancontroller.hpp"
 #include "../../goalcard.hpp"
 #include "../../intro.hpp"
+#include "../../ceremony.hpp"
 
 #include "../../AIsupport/AIfunctions.hpp"
 #include "../../aim.hpp"
@@ -30,6 +31,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
   CastPlayer()->SetDesiredTimeToBall_ms(0);
 
   _Preprocess(); // calculate some variables
+  if (Ceremony::Command(CastPlayer(), commandQueue)) return; // la final de la Liga: festejo, copa y vuelta olímpica
   if (Intro::Command(CastPlayer(), commandQueue)) return; // presentación del partido: salen del túnel y van a sus puestos
   if (!match->IsInPlay() && Selfie::PlayerCommand(CastPlayer(), commandQueue)) return; // hat-trick: selfie con el DT (goalcard.cpp)
 

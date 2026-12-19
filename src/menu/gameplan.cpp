@@ -419,6 +419,21 @@ bool MatchSubstitute(int teamID, Player *out, Player *in) {
   return true;
 }
 
+// dos de la cancha cambian de puesto (no gasta cambios): mismos candados que el cambio, la camiseta del arquero se rehace
+bool MatchSwapPositions(int teamID, Player *a, Player *b) {
+  boost::shared_ptr<GameTask> game = GetGameTask();
+  GetGraphicsSystem()->getPhaseMutex.lock();
+  game->matchLifetimeMutex.lock();
+  game->matchPutBufferMutex.lock();
+  bool done = game->GetMatch()->GetTeam(teamID)->SwapPositions(a, b);
+  if (done) game->GetMatch()->PreparePutBuffers();
+  game->matchPutBufferMutex.unlock();
+  game->matchLifetimeMutex.unlock();
+  GetGraphicsSystem()->getPhaseMutex.unlock();
+  if (done) game->GetMatch()->SpamMessage(a->GetPlayerData()->GetLastName() + Tr(" y ", " and ") + b->GetPlayerData()->GetLastName() + Tr(" cambian de puesto", " swap positions"), 3000);
+  return done;
+}
+
 MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData), selectedOut(-1) {
   teamID = pageData.properties->GetInt("teamID", 0);
   Team *team = GetGameTask()->GetMatch()->GetTeam(teamID);
@@ -441,18 +456,35 @@ MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageDat
   pitch->Show();
 
   UiStyle::Text(windowManager, this, "msubs_title", rx, 5.5f, 4.2f, Tr("Cambios", "Substitutions") + "   " + Tr("(quedan ", "(") + int_to_str(left) + Tr(")", " left)"), GOLD)->SetMaxWidth(rw);
-  hint = UiStyle::Text(windowManager, this, "msubs_hint", rx, 11, 2.2f, left > 0 ? Tr("Elegí quién sale (en la cancha) y después quién entra  ·  Esc: volver", "Pick who comes off (on the pitch), then who comes on  ·  Esc: back")
-                                                                           : Tr("Ya no quedan cambios  ·  Esc: volver", "No substitutions left  ·  Esc: back"), MUTED);
+  hint = UiStyle::Text(windowManager, this, "msubs_hint", rx, 11, 2.2f, left > 0 ? Tr("Elegí uno de la cancha y después un suplente (cambio) u otro de la cancha (cambian de puesto)  ·  Esc: volver", "Pick a player on the pitch, then a substitute (sub) or another player on the pitch (swap positions)  ·  Esc: back")
+                                                                           : Tr("Sin cambios: elegí dos de la cancha para que cambien de puesto  ·  Esc: volver", "No subs left: pick two on the pitch to swap positions  ·  Esc: back"), MUTED);
   hint->SetMaxWidth(rw);
   UiStyle::Text(windowManager, this, "msubs_legend", rx, 14, 2.0f, Tr("Debajo de cada carta: energía y nota del partido", "Under each card: energy and match rating"), MUTED)->SetMaxWidth(rw);
 
   const float cw = PlayerCard::Width(windowManager, h), infoH = 2.1f;
-  for (unsigned int i = 0; i < onPitch.size(); i++) {
-    Player *p = onPitch[i];
-    // GF: x -1 arco propio .. 1 rival, y +1 izquierda
+  // GF: x -1 arco propio .. 1 rival, y +1 izquierda
+  std::vector<float> xs, ys;
+  for (Player *p : onPitch) {
     Vector3 pos = team->GetFormationEntry(p->GetID()).databasePosition;
     float u = clamp(0.5f - pos.coords[1] * 0.5f, 0.0f, 1.0f), v = clamp((pos.coords[0] + 1.0f) * 0.5f, 0.0f, 1.0f);
-    float x = px + 1 + u * (pw - 2 - cw), y = (py + ph - h - infoH - 0.5f) - v * (ph - h - infoH - 1.5f);
+    xs.push_back(px + 1 + u * (pw - 2 - cw));
+    // el arquero en su fila, abajo de todo; los demás de la fila de arriba del arquero hasta el arco rival
+    const float bottom = py + ph - h - infoH - 0.5f, row = h + infoH + 0.8f;
+    bool gk = team->GetFormationEntry(p->GetID()).role == e_PlayerRole_GK;
+    ys.push_back(gk ? bottom : (bottom - row) - v * (ph - 2 * row - 1.0f));
+  }
+  // dos en el mismo lugar (por ejemplo los dos delanteros de la formación): se corren a los costados para que se vean todas
+  for (int pass = 0; pass < 8; pass++)
+    for (size_t i = 0; i < xs.size(); i++) for (size_t j = i + 1; j < xs.size(); j++) {
+      float dx = xs[j] - xs[i], need = cw * 1.06f + 0.6f;
+      if (std::fabs(ys[j] - ys[i]) >= h + infoH || std::fabs(dx) >= need) continue;
+      float push = (need - std::fabs(dx)) * 0.5f, dir = dx < 0 ? -1.0f : 1.0f;
+      xs[i] = clamp(xs[i] - dir * push, px + 0.5f, px + pw - cw - 0.5f);
+      xs[j] = clamp(xs[j] + dir * push, px + 0.5f, px + pw - cw - 0.5f);
+    }
+  for (unsigned int i = 0; i < onPitch.size(); i++) {
+    Player *p = onPitch[i];
+    float x = xs[i], y = ys[i];
     PlayerCard *card = new PlayerCard(windowManager, "msubs_out" + int_to_str(i), x, y, h, p->GetPlayerData()->GetDatabaseID());
     card->SetToggleable(true);
     card->sig_OnClick.connect(boost::bind(&MatchSubsPage::PickOut, this, i));
@@ -483,7 +515,8 @@ MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageDat
   }
   if (bench.empty()) UiStyle::Text(windowManager, this, "msubs_nobench", rx, benchY, 2.6f, Tr("Sin suplentes.", "No substitutes."), MUTED);
 
-  if (!outCards.empty()) outCards[0]->SetFocus(); else this->SetFocus();
+  int focus = pageData.properties->GetInt("focus", 0);
+  if (!outCards.empty()) outCards[focus >= 0 && focus < (int)outCards.size() ? focus : 0]->SetFocus(); else this->SetFocus();
   this->Show();
 }
 
@@ -494,6 +527,16 @@ void MatchSubsPage::ProcessWindowingEvent(WindowingEvent *event) {
 }
 
 void MatchSubsPage::PickOut(int index) {
+  if (selectedOut >= 0 && selectedOut != index) { // la segunda de la cancha: cambian de puesto (por ejemplo el arquero con un delantero)
+    if (!MatchSwapPositions(teamID, onPitch[selectedOut], onPitch[index])) return;
+    Properties properties;
+    properties.Set("teamID", teamID);
+    properties.Set("focus", index);
+    windowManager->GetPagePath()->Pop();
+    CreatePage(e_PageID_MatchSubs, properties);
+    return;
+  }
+  if (selectedOut == index) index = -1; // la misma otra vez: se deselecciona
   selectedOut = index;
   for (unsigned int i = 0; i < outCards.size(); i++) outCards[i]->SetToggled((int)i == index);
 }
@@ -777,9 +820,13 @@ void BenchPanel::PickFormation(int index) {
 }
 
 void BenchPanel::PickOut(int index) {
+  if (selectedOut >= 0 && selectedOut != index) { // otro de la cancha: cambian de puesto
+    if (MatchSwapPositions(teamID, onPitch[selectedOut], onPitch[index])) rebuild = true;
+    return;
+  }
   selectedOut = index;
   for (unsigned int i = 0; i < outButtons.size(); i++) outButtons[i]->SetToggled((int)i == index);
-  hint->SetCaption(Tr("Ahora elegí quién entra (suplentes)", "Now pick who comes on (bench)"));
+  hint->SetCaption(Tr("Ahora elegí quién entra (suplentes) u otro de la cancha para cambiar de puesto", "Now pick who comes on (bench) or another on the pitch to swap positions"));
 }
 
 void BenchPanel::PickIn(int index) {
