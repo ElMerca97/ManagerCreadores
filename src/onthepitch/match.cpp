@@ -39,7 +39,7 @@
 #include "lang.hpp"
 
 extern int creadoresMouseWheel; // vueltas de la rueda del ratón, las suma UserEventManager
-extern int creadoresPadCamera, creadoresPadCameraReset; // R3 / L3 del mando
+extern int creadoresPadCameraReset; // L3 del mando
 extern int creadoresSpeed;      // velocidad x1..x16 (teclas 1-5), gametask.cpp
 
 const unsigned int replaySize_ms = 10000;
@@ -818,7 +818,7 @@ void Match::SetCameraParams(float zoom, float height, float fov, float angleFact
 }
 
 // Cámaras al estilo de FIFA/FC (F1-F5) y PES/eFootball (F6-F10), en metros de GF (x a lo largo, -y la tribuna principal):
-// C siguiente (solo desde el banco; jugando la C es del control), +/- o rueda zoom, Retroceso restablece.
+// se eligen en Pausa > Cámara; +/- o rueda zoom, Retroceso restablece.
 // shortcut: estado de cámara global al archivo (hay un solo partido a la vez); pasarlo a Match si algún día hay dos
 namespace {
   enum { e_Cam_FcTele, e_Cam_FcCoop, e_Cam_FcDynamic, e_Cam_FcEnd, e_Cam_FcPro,
@@ -942,16 +942,14 @@ void Match::UpdateIngameCamera() {
     } else if (camMethod == 4) {
 
       // teclas de cámara
-      bool bench = MatchBridge::Active() && !MatchBridge::UserControls();
       if (camMatch != this) {
         bool locked = teams[0]->GetLockedPlayer() >= 0 || teams[1]->GetLockedPlayer() >= 0;
         if (locked) { camMatch = this; camMode = e_Cam_FcPro; camLegend = true; }
         else if (camLegend) { camMode = e_Cam_FcTele; camLegend = false; }
       }
+      // la cámara se elige sólo en Pausa > Cámara (que aprieta su F1..F10): jugando, las F no hacen nada
       int newMode = camMode;
-      for (int m = 0; m < e_Cam_Count; m++) if (KeyOnce(SDLK_F1 + m)) newMode = m;
-      if (bench && KeyOnce(SDLK_c)) newMode = (camMode + 1) % e_Cam_Count;
-      if (creadoresPadCamera) { newMode = (camMode + creadoresPadCamera) % e_Cam_Count; creadoresPadCamera = 0; }
+      for (int m = 0; m < e_Cam_Count; m++) if (KeyOnce(SDLK_F1 + m) && GetPause()) newMode = m;
       if (newMode != camMode) {
         camMode = newMode;
         SpamMessage(Tr("Cámara: ", "Camera: ") + Tr(camNames[camMode][0], camNames[camMode][1]), 1500);

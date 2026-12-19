@@ -1,4 +1,5 @@
 #include "uistyle.hpp"
+#include "utils/gui2/widgets/button.hpp"
 
 #include "base/utils.hpp"
 #include "base/math/bluntmath.hpp"
@@ -8,6 +9,27 @@
 using namespace blunted;
 
 namespace UiStyle {
+
+  void NavigateNearest(const std::vector<Gui2Button*> &nav, const Vector3 &d) {
+    auto center = [](Gui2View *v, float &x, float &y) { float w, h; v->GetPosition(x, y); v->GetSize(w, h); x += w / 2; y += h / 2; };
+    int current = -1;
+    for (size_t i = 0; i < nav.size(); i++) if (nav[i]->IsFocussed()) current = i;
+    if (current < 0) { if (!nav.empty()) nav[0]->SetFocus(); return; }
+    float cx, cy, best = 1e9;
+    center(nav[current], cx, cy);
+    int target = -1;
+    for (size_t i = 0; i < nav.size(); i++) {
+      if ((int)i == current || !nav[i]->IsVisible()) continue;
+      float x, y;
+      center(nav[i], x, y);
+      // en porcentaje de 5:4: el ancho vale 1.25 veces el alto
+      float dx = (x - cx) * 1.25f, dy = y - cy;
+      float along = dx * d.coords[0] + dy * d.coords[1], across = fabs(dx * d.coords[1] - dy * d.coords[0]);
+      if (along < 1) continue;
+      if (along + across * 2 < best) { best = along + across * 2; target = i; }
+    }
+    if (target >= 0) nav[target]->SetFocus();
+  }
 
   Gui2Image *Image(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &file) {
     Gui2Image *image = new Gui2Image(wm, name, x, y, w, h);

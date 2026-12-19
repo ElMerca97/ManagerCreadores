@@ -21,7 +21,7 @@ void SetMatchFormat(bool f11) {
   playerNum = f11 ? 11 : 8;
   pitchHalfW = f11 ? 55.0f : 30.0f;       pitchHalfH = f11 ? 36.0f : 20.0f;
   pitchFullHalfW = f11 ? 60.0f : 33.0f;   pitchFullHalfH = f11 ? 40.0f : 22.5f;
-  goalHeight = f11 ? 2.5f : 2.2f;         goalHalfWidth = f11 ? 3.7f : 3.0f;
+  goalHeight = f11 ? 2.5f : 2.42f;        goalHalfWidth = f11 ? 3.7f : 3.3f; // F8: 10 % más grande, se hacían pocos goles de tiro libre
   penaltyBoxDepth = f11 ? 16.5f : 10.0f;  penaltyBoxHalfH = f11 ? 20.15f : 11.0f;
   keeperBoxDepth = f11 ? 5.5f : 3.0f;     keeperBoxHalfH = f11 ? 9.16f : 5.0f;
   penaltySpotDist = f11 ? 11.0f : 8.0f;   centerCircleRadius = f11 ? 9.15f : 5.0f;

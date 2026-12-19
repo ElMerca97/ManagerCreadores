@@ -31,6 +31,12 @@ namespace blunted {
       Gui2Root *GetRoot() { return root; }
       Gui2View *GetFocus();
       void SetFocus(Gui2View *view);
+      // segundo foco (dos jugadores a la vez en un menú): los eventos de esa fuente (-1 teclado, >= 0 mando) van a este;
+      // view 0 lo apaga. Gui2Task::ProcessEvents lo despacha
+      void SetSecondFocus(Gui2View *view, int source);
+      Gui2View *GetSecondFocus() const { return secondFocus; }
+      int GetSecondSource() const { return secondSource; }
+      void SwapFocusRaw(Gui2View *view) { focus = view; } // sin avisos: para despachar el segundo foco como si fuera el principal
 
       void Process();
 
@@ -52,7 +58,7 @@ namespace blunted {
       void SetTimeStep_ms(unsigned long timeStep_ms) { this->timeStep_ms = timeStep_ms; };
       unsigned long GetTimeStep_ms() { return timeStep_ms; };
 
-      bool IsFocussed(Gui2View *view) { if (focus == view) return true; else return false; }
+      bool IsFocussed(Gui2View *view) { return focus == view || (secondFocus && secondFocus == view); }
 
       Gui2Style *GetStyle() { return style; }
 
@@ -76,6 +82,8 @@ namespace blunted {
 
       Gui2Root *root;
       Gui2View *focus;
+      Gui2View *secondFocus = 0;
+      int secondSource = -100;
 
       std::vector<Gui2View*> pendingDelete;
 

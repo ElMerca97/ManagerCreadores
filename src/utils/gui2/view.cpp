@@ -26,7 +26,8 @@ namespace blunted {
 
     this->sig_OnClose();
 
-    if (IsFocussed()) windowManager->SetFocus(0);
+    if (windowManager->GetFocus() == this) windowManager->SetFocus(0);
+    if (windowManager->GetSecondFocus() == this) windowManager->SetSecondFocus(0, -100);
 
     this->Hide();
 

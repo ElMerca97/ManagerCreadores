@@ -251,6 +251,8 @@ void GamePlanPage::TacticsMenuOnChange(Gui2Slider *slider, int id) {
 #include "pagefactory.hpp"
 #include "utils/gui2/widgets/caption.hpp"
 #include "../onthepitch/player/player.hpp"
+#include "widgets/playercard.hpp"
+#include "uistyle.hpp"
 
 #include <set>
 
@@ -426,47 +428,79 @@ MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageDat
   }
   int left = MatchBridge::SubstitutionsLeft(teamID);
 
-  AddBackground(windowManager, this, "msubs_bg");
-  AddCaption(windowManager, this, "msubs_title", 13, 12, 4, Tr("Cambios", "Substitutions") + "   " + Tr("(quedan ", "(") + int_to_str(left) + Tr(")", " left)"), GOLD);
+  // como la plantilla de la carrera: cancha vertical (arco propio abajo) con las cartas de los que juegan en su puesto,
+  // con energía y nota debajo; los suplentes a la derecha. Se elige una carta de la cancha y después la del que entra
+  Gui2Image *bg = new Gui2Image(windowManager, "msubs_bg", 3, 4, 94, 92);
+  bg->LoadImage("media/menu/backgrounds/black.png");
+  this->AddView(bg);
+  bg->Show();
+  const float px = 5, py = 6, pw = 56, ph = 88, h = matchF11 ? 12.5f : 16, rx = 64, rw = 31;
+  Gui2Image *pitch = new Gui2Image(windowManager, "msubs_pitch", px, py, pw, ph);
+  pitch->LoadImage("media/menu/cards/pitch.png");
+  this->AddView(pitch);
+  pitch->Show();
 
-  Gui2Grid *grid = new Gui2Grid(windowManager, "msubs_grid", 13, 20, 0, 0);
-  // planteles largos (23 en Garra Fútbol): las filas se achican para no salirse del panel
-  float rowH = std::min(3.4f, 58.0f / (std::max(onPitch.size(), bench.size()) + 1) - 1.2f);
-  grid->AddView(new Gui2Caption(windowManager, "msubs_head_out", 0, 0, 34, 2.6, Tr("EN LA CANCHA", "ON THE PITCH")), 0, 0);
-  grid->AddView(new Gui2Caption(windowManager, "msubs_head_in", 0, 0, 34, 2.6, Tr("SUPLENTES", "BENCH")), 0, 1);
+  UiStyle::Text(windowManager, this, "msubs_title", rx, 5.5f, 4.2f, Tr("Cambios", "Substitutions") + "   " + Tr("(quedan ", "(") + int_to_str(left) + Tr(")", " left)"), GOLD)->SetMaxWidth(rw);
+  hint = UiStyle::Text(windowManager, this, "msubs_hint", rx, 11, 2.2f, left > 0 ? Tr("Elegí quién sale (en la cancha) y después quién entra  ·  Esc: volver", "Pick who comes off (on the pitch), then who comes on  ·  Esc: back")
+                                                                           : Tr("Ya no quedan cambios  ·  Esc: volver", "No substitutions left  ·  Esc: back"), MUTED);
+  hint->SetMaxWidth(rw);
+  UiStyle::Text(windowManager, this, "msubs_legend", rx, 14, 2.0f, Tr("Debajo de cada carta: energía y nota del partido", "Under each card: energy and match rating"), MUTED)->SetMaxWidth(rw);
+
+  const float cw = PlayerCard::Width(windowManager, h), infoH = 2.1f;
   for (unsigned int i = 0; i < onPitch.size(); i++) {
     Player *p = onPitch[i];
-    Gui2Button *b = new Gui2Button(windowManager, "msubs_out" + int_to_str(i), 0, 0, 34, rowH, PlayerLabel(p) + "  ·  " + RoleName(team->GetFormationEntry(p->GetID()).role));
-    b->SetToggleable(true);
-    b->sig_OnClick.connect(boost::bind(&MatchSubsPage::PickOut, this, i));
-    grid->AddView(b, i + 1, 0);
-    outButtons.push_back(b);
+    // GF: x -1 arco propio .. 1 rival, y +1 izquierda
+    Vector3 pos = team->GetFormationEntry(p->GetID()).databasePosition;
+    float u = clamp(0.5f - pos.coords[1] * 0.5f, 0.0f, 1.0f), v = clamp((pos.coords[0] + 1.0f) * 0.5f, 0.0f, 1.0f);
+    float x = px + 1 + u * (pw - 2 - cw), y = (py + ph - h - infoH - 0.5f) - v * (ph - h - infoH - 1.5f);
+    PlayerCard *card = new PlayerCard(windowManager, "msubs_out" + int_to_str(i), x, y, h, p->GetPlayerData()->GetDatabaseID());
+    card->SetToggleable(true);
+    card->sig_OnClick.connect(boost::bind(&MatchSubsPage::PickOut, this, i));
+    this->AddView(card);
+    card->Show();
+    outCards.push_back(card);
+    nav.push_back(card);
+    float energy = clamp(p->GetFatigueFactorInv(), 0.0f, 1.0f);
+    char info[32];
+    snprintf(info, sizeof(info), "%d%%  ·  %.1f", int(round(energy * 100)), MatchRating(p));
+    Vector3 color = energy >= 0.6f ? Vector3(110, 210, 110) : energy >= 0.35f ? Vector3(235, 200, 80) : Vector3(235, 90, 80);
+    Gui2Caption *c = UiStyle::Text(windowManager, this, "msubs_info" + int_to_str(i), x, y + h + 0.2f, infoH, info, color);
+    c->SetPosition(x + (cw - c->GetTextWidthPercent()) * 0.5f, y + h + 0.2f);
   }
+
+  // suplentes en 2 columnas (3 si son más de 8); las cartas se achican para caber
+  const float benchY = 18;
+  int benchCols = bench.size() > 8 ? 3 : 2, benchRows = std::max(1, (int(bench.size()) + benchCols - 1) / benchCols);
+  float bh = std::min(std::min(h, (95 - benchY) / benchRows / 1.04f - 0.5f), ((rw + 1) / benchCols - 1) / (PlayerCard::Width(windowManager, 1) * 1.06f));
   for (unsigned int i = 0; i < bench.size(); i++) {
-    Gui2Button *b = new Gui2Button(windowManager, "msubs_in" + int_to_str(i), 0, 0, 34, rowH, PlayerLabel(bench[i]));
-    b->sig_OnClick.connect(boost::bind(&MatchSubsPage::PickIn, this, i));
-    if (left <= 0) b->SetActive(false);
-    grid->AddView(b, i + 1, 1);
+    float x = rx + (i % benchCols) * (PlayerCard::Width(windowManager, bh) * 1.06f + 1.0f), y = benchY + (i / benchCols) * (bh * 1.04f + 0.5f);
+    PlayerCard *card = new PlayerCard(windowManager, "msubs_in" + int_to_str(i), x, y, bh, bench[i]->GetPlayerData()->GetDatabaseID());
+    card->sig_OnClick.connect(boost::bind(&MatchSubsPage::PickIn, this, i));
+    if (left <= 0) card->SetActive(false);
+    this->AddView(card);
+    card->Show();
+    nav.push_back(card);
   }
-  grid->UpdateLayout(0.5, 0.5, 0.6, 0.6);
-  this->AddView(grid);
-  grid->Show();
+  if (bench.empty()) UiStyle::Text(windowManager, this, "msubs_nobench", rx, benchY, 2.6f, Tr("Sin suplentes.", "No substitutes."), MUTED);
 
-  hint = AddCaption(windowManager, this, "msubs_hint", 13, 80, 2.5, left > 0 ? Tr("Elegí quién sale y después quién entra  ·  ESC para volver", "Pick who comes off, then who comes on  ·  ESC to go back")
-                                                              : Tr("Ya no quedan cambios  ·  ESC para volver", "No substitutions left  ·  ESC to go back"), MUTED);
-
-  if (!outButtons.empty()) outButtons[0]->SetFocus();
+  if (!outCards.empty()) outCards[0]->SetFocus(); else this->SetFocus();
   this->Show();
+}
+
+void MatchSubsPage::ProcessWindowingEvent(WindowingEvent *event) {
+  Vector3 d = event->GetDirection();
+  if (d.coords[0] == 0 && d.coords[1] == 0) { Gui2Page::ProcessWindowingEvent(event); return; }
+  UiStyle::NavigateNearest(nav, d);
 }
 
 void MatchSubsPage::PickOut(int index) {
   selectedOut = index;
-  for (unsigned int i = 0; i < outButtons.size(); i++) outButtons[i]->SetToggled((int)i == index);
+  for (unsigned int i = 0; i < outCards.size(); i++) outCards[i]->SetToggled((int)i == index);
 }
 
 void MatchSubsPage::PickIn(int index) {
   if (selectedOut < 0) {
-    hint->SetCaption(Tr("Primero elegí quién sale (columna de la izquierda)", "First pick who comes off (left column)"));
+    hint->SetCaption(Tr("Primero elegí quién sale (una carta de la cancha)", "First pick who comes off (a card on the pitch)"));
     return;
   }
   if (!MatchSubstitute(teamID, onPitch[selectedOut], bench[index])) return;

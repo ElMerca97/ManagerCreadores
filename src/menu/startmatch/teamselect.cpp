@@ -11,6 +11,7 @@
 
 #include "../pagefactory.hpp"
 #include "../widgets/playercard.hpp"
+#include "../../hid/gamepad.hpp"
 
 #include <algorithm>
 
@@ -68,6 +69,16 @@ void AddTeams(Gui2IconSelector *selector, const std::string &competition_id) {
   selector->Show();
 }
 
+// el control de ese lado para el menú: -1 teclado, >= 0 el número de mando, -100 nadie (la CPU)
+static int MenuSourceForSide(int side) {
+  for (const SideSelection &s : GetMenuTask()->GetControllerSetup()) {
+    if (s.side != side) continue;
+    IHIDevice *c = GetControllers().at(s.controllerID);
+    return c->GetDeviceType() == e_HIDeviceType_Gamepad ? static_cast<HIDGamepad*>(c)->GetGamepadID() : -1;
+  }
+  return -100;
+}
+
 // como la pantalla de amistoso del FIFA: local y visitante lado a lado, con "VS" al medio y la valoración de cada equipo
 TeamSelectPage::TeamSelectPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   UiStyle::Title(windowManager, this, "teamselect_title", 8, 5, Tr("Partido amistoso", "Kick-off"));
@@ -122,7 +133,28 @@ TeamSelectPage::TeamSelectPage(Gui2WindowManager *windowManager, const Gui2PageD
 
   competitionSelect1->SetFocus();
   SetActiveController(-1, true);
+  int source2 = MenuSourceForSide(1);
+  dual = MenuSourceForSide(-1) != -100 && source2 != -100;
+  if (dual) {
+    windowManager->SetSecondFocus(competitionSelect2, source2);
+    UiStyle::Text(windowManager, this, "teamselect_help2", 8, 89.4f, 2.4f, Tr("Dos jugadores: cada uno elige su equipo con su control. Se juega cuando los dos dan Listo.", "Two players: each picks a team with their own controller. The match starts when both are ready."), UiStyle::GOLD);
+  }
   this->Show();
+}
+
+void TeamSelectPage::SetReady(int side, bool onOff) {
+  if (ready[side] == onOff) return;
+  if (onOff && (side == 0 ? teamSelect1 : teamSelect2)->GetSelectedEntryID() == "0") return; // "Próximamente" no es un equipo
+  ready[side] = onOff;
+  (side == 0 ? buttonStart1 : buttonStart2)->SetCaption(onOff ? Tr("¡Listo! Esperando al otro", "Ready! Waiting for the other") : Tr("Listo", "Ready"));
+  if (ready[0] && ready[1]) GoOptionsMenu();
+}
+
+void TeamSelectPage::Process() {
+  Gui2Page::Process();
+  // el que estaba listo y se movió de su botón ya no lo está
+  if (dual && ready[0] && windowManager->GetFocus() != buttonStart1) SetReady(0, false);
+  if (dual && ready[1] && windowManager->GetSecondFocus() != buttonStart2) SetReady(1, false);
 }
 
 void TeamSelectPage::UpdateRatings(int side) {
@@ -154,6 +186,7 @@ void TeamSelectPage::UpdateRatings(int side) {
 TeamSelectPage::~TeamSelectPage() {
   // al cerrar el juego con esta pantalla abierta, el menú ya se borró (main.cpp: menuTask.reset()) y se cerraba de golpe
   if (!GetMenuTask()) return;
+  if (dual) windowManager->SetSecondFocus(0, -100);
   GetMenuTask()->SetActiveJoystickID(0);
   GetMenuTask()->EnableKeyboard();
 }
@@ -168,6 +201,7 @@ void TeamSelectPage::FocusStart1() {
 }
 
 void TeamSelectPage::FocusCompetitionSelect2() {
+  if (dual) { SetReady(0, true); return; } // Listo del local
   competitionSelect2->SetFocus();
 
   SetActiveController(1, true);
@@ -205,6 +239,9 @@ void TeamSelectPage::SetupTeamSelect2() {
 }
 
 void TeamSelectPage::GoOptionsMenu() {
+  if (teamSelect1->GetSelectedEntryID() == "0" || teamSelect2->GetSelectedEntryID() == "0") return; // se podía llegar a Listo con la flecha y arrancar sin rival
+  if (dual && !(ready[0] && ready[1])) { SetReady(1, true); return; } // Listo del visitante (SetReady sigue si ya están los dos)
+  if (dual) windowManager->SetSecondFocus(0, -100);
   GetMenuTask()->SetTeamIDs(teamSelect1->GetSelectedEntryID(), teamSelect2->GetSelectedEntryID());
   //printf("teams: %i vs %i\n", atoi(teamSelect1->GetSelectedEntryID().c_str()), atoi(teamSelect2->GetSelectedEntryID().c_str()));
 
@@ -225,6 +262,7 @@ void TeamSelectPage::ProcessWindowingEvent(WindowingEvent *event) {
     } else if (windowManager->GetFocus() == buttonStart1) {
       windowManager->SetFocus(teamSelect1);
     } else if (windowManager->GetFocus() == competitionSelect2) {
+      if (dual) return; // el visitante no vuelve al lado del local
       windowManager->SetFocus(buttonStart1);
 
       SetActiveController(-1, true);

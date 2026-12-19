@@ -819,6 +819,47 @@ CareerStatsPage::CareerStatsPage(Gui2WindowManager *windowManager, const Gui2Pag
 
 // ---------- plantilla y alineación ----------
 
+namespace {
+  // línea que pide un puesto de GF: 0 arquero, 1 defensa, 2 medio, 3 delantero
+  int Line(const std::string &role) {
+    if (role == "GK") return 0;
+    if (role == "CB" || role == "LB" || role == "RB") return 1;
+    if (role == "CF") return 3;
+    return 2;
+  }
+  std::string SlotRole(int formation, int slot) { return slot == 0 ? "GK" : Career::FormationRole(formation, slot - 1, Career::IsF11()); }
+  // qué tan bien juega en ese puesto: la media de la carta, menos si es de otra línea (y mucho menos un arquero afuera o al revés)
+  float Fit(const Career::SquadPlayer &p, int overall, const std::string &slotRole) {
+    if (p.role == slotRole) return overall + 1.0f;
+    int a = Line(p.role), b = Line(slotRole);
+    if (a == b) return overall;
+    if (a == 0 || b == 0) return overall - 40.0f;
+    return overall - 8.0f;
+  }
+
+  // el mejor once para la formación: de mejor a peor media, cada uno al primer puesto libre de su posición exacta,
+  // después de su línea y al final cualquiera (el arco sólo para arqueros, salvo que no haya)
+  std::vector<int> BestLineup(const std::vector<Career::SquadPlayer> &squad, const std::vector<int> &overall, int formation, size_t starters) {
+    std::vector<int> slotOf(starters, -1), order(squad.size());
+    std::vector<bool> used(squad.size(), false);
+    for (size_t i = 0; i < order.size(); i++) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return overall[a] > overall[b]; });
+    for (int pass = 0; pass < 4; pass++) {
+      for (int i : order) {
+        if (used[i]) continue;
+        for (size_t s = 0; s < starters; s++) {
+          if (slotOf[s] >= 0) continue;
+          std::string role = SlotRole(formation, s);
+          bool ok = pass == 0 ? squad[i].role == role : pass == 1 ? Line(squad[i].role) == Line(role)
+                  : pass == 2 ? (Line(squad[i].role) == 0) == (Line(role) == 0) : true;
+          if (ok) { slotOf[s] = i; used[i] = true; break; }
+        }
+      }
+    }
+    return slotOf;
+  }
+}
+
 CareerSquadPage::CareerSquadPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   Background(windowManager, this, 3, 4, 94, 92);
   // cancha vertical (arco propio abajo) con los titulares (8 u 11) en su puesto; suplentes a la derecha
@@ -861,8 +902,22 @@ CareerSquadPage::CareerSquadPage(Gui2WindowManager *windowManager, const Gui2Pag
     nav.push_back(b);
     styleButtons.push_back(b);
   }
-  const float benchY = m ? 45 : 31;
-  Text(windowManager, this, "squad_help", rx, m ? 40 : 26.8f, rw, m ? 3.2f : 2.1f, m ? Tr("Tocá dos cartas para cambiarlas", "Tap two cards to swap them") : Tr("Elegí dos cartas para cambiarlas  ·  Esc: volver", "Pick two cards to swap them  ·  Esc: back"))->SetColor(Vector3(154, 161, 174));
+  // asignar automáticamente (el mejor once para la formación) y cambios recomendados (sólo los del banco que mejoran claro)
+  for (int i = 0; i < 2; i++) {
+    float bw = m ? (rw - 0.8f) / 2 : 15.2f;
+    Gui2Button *b = new Gui2Button(windowManager, "squad_auto" + int_to_str(i), rx + i * (bw + (m ? 0.8f : 0.4f)), m ? 39 : 26.6f, bw, m ? 6.5f : 3,
+                                   i == 0 ? Tr("Asignar automáticamente", "Auto-assign") : Tr("Cambios recomendados", "Recommended changes"));
+    b->sig_OnClick.connect(boost::bind(i == 0 ? &CareerSquadPage::OnAutoAssign : &CareerSquadPage::OnRecommended, this));
+    this->AddView(b);
+    b->Show();
+    if (m) b->SetTextSize(3.8f);
+    nav.push_back(b);
+  }
+  const float benchY = m ? 50 : 34;
+  std::string note = pageData.properties->Get("note");
+  Gui2Caption *help = Text(windowManager, this, "squad_help", rx, m ? 46.3f : 30.3f, rw, m ? 3.2f : 2.1f, !note.empty() ? note : m ? Tr("Tocá dos cartas para cambiarlas", "Tap two cards to swap them") : Tr("Elegí dos cartas para cambiarlas  ·  Esc: volver", "Pick two cards to swap them  ·  Esc: back"));
+  help->SetColor(note.empty() ? Vector3(154, 161, 174) : HIGHLIGHT);
+  help->SetMaxWidth(rw);
   squad = Career::Squad();
   float cw = PlayerCard::Width(windowManager, h) * 1.06f, ch = h * 1.04f;
   // suplentes en 2 columnas (3 si son más de 8, como los 15 de Garra Fútbol); las cartas se achican para caber
@@ -891,8 +946,8 @@ CareerSquadPage::CareerSquadPage(Gui2WindowManager *windowManager, const Gui2Pag
     card->Show();
   }
   if (squad.size() <= starters) Text(windowManager, this, "squad_nobench", rx, benchY, rw, m ? 3.6f : 2.6f, Tr("Sin suplentes.", "No substitutes."));
-  int refocus = pageData.properties->GetInt("focusFormation"); // al cambiar la formación la página se rehace: el foco vuelve al botón
-  if (refocus > 0 && refocus <= Career::FORMATION_COUNT) nav[refocus - 1]->SetFocus();
+  int refocus = pageData.properties->GetInt("focusFormation"); // al cambiar la formación (o asignar) la página se rehace: el foco vuelve al botón
+  if (refocus > 0 && refocus <= (int)nav.size()) nav[refocus - 1]->SetFocus();
   else if (!cards.empty()) cards[0]->SetFocus();
   this->Show();
 }
@@ -903,6 +958,75 @@ void CareerSquadPage::OnFormation(int index) {
   properties.Set("focusFormation", index + 1);
   windowManager->GetPagePath()->Pop(); // se reemplaza a sí misma con las cartas en sus nuevos puestos; Esc sigue volviendo al centro de mando
   CreatePage(e_PageID_Career_Squad, properties, 0);
+}
+
+// la página se rehace con las cartas en su lugar nuevo; el foco vuelve al botón que se apretó y abajo queda qué se hizo
+void CareerSquadPage::Reload(int focusNav, const std::string &note) {
+  Properties properties;
+  properties.Set("focusFormation", focusNav + 1);
+  properties.Set("note", note);
+  windowManager->GetPagePath()->Pop();
+  CreatePage(e_PageID_Career_Squad, properties, 0);
+}
+
+int CareerSquadPage::NavIndex(const std::string &name) {
+  for (size_t i = 0; i < nav.size(); i++) if (nav[i]->GetName() == name) return i;
+  return 0;
+}
+
+// ordena el plantel para que el que va en cada puesto quede en ese lugar (los demás, al banco en el orden que estaban)
+void CareerSquadPage::ApplyLineup(const std::vector<int> &slotOf) {
+  std::vector<int> target;
+  for (int i : slotOf) if (i >= 0) target.push_back(squad[i].id);
+  for (const Career::SquadPlayer &p : squad) if (std::find(target.begin(), target.end(), p.id) == target.end()) target.push_back(p.id);
+  for (size_t i = 0; i < target.size() && i < squad.size(); i++) {
+    if (squad[i].id == target[i]) continue;
+    size_t j = i + 1;
+    while (j < squad.size() && squad[j].id != target[i]) j++;
+    if (j >= squad.size()) continue;
+    Career::SwapPlayers(squad[i].id, squad[j].id);
+    std::swap(squad[i], squad[j]);
+  }
+}
+
+void CareerSquadPage::OnAutoAssign() {
+  size_t starters = std::min<size_t>(Career::Starters(), squad.size());
+  std::vector<int> overall;
+  for (const Career::SquadPlayer &p : squad) overall.push_back(ReadCardStats(p.id).overall);
+  std::vector<int> best = BestLineup(squad, overall, Career::Formation(), starters);
+  ApplyLineup(best);
+  int sum = 0, n = 0;
+  for (int i : best) if (i >= 0) { sum += overall[i]; n++; }
+  Reload(NavIndex("squad_auto0"), Tr("Listo: el mejor once para esta formación (media ", "Done: the best XI for this formation (overall ") + int_to_str(n ? sum / n : 0) + ").");
+}
+
+void CareerSquadPage::OnRecommended() {
+  size_t starters = std::min<size_t>(Career::Starters(), squad.size());
+  int formation = Career::Formation();
+  std::vector<int> overall;
+  for (const Career::SquadPlayer &p : squad) overall.push_back(ReadCardStats(p.id).overall);
+  // cada suplente contra cada titular en su puesto: se hacen los que suben al menos 3 puntos, de mayor a menor mejora
+  struct Change { size_t slot, bench; float gain; };
+  std::vector<Change> changes;
+  for (size_t s = 0; s < starters; s++)
+    for (size_t b = starters; b < squad.size(); b++) {
+      std::string role = SlotRole(formation, s);
+      float gain = Fit(squad[b], overall[b], role) - Fit(squad[s], overall[s], role);
+      if (gain >= 3) changes.push_back({ s, b, gain });
+    }
+  std::stable_sort(changes.begin(), changes.end(), [](const Change &a, const Change &b) { return a.gain > b.gain; });
+  std::vector<bool> slotDone(squad.size(), false), benchDone(squad.size(), false);
+  std::string text;
+  int count = 0;
+  for (const Change &c : changes) {
+    if (slotDone[c.slot] || benchDone[c.bench]) continue;
+    slotDone[c.slot] = benchDone[c.bench] = true;
+    if (count < 3) text += (count ? "  ·  " : "") + squad[c.bench].name + Tr(" por ", " for ") + squad[c.slot].name;
+    count++;
+    Career::SwapPlayers(squad[c.slot].id, squad[c.bench].id);
+  }
+  if (count > 3) text += Tr("  y ", "  and ") + int_to_str(count - 3) + Tr(" más", " more");
+  Reload(NavIndex("squad_auto1"), count ? Tr("Entra ", "In: ") + text : Tr("No hay cambios recomendados: el once ya es el mejor del plantel.", "No recommended changes: your XI is already the best."));
 }
 
 void CareerSquadPage::OnStyle(int index) {
@@ -927,24 +1051,7 @@ void CareerSquadPage::OnClick(Gui2Button *button) {
 void CareerSquadPage::ProcessWindowingEvent(WindowingEvent *event) {
   Vector3 d = event->GetDirection();
   if (d.coords[0] == 0 && d.coords[1] == 0) { Gui2Page::ProcessWindowingEvent(event); return; }
-  auto center = [](Gui2View *v, float &x, float &y) { float w, h; v->GetPosition(x, y); v->GetSize(w, h); x += w / 2; y += h / 2; };
-  int current = -1;
-  for (size_t i = 0; i < nav.size(); i++) if (nav[i]->IsFocussed()) current = i;
-  if (current < 0) { if (!nav.empty()) nav[0]->SetFocus(); return; }
-  float cx, cy, best = 1e9;
-  center(nav[current], cx, cy);
-  int target = -1;
-  for (size_t i = 0; i < nav.size(); i++) {
-    if ((int)i == current) continue;
-    float x, y;
-    center(nav[i], x, y);
-    // en porcentaje de 5:4: el ancho vale 1.25 veces el alto
-    float dx = (x - cx) * 1.25f, dy = y - cy;
-    float along = dx * d.coords[0] + dy * d.coords[1], across = fabs(dx * d.coords[1] - dy * d.coords[0]);
-    if (along < 1) continue;
-    if (along + across * 2 < best) { best = along + across * 2; target = i; }
-  }
-  if (target >= 0) nav[target]->SetFocus();
+  UiStyle::NavigateNearest(nav, d);
 }
 
 // ---------- entrenamiento: minijuegos en la cancha ----------

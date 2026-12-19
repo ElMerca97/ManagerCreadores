@@ -94,18 +94,23 @@ bool MatchSubstitute(int teamID, Player *out, Player *in); // con los candados d
 void MatchRatingsTick(Match *match);
 float MatchRating(Player *player, int *goals = 0);
 
+namespace blunted { class PlayerCard; }
+
+// cancha con las cartas de los que juegan (energía y nota debajo) y los suplentes al costado
 class MatchSubsPage : public Gui2Page {
 
   public:
     MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
     void PickOut(int index);
     void PickIn(int index);
+    virtual void ProcessWindowingEvent(WindowingEvent *event); // flechas: a la carta más cercana en esa dirección
 
   protected:
     int teamID;
     int selectedOut;
     std::vector<Player*> onPitch, bench;
-    std::vector<Gui2Button*> outButtons;
+    std::vector<PlayerCard*> outCards;
+    std::vector<Gui2Button*> nav;
     Gui2Caption *hint;
 };
 

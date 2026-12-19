@@ -155,6 +155,14 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
           Aim::Fire(CastPlayer(), 0);
         }
 
+        // Regate + pase corto (RT + A / R2 + X): pase de lujo. Compañero atrás: taco; si no: rabona (pass/walk, specialvar1 61/62).
+        // Si la anim no encaja con la pelota, sale el pase normal que sigue
+        if ((heldDribble || hid->GetButton(e_ButtonFunction_Dribble)) && !match->IsInSetPiece()) {
+          PlayerCommand skillPass = command;
+          skillPass.useSpecialVar1 = true;
+          skillPass.specialVar1 = command.touchInfo.desiredDirection.GetDotProduct(CastPlayer()->GetDirectionVec()) < -0.3f ? 61 : 62;
+          commandQueue.push_back(skillPass);
+        }
         commandQueue.push_back(command);
 
 

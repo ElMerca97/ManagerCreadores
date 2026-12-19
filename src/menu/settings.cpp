@@ -257,6 +257,7 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
     { Tr("Croqueta", "La croqueta"), skill + " + " + highPass, "LT + B", false },
     { Tr("Ruleta", "Roulette"), skill + Tr(" + girar", " + rotate"), Tr("LT + girar", "LT + rotate"), false },
     { Tr("Pase picado", "Lobbed through pass"), skill + " + " + longPass, "LT + Y", false },
+    { Tr("Pase de taco / rabona", "Backheel / rabona pass"), dribble + " + " + shortPass, "RT + A", false },
     { Tr("Pelota larga y arrancar", "Knock-on sprint"), dribble + " + " + sprint, "RT + RB", false },
     { Tr("SIN LA PELOTA", "OFF THE BALL"), "", "", true },
     { Tr("Presionar al rival", "Pressure"), key(e_ButtonFunction_Pressure), "A", false },
@@ -281,10 +282,10 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
     { Tr("Modo efecto", "Spin mode"), "R", "BACK", false },
     { Tr("PARTIDO", "MATCH"), "", "", true },
     { Tr("Pausa", "Pause"), key(e_ButtonFunction_Start), "START", false },
-    { Tr("Cambiar cámara", "Change camera"), "F1 - F10", "R3", false },
+    { Tr("Cambiar cámara", "Change camera"), Tr("en Pausa", "in Pause"), Tr("en Pausa", "in Pause"), false },
     { Tr("Zoom (stick arriba/abajo)", "Zoom (stick up/down)"), "+ / -", Tr("stick der.", "right stick"), false },
     { Tr("Restablecer cámara", "Reset camera"), Tr("RETROCESO", "BACKSPACE"), "L3", false },
-    { Tr("Velocidad (stick costados)", "Speed (stick left/right)"), "1 - 5", Tr("stick der.", "right stick"), false },
+    { Tr("Velocidad (desde el banco)", "Speed (from the bench)"), "1 - 5", Tr("stick der.", "right stick"), false },
   } };
 
   UiStyle::Panel(windowManager, this, "controlslist_panel", 4, 4, 92, 92);
@@ -317,9 +318,10 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
   const std::string help[] = {
     Tr("Pases: van al compañero al que apuntás; la carga decide si llega, y la calidad del jugador si sale preciso.", "Passes go to the teammate you aim at; the charge decides if it gets there, the player's quality how accurate it is."),
     Tr("Tiros a menos de 32 m: van al arco y la dirección elige la parte. El potente muy al costado puede irse afuera.", "Shots within 32 m go on goal; the direction picks the spot. An aimed-wide power shot can miss."),
-    Tr("Mando con disposición Xbox. En PlayStation: A = Cruz, B = Círculo, X = Cuadrado, Y = Triángulo, LB/RB = L1/R1, LT/RT = L2/R2. L3/R3: apretar los sticks.", "Xbox layout. On PlayStation: A = Cross, B = Circle, X = Square, Y = Triangle, LB/RB = L1/R1, LT/RT = L2/R2. L3/R3: click the sticks."),
+    Tr("Mando con disposición Xbox. En PlayStation: A = Cruz, B = Círculo, X = Cuadrado, Y = Triángulo, LB/RB = L1/R1, LT/RT = L2/R2. L3: apretar el stick izquierdo.", "Xbox layout. On PlayStation: A = Cross, B = Circle, X = Square, Y = Triangle, LB/RB = L1/R1, LT/RT = L2/R2. L3: click the left stick."),
+    Tr("Velocidad x2 o más: sólo en carrera o Ser Leyenda, sin un jugador tuyo en la cancha.", "Speed x2 or more: only in career or Be a Legend, with none of your players on the pitch."),
   };
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 4; i++) {
     UiStyle::Text(windowManager, this, "controlslist_help" + int_to_str(i), 6.5f, y, 2.0f, help[i], UiStyle::MUTED)->SetMaxWidth(87.0f);
     y += 2.35f;
   }

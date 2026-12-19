@@ -26,7 +26,7 @@
 int creadoresMouseWheel = 0; // la lee (y pone a cero) la cámara del partido, onthepitch/match.cpp
 // mando, lo mismo que el teclado tiene en el partido: R3 = otra cámara (F1-F10), L3 = restablecerla (Retroceso),
 // stick derecho arriba/abajo = zoom (+ -; suma a la rueda) y a los costados = velocidad (1-5). Los leen match.cpp y gametask.cpp
-int creadoresPadCamera = 0, creadoresPadCameraReset = 0, creadoresPadSpeed = 0;
+int creadoresPadCameraReset = 0, creadoresPadSpeed = 0;
 namespace { int rightStickState[16][2]; } // -1, 0, 1 por eje: un paso por cada vez que se empuja
 
 namespace blunted {
@@ -215,7 +215,6 @@ namespace blunted {
         }
         joyButtonPressedMutex.lock();
         if (slot >= 0) joyButtonPressed[joyID][slot] = down;
-        if (down && b == SDL_CONTROLLER_BUTTON_RIGHTSTICK) creadoresPadCamera++;
         if (down && b == SDL_CONTROLLER_BUTTON_LEFTSTICK) creadoresPadCameraReset++;
         int d = b == SDL_CONTROLLER_BUTTON_DPAD_UP ? 0 : b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1 : b == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? 2 : b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 3 : -1;
         if (d >= 0) { dpad[joyID][d] = down; PutControllerAxis(joyID); }

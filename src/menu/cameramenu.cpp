@@ -44,7 +44,7 @@ CameraPage::CameraPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   this->AddView(grid);
   grid->Show();
 
-  Gui2Caption *hint = new Gui2Caption(windowManager, "caption_camera_hint", 0, 82, 80, 2.5, Tr("+ / -  o rueda: zoom   ·   Retroceso: restablecer   ·   C: siguiente (desde el banco)", "+ / -  or wheel: zoom   ·   Backspace: reset   ·   C: next (from the bench)"));
+  Gui2Caption *hint = new Gui2Caption(windowManager, "caption_camera_hint", 0, 82, 80, 2.5, Tr("+ / -  o rueda: zoom   ·   Retroceso: restablecer", "+ / -  or wheel: zoom   ·   Backspace: reset"));
   hint->SetColor(Vector3(154, 161, 174));
   hint->SetPosition(50 - hint->GetTextWidthPercent() * 0.5f, 82);
   this->AddView(hint);

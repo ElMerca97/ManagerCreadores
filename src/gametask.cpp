@@ -15,11 +15,27 @@
 #include "managers/usereventmanager.hpp"
 #include "onthepitch/intro.hpp"
 #include "menu/music.hpp"
+#include "menu/career.hpp"
+#include "menu/legend.hpp"
+#include "onthepitch/team.hpp"
 
 // Velocidad del partido como en ManagerCreadores_Final (MatchConfig.SPEEDS, teclas 1-5): se procesan varios pasos
 // de 10 ms del partido por cada paso real. La lee match.cpp para mostrarla en el marcador.
 int creadoresSpeed = 1;
-extern int creadoresPadSpeed, creadoresPadCamera, creadoresPadCameraReset; // del mando: stick derecho a los costados, R3 y L3 (UserEventManager)
+extern int creadoresPadSpeed, creadoresPadCameraReset; // del mando: stick derecho a los costados y L3 (UserEventManager)
+
+// x2 en adelante sólo en carrera o Ser Leyenda y sin un jugador tuyo en la cancha (desde el banco, o tu leyenda en el banco);
+// CREADORES_VELOCIDAD_LIBRE: las pruebas con guion que aceleran partidos de CPU
+static bool SpeedAllowed(Match *match) {
+  if (getenv("CREADORES_VELOCIDAD_LIBRE")) return true;
+  if (!Career::IsActive() && !Legend::IsActive()) return false;
+  for (int t = 0; t < 2; t++) {
+    Team *team = match->GetTeam(t);
+    if (team->GetHumanGamerCount() == 0) continue;
+    if (team->GetLockedPlayer() < 0 || match->GetPlayer(team->GetLockedPlayer())->IsActive()) return false;
+  }
+  return true;
+}
 
 void UploadFullbodyModel::Update() {
   for (unsigned int i = 0; i < geometryToUpload.size(); i++) {
@@ -140,12 +156,18 @@ void GameTask::ProcessPhase() {
     GetControllers().at(i)->Process();
   }
 
-  if (!match) creadoresPadSpeed = creadoresPadCamera = creadoresPadCameraReset = 0; // en los menús no se acumulan
+  if (!match) creadoresPadSpeed = creadoresPadCameraReset = 0; // en los menús no se acumulan
   if (match) {
     const int speeds[5] = { 1, 2, 4, 6, 16 };
+    bool speedAllowed = SpeedAllowed(match);
+    if (!speedAllowed) {
+      creadoresPadSpeed = 0;
+      if (creadoresSpeed != 1) { creadoresSpeed = 1; match->SpamMessage(Tr("Velocidad x1", "Speed x1"), 1000); } // tu leyenda entró a la cancha
+    }
     for (int i = 0; i < 5; i++) {
       if (!UserEventManager::GetInstance().GetKeyboardState(SDLK_1 + i)) continue;
       UserEventManager::GetInstance().SetKeyboardState(SDLK_1 + i, false);
+      if (!speedAllowed) { if (i > 0) match->SpamMessage(Tr("Velocidad: sólo x1", "Speed: x1 only"), 1500); continue; }
       creadoresSpeed = speeds[i];
       match->SpamMessage(Tr("Velocidad x", "Speed x") + int_to_str(creadoresSpeed), 1000);
     }

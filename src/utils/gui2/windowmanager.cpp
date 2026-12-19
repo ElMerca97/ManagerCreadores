@@ -122,6 +122,15 @@ namespace blunted {
     }
   }
 
+  void Gui2WindowManager::SetSecondFocus(Gui2View *view, int source) {
+    secondSource = source;
+    if (secondFocus == view) return;
+    Gui2View *old = secondFocus;
+    secondFocus = view;
+    if (old) { old->SetInFocusPath(false); old->OnLoseFocus(); }
+    if (view) { view->SetInFocusPath(true); view->OnGainFocus(); }
+  }
+
   void Gui2WindowManager::Process() {
     for (int i = 0; i < (signed int)pendingDelete.size(); i++) {
       pendingDelete.at(i)->Exit();

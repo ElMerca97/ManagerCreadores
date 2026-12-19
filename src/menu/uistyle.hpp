@@ -7,7 +7,12 @@
 #include "utils/gui2/widgets/caption.hpp"
 #include "utils/gui2/widgets/image.hpp"
 
+namespace blunted { class Gui2Button; }
+
 namespace UiStyle {
+
+  // flechas o stick en una pantalla de cartas y botones sueltos: el foco pasa al más cercano en esa dirección
+  void NavigateNearest(const std::vector<blunted::Gui2Button*> &nav, const blunted::Vector3 &direction);
 
   const blunted::Vector3 GOLD(212, 167, 58), MUTED(154, 161, 174), WHITE(244, 245, 247);
 

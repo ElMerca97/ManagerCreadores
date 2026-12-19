@@ -2197,6 +2197,11 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
         if (functionType == e_FunctionType_HighPass) { radiusFactor *= 1.3f; radiusCheatOffset += 0.15f; }
         if (functionType == e_FunctionType_Shot) { radiusFactor *= 1.3f; radiusCheatOffset += 0.15f; }
 
+        // jugadas de lujo pedidas a propósito (rabona, taco: specialvar1 60-62): hay una sola anim de cada una, así que se le
+        // acomoda más la pelota; si no, casi nunca encajan y siempre sale el pase o tiro normal
+        bool showboat = atof(anim->GetVariable("specialvar1").c_str()) >= 60;
+        if (showboat) { radiusFactor *= 4.0f; radiusCheatOffset += 0.8f; }
+
         if ((functionType == e_FunctionType_Trap || functionType == e_FunctionType_BallControl) && preferPassAndShot == true) {
           radiusFactor *= 0.3f;
         }
@@ -2218,7 +2223,7 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
 
         // just touched ball
         float lastTouchBias = curve(player->GetLastTouchBias(600, match->GetActualTime_ms() + animTouchFrame * 10), 1.0f);
-        if (lastTouchBias > 0.0f) {
+        if (lastTouchBias > 0.0f && !showboat) { // conduciendo la toca seguido: no por eso deja de salir la jugada de lujo
           float factor = 1.0f - lastTouchBias * 0.97f * (1.0f - player->GetStat("technical_ballcontrol") * 0.1f);
           radiusFactor *= factor;
           radiusCheatOffset *= factor;

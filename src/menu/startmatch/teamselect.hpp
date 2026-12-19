@@ -37,6 +37,7 @@ class TeamSelectPage : public Gui2Page {
     void UpdateRatings(int side); // media y ATA/MED/DEF del equipo elegido
 
     virtual void ProcessWindowingEvent(WindowingEvent *event);
+    virtual void Process();
 
     Gui2Button *buttonStart1;
     Gui2Button *buttonStart2;
@@ -51,6 +52,10 @@ class TeamSelectPage : public Gui2Page {
     Gui2IconSelector *competitionSelect2;
     Gui2Caption *overall[2];
     UiStyle::Rating ratings[2][3];
+    // dos jugadores (uno local y otro visitante): cada uno elige con su control a la vez; se sigue cuando los dos dan Listo
+    bool dual = false;
+    bool ready[2] = { false, false };
+    void SetReady(int side, bool onOff);
 
 };
 

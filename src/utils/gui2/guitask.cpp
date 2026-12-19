@@ -70,6 +70,15 @@ namespace blunted {
     // if a view accepts a keyboard/joystick event, don't send windowing event => *disabled, now uses focus check
     bool needsWindowingEvent = false;
     WindowingEvent *wEvent = new WindowingEvent();
+    // segundo jugador en el mismo menú: sus teclas o su mando arman su propio evento (SetSecondFocus)
+    Gui2View *second = windowManager->GetSecondFocus();
+    int secondSource = windowManager->GetSecondSource();
+    bool needsSecondEvent = false;
+    WindowingEvent *wEvent2 = new WindowingEvent();
+    bool keyboardSecond = second && secondSource == -1;
+    WindowingEvent *keyEvent = keyboardSecond ? wEvent2 : wEvent;
+    bool &keyNeeds = keyboardSecond ? needsSecondEvent : needsWindowingEvent;
+    bool keyboardOn = keyboard || keyboardSecond;
 
 
     // keyboard events
@@ -92,14 +101,14 @@ namespace blunted {
       if (prevKeyState.count(pressedKey) == 0) {
         event->SetKeyOnce(pressedKey);
 
-        if (keyboard) {
+        if (keyboardOn) {
           if (pressedKey == SDLK_RETURN) {
-            wEvent->SetActivate();
-            needsWindowingEvent = true;
+            keyEvent->SetActivate();
+            keyNeeds = true;
           }
           else if (pressedKey == SDLK_ESCAPE) {
-            wEvent->SetEscape();
-            needsWindowingEvent = true;
+            keyEvent->SetEscape();
+            keyNeeds = true;
           }
         }
       }
@@ -108,19 +117,19 @@ namespace blunted {
       if (prevKeyState.count(pressedKey) == 0 || UserEventManager::GetInstance().GetLastKeyPressDiff_ms(pressedKey) > 250) {
         event->SetKeyRepeated(pressedKey);
 
-        if (keyboard) {
+        if (keyboardOn) {
           if (pressedKey == SDLK_UP) {
-            wEvent->SetDirection(Vector3(0, -1, 0));
-            needsWindowingEvent = true;
+            keyEvent->SetDirection(Vector3(0, -1, 0));
+            keyNeeds = true;
           } else if (pressedKey == SDLK_RIGHT) {
-            wEvent->SetDirection(Vector3(1, 0, 0));
-            needsWindowingEvent = true;
+            keyEvent->SetDirection(Vector3(1, 0, 0));
+            keyNeeds = true;
           } else if (pressedKey == SDLK_DOWN) {
-            wEvent->SetDirection(Vector3(0, 1, 0));
-            needsWindowingEvent = true;
+            keyEvent->SetDirection(Vector3(0, 1, 0));
+            keyNeeds = true;
           } else if (pressedKey == SDLK_LEFT) {
-            wEvent->SetDirection(Vector3(-1, 0, 0));
-            needsWindowingEvent = true;
+            keyEvent->SetDirection(Vector3(-1, 0, 0));
+            keyNeeds = true;
           }
         }
       }
@@ -170,10 +179,14 @@ namespace blunted {
 
         // needs windowing event?
         Vector3 stick1Direction = Vector3(axes[0], axes[1], 0);
-        bool menuPad = j == GetActiveJoystickID() || GetActiveJoystickID() == -2; // -2: cualquier mando (en el partido, el del jugador 1 o el 2)
+        bool padSecond = second && j == secondSource;
+        bool menuPad = !padSecond && (j == GetActiveJoystickID() || GetActiveJoystickID() == -2); // -2: cualquier mando (en el partido, el del jugador 1 o el 2)
+        WindowingEvent *padEvent = padSecond ? wEvent2 : wEvent;
+        bool &padNeeds = padSecond ? needsSecondEvent : needsWindowingEvent;
+        menuPad |= padSecond;
         if (menuPad && stick1Direction.GetLength() != 0) {
-          wEvent->SetDirection(stick1Direction);
-          needsWindowingEvent = true;
+          padEvent->SetDirection(stick1Direction);
+          padNeeds = true;
         }
 
         for (int i = 0; i < _JOYSTICK_MAXBUTTONS; i++) {
@@ -181,12 +194,12 @@ namespace blunted {
           if (pressed && !prevButtonState[j][i]) {
             event->SetButton(j, i);
             if (menuPad && i == joyButtonActivate) {
-              wEvent->SetActivate();
-              needsWindowingEvent = true;
+              padEvent->SetActivate();
+              padNeeds = true;
             }
             if (menuPad && i == joyButtonEscape) {
-              wEvent->SetEscape();
-              needsWindowingEvent = true;
+              padEvent->SetEscape();
+              padNeeds = true;
             }
           }
           prevButtonState[j][i] = pressed;
@@ -200,7 +213,22 @@ namespace blunted {
     if (needsWindowingEvent)
       if (windowManager->GetFocus() == currentFocus) windowManager->GetFocus()->ProcessEvent(wEvent);
 
+    // el del segundo jugador: su foco pasa un momento a ser el principal, así las grillas y los botones que mueven el foco
+    // (SetFocus) mueven el suyo; después vuelve el del primero
+    if (needsSecondEvent && second && windowManager->GetSecondFocus() == second) {
+      Gui2View *first = windowManager->GetFocus();
+      windowManager->SwapFocusRaw(second);
+      second->ProcessEvent(wEvent2);
+      Gui2View *moved = windowManager->GetFocus();
+      // si el menú se cerró (el segundo foco se apagó al salir), queda el foco que puso la página nueva
+      if (windowManager->GetSecondFocus() == second) {
+        windowManager->SwapFocusRaw(first);
+        if (moved != second) windowManager->SetSecondFocus(moved, secondSource);
+      }
+    }
+
     delete wEvent;
+    delete wEvent2;
 
   }
 
