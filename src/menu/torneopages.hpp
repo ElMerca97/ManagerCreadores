@@ -11,6 +11,7 @@
 #include "utils/gui2/widgets/image.hpp"
 #include "utils/gui2/widgets/caption.hpp"
 #include "uistyle.hpp"
+#include "startmatch/matchoptions.hpp"
 
 using namespace blunted;
 
@@ -86,7 +87,10 @@ class TorneoPage : public Gui2Page {
     void ShowChampion();
     void NewTorneo();
     void GoMainMenu();
+    void UpdateLooks() { looks.Update(); }
     virtual void ProcessWindowingEvent(WindowingEvent *event);
+  protected:
+    MatchLooks looks; // pelota y árbitro, cuando hay un partido para jugar o ver
 };
 
 class TorneoTablePage : public Gui2Page {

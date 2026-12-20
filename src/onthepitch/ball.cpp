@@ -36,7 +36,9 @@ Ball::Ball(Match *match) : match(match) {
   Log(e_Notice, "Ball", "Ball", "Loading ball object");
 
   ObjectLoader loader;
-  ballNode = loader.LoadObject(scene3D, "media/objects/balls/generic.object");
+  // la pelota elegida en las opciones del partido: 0 la original, 1..10 las de tools/creadores/balones.js
+  int ballStyle = GetConfiguration()->GetInt("match_ball", 0);
+  ballNode = loader.LoadObject(scene3D, ballStyle >= 1 && ballStyle <= 10 ? "media/objects/balls/generic_" + int_to_str(ballStyle) + ".object" : std::string("media/objects/balls/generic.object"));
   match->GetDynamicNode()->AddNode(ballNode);
 
   std::list < boost::intrusive_ptr<Geometry> > children;

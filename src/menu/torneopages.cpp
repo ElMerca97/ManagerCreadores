@@ -43,9 +43,9 @@ namespace {
 
   std::string HumanName(int human) { return Tr("Jugador ", "Player ") + int_to_str(human + 1); }
 
-  Gui2Button *AddButton(Gui2WindowManager *wm, Gui2Grid *grid, std::vector<Gui2Button*> &list, const std::string &name, const std::string &text, float w = 40) {
+  Gui2Button *AddButton(Gui2WindowManager *wm, Gui2Grid *grid, std::vector<Gui2Button*> &list, const std::string &name, const std::string &text, float w = 40, int skipRows = 0) {
     Gui2Button *b = new Gui2Button(wm, name, 0, 0, w, 4, text);
-    grid->AddView(b, list.size(), 0);
+    grid->AddView(b, list.size() + skipRows, 0); // skipRows: filas de la grilla que no son botones (pelota y árbitro)
     list.push_back(b);
     return b;
   }
@@ -504,12 +504,23 @@ TorneoPage::TorneoPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
     if (human || final) AddButton(windowManager, grid, buttons, "torneo_b_play", human ? Tr("Jugar el partido", "Play the match") : Tr("Ver la final", "Watch the final"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::Play, this));
     AddButton(windowManager, grid, buttons, "torneo_b_sim", final ? Tr("Simular la final", "Simulate the final") : Tr("Simular este partido", "Simulate this match"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::Simulate, this));
     if (!human && !final) AddButton(windowManager, grid, buttons, "torneo_b_until", Tr("Simular hasta el próximo de un jugador", "Simulate to the next player match"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::SimulateUntil, this));
+    if (human || final) { // antes de jugarlo: con qué pelota y qué árbitro (la vista previa va a la derecha)
+      looks.Create(windowManager, this, "torneo_looks", mw - 4, 4);
+      grid->AddView(looks.ball, buttons.size(), 0);
+      grid->AddView(looks.referee, buttons.size() + 1, 0);
+    }
   }
-  AddButton(windowManager, grid, buttons, "torneo_b_tables", Torneo::GroupCount() ? Tr("Grupos y llave", "Groups and bracket") : Tr("Llave", "Bracket"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::Tables, this));
-  AddButton(windowManager, grid, buttons, "torneo_b_menu", Tr("Menú principal (se guarda)", "Main menu (saved)"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::GoMainMenu, this));
+  int skip = looks.ball ? 2 : 0;
+  AddButton(windowManager, grid, buttons, "torneo_b_tables", Torneo::GroupCount() ? Tr("Grupos y llave", "Groups and bracket") : Tr("Llave", "Bracket"), mw, skip)->sig_OnClick.connect(boost::bind(&TorneoPage::Tables, this));
+  AddButton(windowManager, grid, buttons, "torneo_b_menu", Tr("Menú principal (se guarda)", "Main menu (saved)"), mw, skip)->sig_OnClick.connect(boost::bind(&TorneoPage::GoMainMenu, this));
   grid->UpdateLayout(0.6);
   this->AddView(grid);
   grid->Show();
+  if (looks.ball) {
+    looks.Place(windowManager, mx + mw - 3.4f);
+    looks.ball->sig_OnChange.connect(boost::bind(&TorneoPage::UpdateLooks, this));
+    looks.referee->sig_OnChange.connect(boost::bind(&TorneoPage::UpdateLooks, this));
+  }
 
   // a la derecha: los partidos de la fecha o ronda en curso
   float rx = 69, rw = 27;

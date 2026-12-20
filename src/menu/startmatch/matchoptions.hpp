@@ -17,6 +17,17 @@
 
 using namespace blunted;
 
+// pelota y árbitro del partido (tools/creadores/balones.js), con su vista previa al lado: en las opciones del partido
+// rápido y en el centro de la Liga. Se guardan en la configuración al cambiar (match_ball, match_referee) y valen para
+// todos los modos. Place() va después de acomodar la grilla: pone las vistas previas a la altura de cada opción
+struct MatchLooks {
+  Gui2Choice *ball = 0, *referee = 0;
+  std::vector<Gui2Image*> ballImg, refImg;
+  void Create(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float w, float h);
+  void Place(Gui2WindowManager *wm, float x);
+  void Update(); // muestra la vista previa elegida y guarda
+};
+
 class MatchOptionsPage : public Gui2Page {
 
   public:
@@ -28,10 +39,12 @@ class MatchOptionsPage : public Gui2Page {
     Gui2Button *buttonStart;
 
     void UpdateKits();
+    void UpdateLooks() { looks.Update(); }
 
   protected:
     Gui2Choice *formatChoice, *difficultyChoice, *durationChoice, *stadiumChoice;
     Gui2Choice *kitChoice[2] = { 0, 0 };
+    MatchLooks looks;
     Gui2Image *kitImage[2][2] = { { 0, 0 }, { 0, 0 } }; // [lado][camiseta 1 o 2]
 
 };

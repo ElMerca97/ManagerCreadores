@@ -165,7 +165,8 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
 
   Log(e_Notice, "Match", "Match", "Creating referee/linesmen models");
 
-  std::string kitFilename = "media/objects/players/textures/referee_kit.png";
+  int refereeStyle = GetConfiguration()->GetInt("match_referee", 0); // opciones del partido: 0 el verde, 1..4 los de tools/creadores/balones.js
+  std::string kitFilename = refereeStyle >= 1 && refereeStyle <= 4 ? "media/objects/players/textures/referee_kit_" + int_to_str(refereeStyle) + ".png" : std::string("media/objects/players/textures/referee_kit.png");
   boost::intrusive_ptr < Resource<Surface> > kit = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch(kitFilename);
   officials = new Officials(this, fullbodyNode, colorCoords, kit, anims);
 

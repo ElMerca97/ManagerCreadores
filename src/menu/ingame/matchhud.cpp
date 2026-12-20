@@ -162,6 +162,7 @@ void Gui2MatchHud::Put() {
     if (!p) { number[t]->SetCaption(""); name[t]->SetCaption(""); continue; }
     PlayerData *data = p->GetPlayerData();
     std::string full = data->GetFirstName();
+    if (full == data->GetLastName()) full.clear(); // un solo nombre (Pelé)
     full += (full.empty() ? "" : " ") + data->GetLastName();
     number[t]->SetCaption(match->GetTeam(t)->GetShirtNumberText(p));
     name[t]->SetCaption(full);

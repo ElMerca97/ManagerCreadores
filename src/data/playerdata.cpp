@@ -48,6 +48,7 @@ PlayerData::PlayerData(int playerDatabaseID) : databaseID(playerDatabaseID) {
     const char *faceCols[4] = { "eyes", "eyecolor", "nose", "lips" };
     for (int i = 0; i < 4; i++) if (result->header.at(c).compare(faceCols[i]) == 0) face[i] = atoi(result->data.at(0).at(c).c_str());
   }
+  if (lastName.empty()) lastName = firstName; // un solo nombre (Pelé, Ronaldinho): es el que se ve sobre el jugador, en el marcador y en los goles
 
   delete result;
 

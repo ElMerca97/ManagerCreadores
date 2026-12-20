@@ -324,8 +324,9 @@ namespace {
 
   std::string PlayerLabel(Player *p) {
     std::string number = p->GetTeam()->GetShirtNumberText(p);
-    std::string name = p->GetPlayerData()->GetFirstName();
-    name += (name.empty() ? "" : " ") + p->GetPlayerData()->GetLastName();
+    std::string name = p->GetPlayerData()->GetFirstName(), last = p->GetPlayerData()->GetLastName();
+    if (name == last) name.clear(); // un solo nombre (Pelé)
+    name += (name.empty() ? "" : " ") + last;
     return (number.empty() ? "" : number + "   ") + name;
   }
 
