@@ -115,7 +115,7 @@ void TorneoStartPage::NewTorneo() { CreatePage(e_PageID_Torneo_New); }
 TorneoNewPage::TorneoNewPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   UiStyle::Panel(windowManager, this, "torneonew_bg", 6, 8, 88, 84);
   UiStyle::Title(windowManager, this, "torneonew_title", 9, 11, Tr("Nuevo torneo", "New tournament"));
-  UiStyle::Text(windowManager, this, "torneonew_help", 9, 87.5, 2.2, Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: cambiar  ·  Esc: volver", "Up / down: select  ·  Left / right: change  ·  Esc: back"), UiStyle::MUTED);
+  UiStyle::Hints(windowManager, this, "torneonew_help", Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: cambiar  ·  Esc: volver", "Up / down: select  ·  Left / right: change  ·  Esc: back"));
   Gui2Grid *grid = new Gui2Grid(windowManager, "torneonew_grid", 9, 19, 56, 50);
   auto choice = [&](const std::string &name, const std::string &label) { return new Gui2Choice(windowManager, name, 0, 0, 56, 4, label); }; // letra de 3,4: "Copa de Campeones" entra en el valor
   format = choice("torneonew_format", Tr("Formato", "Format"));
@@ -208,7 +208,7 @@ TorneoPickPage::TorneoPickPage(Gui2WindowManager *windowManager, const Gui2PageD
   go->sig_OnClick.connect(boost::bind(&TorneoPickPage::Confirm, this));
   this->AddView(go);
   go->Show();
-  UiStyle::Text(windowManager, this, "torneopick_help", 23, 87.5, 2.2, Tr("Izquierda / derecha: cambiar  ·  Enter: elegir", "Left / right: change  ·  Enter: pick"), UiStyle::MUTED);
+  UiStyle::Hints(windowManager, this, "torneopick_help", Tr("Izquierda / derecha: cambiar  ·  Enter: elegir", "Left / right: change  ·  Enter: pick"));
   OnTeam();
   teamSelect->SetFocus();
   this->Show();
@@ -393,7 +393,9 @@ TorneoDrawPage::TorneoDrawPage(Gui2WindowManager *windowManager, const Gui2PageD
   Torneo::Setup setup = Torneo::GetSetup();
   UiStyle::Panel(windowManager, this, "torneodraw_bg", 2, 3, 96, 94);
   UiStyle::Title(windowManager, this, "torneodraw_title", 4, 5, Tr("Sorteo", "Draw") + "  ·  " + Torneo::CupName(setup.cup));
-  help = UiStyle::Text(windowManager, this, "torneodraw_help", 4, 92, 2.2, Tr("Enter: ver todo de una vez", "Enter: reveal all"), UiStyle::MUTED);
+  help = UiStyle::Hints(windowManager, this, "torneodraw_help", Tr("Enter: ver todo de una vez", "Enter: reveal all"));
+  helpDone = UiStyle::Hints(windowManager, this, "torneodraw_helpdone", Tr("¡Listo el sorteo!  ·  Enter: al torneo", "Draw complete!  ·  Enter: to the tournament"));
+  helpDone->Hide();
   std::vector<int> teams = Torneo::Teams();
   int groups = Torneo::GroupCount();
   // cada equipo con su lugar: casillero vacío y, al salir sorteado, su escudo y su nombre
@@ -439,7 +441,7 @@ void TorneoDrawPage::Process() {
   // un equipo cada 0,4 s (con 32, más rápido), como las bolillas
   unsigned long step = slots.size() > 16 ? 180 : 400, t = EnvironmentManager::GetInstance().GetTime_ms() - start;
   while (shown < (int)slots.size() && t > 900 + shown * step) Reveal(shown++);
-  if (shown >= (int)slots.size()) help->SetCaption(Tr("¡Listo el sorteo!  ·  Enter: al torneo", "Draw complete!  ·  Enter: to the tournament"));
+  if (shown >= (int)slots.size() && help->IsVisible()) { help->Hide(); helpDone->Show(); }
 }
 
 void TorneoDrawPage::ProcessWindowingEvent(WindowingEvent *event) {

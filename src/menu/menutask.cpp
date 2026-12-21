@@ -97,8 +97,9 @@ MenuTask::MenuTask(float aspectRatio, float margin, TTF_Font *defaultFont, TTF_F
   // blauw: 0, 100, 220
   // orange: 240, 100, 0
   // paleta de ManagerCreadores_Final (scripts/ui/UITheme.gd): fondo, texto apagado, texto, oro, oro oscuro
-  style->SetColor(e_DecorationType_Dark1, Vector3(10, 11, 15));
-  style->SetColor(e_DecorationType_Dark2, Vector3(102, 109, 122));
+  // fondo y texto apagado pasados al verde de los menús (tools/creadores/menu_fifa.ps1)
+  style->SetColor(e_DecorationType_Dark1, Vector3(6, 16, 13));
+  style->SetColor(e_DecorationType_Dark2, Vector3(110, 135, 126));
   style->SetColor(e_DecorationType_Bright1, Vector3(244, 245, 247));
   style->SetColor(e_DecorationType_Bright2, Vector3(212, 167, 58));
   style->SetColor(e_DecorationType_Toggled, Vector3(125, 95, 28));
@@ -163,7 +164,7 @@ extern bool forceHalftimePage; // ingame/gamepage.cpp
 
 // Modo guion para probar sin nadie delante: CREADORES_SCRIPT=<archivo>, una orden por línea:
 //   wait <ms> · key <tecla SDL: Return, Escape, Down, F2, 3...> · down/up <tecla> · type <texto> · shot <ruta.bmp> · log <texto> · quit
-//   finpartido (termina el partido en el acto) · girar <grados|libre> · kit <0|1|2> (vista previa del editor) · drill <0 penales|1 tiros libres|2 córners> (antes de empezar el partido)
+//   finpartido (termina el partido en el acto) · penales (termina la prórroga: si está empatado y es eliminatoria, tanda) · girar <grados|libre> · kit <0|1|2> (vista previa del editor) · drill <0 penales|1 tiros libres|2 córners> (antes de empezar el partido)
 // Las teclas entran como si se pulsaran (aunque la ventana no tenga el foco) y las capturas salen del propio render.
 namespace {
   struct Script {
@@ -229,6 +230,7 @@ namespace {
     }
     else if (cmd == "drill") Drill::Start((Drill::Kind)atoi(arg.c_str()));
     else if (cmd == "finpartido" && GetGameTask()->GetMatch()) GetGameTask()->GetMatch()->GameOver(); // pitazo final ya (prueba de la ceremonia de la Liga)
+    else if (cmd == "penales" && GetGameTask()->GetMatch()) GetGameTask()->GetMatch()->SkipToPenalties(); // fin de la prórroga ya (prueba de la tanda)
     else if (cmd == "tirocpu") forcedCpuShotType = atoi(arg.c_str()); // tirocpu 2: la CPU tira colocado (humanoid_utils.cpp)
     else if (cmd == "golcarta" && GetGameTask()->GetMatch()) { // golcarta <0|1>: la carta 3D del gol de un jugador de ese equipo, sin esperar un gol
       Match *m = GetGameTask()->GetMatch();
@@ -265,6 +267,10 @@ namespace {
     else if (cmd == "entretiempo") forceHalftimePage = true; // ingame/gamepage.cpp
     else if (cmd == "f11") GetConfiguration()->Set("match_format", 11); // las opciones del partido arrancan en Fútbol 11
     else if (cmd == "log") Log(e_Notice, "script", "log", arg);
+    else if (cmd == "pagina") { // pagina <id de e_PageID>: abre esa pantalla en lugar de la de ahora (capturas de prueba)
+      std::vector<Gui2View*> children = GetMenuTask()->GetWindowManager()->GetRoot()->GetChildren();
+      for (int i = (int)children.size() - 1; i >= 0; i--) if (Gui2Page *p = dynamic_cast<Gui2Page*>(children[i])) { p->CreatePage(atoi(arg.c_str())); break; }
+    }
     else if (cmd == "quit") EnvironmentManager::GetInstance().SignalQuit();
     else Log(e_Warning, "script", "run", "orden desconocida: " + line);
   }

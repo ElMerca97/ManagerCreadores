@@ -22,14 +22,18 @@ ControllerSelectPage::ControllerSelectPage(Gui2WindowManager *windowManager, con
 
   // como el FIFA: cada control se mueve a la columna del equipo que maneja; al medio, la CPU
   UiStyle::Title(windowManager, this, "controllerselect_title", 8, 5, Tr("Elegir lado", "Choose side"));
-  UiStyle::Text(windowManager, this, "controllerselect_help", 8, 92, 2.6, Tr("Izquierda / derecha: mover el control  ·  Enter: seguir  ·  Esc: volver", "Left / right: move controller  ·  Enter: continue  ·  Esc: back"), UiStyle::MUTED);
-  UiStyle::Panel(windowManager, this, "controllerselect_panel", 8, 15, 84, 72);
+  UiStyle::Hints(windowManager, this, "controllerselect_help", Tr("Izquierda / derecha: mover el control  ·  Enter: seguir  ·  Esc: volver", "Left / right: move controller  ·  Enter: continue  ·  Esc: back"));
+  // una columna de vidrio por lado (la de la CPU, más tenue) y LOCAL / VISITA en vertical en los bordes, como el FC
+  for (int c = 0; c < 3; c++) UiStyle::Panel(windowManager, this, "controllerselect_panel" + int_to_str(c), 13.5f + c * 25, 15, 23, 72);
+  float sideH = 62, sideW = sideH * 0.22f / windowManager->GetAspectRatio(), sx, sw;
+  UiStyle::ScreenSpan(windowManager, sx, sw);
+  UiStyle::Image(windowManager, this, "controllerselect_lado1", sx + 0.6f, 21, sideW, sideH, "media/menu/ui/lado_local.png");
+  UiStyle::Image(windowManager, this, "controllerselect_lado2", sx + sw - 0.6f - sideW, 21, sideW, sideH, "media/menu/ui/lado_visita.png");
   const std::string columns[3] = { Tr("Local", "Home"), "CPU", Tr("Visitante", "Away") };
   for (int c = 0; c < 3; c++) {
     Gui2Caption *caption = UiStyle::Text(windowManager, this, "caption_controllerselect_t" + int_to_str(c), 0, 18, 3.6, columns[c], c == 1 ? UiStyle::MUTED : UiStyle::GOLD);
     caption->SetPosition(25 + c * 25 - caption->GetTextWidthPercent() * 0.5f, 18);
   }
-  for (int c = 0; c < 2; c++) UiStyle::Image(windowManager, this, "controllerselect_sep" + int_to_str(c), 37.5f + c * 25, 18, 0.25f, 66, "media/menu/ui/grey.png");
 
   this->SetFocus();
 

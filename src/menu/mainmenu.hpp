@@ -99,6 +99,14 @@ class OutroPage : public Gui2Page {
 
 };
 
+// "Carrera" del inicio: dos tarjetas, Carrera Entrenador (el modo carrera) y Carrera Leyenda (Ser Leyenda)
+class CareerChoicePage : public Gui2Page {
+  public:
+    CareerChoicePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
+    void GoCoach();
+    void GoLegend();
+};
+
 class MainMenuPage : public Gui2Page {
 
   public:
@@ -107,7 +115,6 @@ class MainMenuPage : public Gui2Page {
 
     void GoControllerSelect();
     void GoLeague();
-    void GoLegend();
     void GoTorneo();
     void GoEditor();
     void GoSettings();

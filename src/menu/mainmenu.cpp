@@ -15,6 +15,7 @@
 #include "music.hpp"
 #include "career.hpp"
 #include "torneo.hpp"
+#include "legend.hpp"
 #include "utils/gui2/widgets/caption.hpp"
 #include <boost/filesystem.hpp>
 
@@ -384,8 +385,7 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
   struct Def { const char *tagEs, *tagEn, *titleEs, *titleEn, *subEs, *subEn, *descEs, *descEn; void (*build)(Gui2WindowManager*, Gui2View*, float, float); };
   const Def defs[] = {
     { "JUGAR", "PLAY", "Partido amistoso", "Friendly match", "Saque inicial", "Kick off", "Elegí dos equipos, el estadio y jugá un partido.", "Pick two teams and a stadium and play a match.", BuildFriendly },
-    { "CARRERA", "CAREER", "Modo carrera", "Career mode", Career::SaveExists() ? "Continuar" : "Nueva carrera", Career::SaveExists() ? "Continue" : "New career", "Dirigí un club de la Liga Creadores: torneos, plantel, tácticas y entrenamiento.", "Manage a Liga Creadores club: tournaments, squad, tactics and training.", BuildCareer },
-    { "LEYENDA", "LEGEND", "Ser Leyenda", "Become a Legend", "Tu carrera como jugador", "Your career as a player", "Creá tu propio jugador y hacé tu carrera.", "Create your own player and build his career.", BuildLegend },
+    { "CARRERA", "CAREER", "Carrera", "Career", "Entrenador o Leyenda", "Coach or Legend", "Dirigí un club de la Liga Creadores o hacé tu carrera como jugador.", "Manage a Liga Creadores club or build your career as a player.", BuildCareer },
     { "LIGA", "LEAGUE", "Liga", "League", Torneo::SaveExists() ? "Continuar torneo" : "Nuevo torneo", Torneo::SaveExists() ? "Continue tournament" : "New tournament", "Armá un torneo de 8 a 32 equipos con grupos o eliminación, sorteo y una final con copa.", "Set up a 8 to 32 team tournament with groups or knockout, a draw and a final with a trophy.", BuildTorneo },
     { "EQUIPOS", "TEAMS", "Editar equipos", "Edit teams", "Plantillas y jugadores", "Squads and players", "Cambiá jugadores, escudos, camisetas y formaciones.", "Change players, crests, kits and formations.", BuildEditor },
     { "AJUSTES", "SETTINGS", "Opciones", "Settings", "Juego, video y música", "Game, video and music", "Controles, gráficos, sonido y música del menú y del partido, idioma.", "Controls, graphics, sound and music for menus and matches, language.", BuildSettings },
@@ -433,13 +433,12 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
 
   buttons.at(0)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoControllerSelect, this));
   buttons.at(1)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLeague, this));
-  buttons.at(2)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLegend, this));
-  buttons.at(3)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoTorneo, this));
-  buttons.at(4)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoEditor, this));
-  buttons.at(5)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoSettings, this));
-  buttons.at(6)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoCredits, this));
-  if (!IsReleaseVersion()) buttons.at(7)->sig_OnClick.connect(boost::bind(&MenuTask::QuitGame, GetMenuTask()));
-  else buttons.at(7)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoOutro, this));
+  buttons.at(2)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoTorneo, this));
+  buttons.at(3)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoEditor, this));
+  buttons.at(4)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoSettings, this));
+  buttons.at(5)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoCredits, this));
+  if (!IsReleaseVersion()) buttons.at(6)->sig_OnClick.connect(boost::bind(&MenuTask::QuitGame, GetMenuTask()));
+  else buttons.at(6)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoOutro, this));
 
   // aviso de Ser Leyenda: al elegirla aparece "Próximamente" en el centro unos segundos
 
@@ -450,7 +449,7 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
 
   // abajo: qué hace la opción elegida, los controles y el tema que suena
   description = UiStyle::Text(windowManager, this, "main_description", 4, 86.5f, 2.4f, "", UiStyle::WHITE);
-  UiStyle::Text(windowManager, this, "main_help", 4, 93.0f, 2.0f, Tr("Izquierda / derecha: elegir    Enter: entrar", "Left / right: choose    Enter: select"), UiStyle::MUTED);
+  UiStyle::Hints(windowManager, this, "main_help", Tr("Izquierda / derecha: elegir  ·  Enter: entrar", "Left / right: choose  ·  Enter: select"));
   nowPlaying = UiStyle::Text(windowManager, this, "main_nowplaying", 60, 93.0f, 2.0f, "", UiStyle::GOLD);
 
   buttons.at(std::min((int)buttons.size() - 1, std::max(0, pageData.properties->GetInt("selectedButtonID")))) ->SetFocus();
@@ -515,22 +514,55 @@ void MainMenuPage::GoLeague() {
 
   pageData.properties->Set("selectedButtonID", 1);
   Properties properties;
-  windowManager->GetPageFactory()->CreatePage((int)e_PageID_Career_Start, properties, 0);
+  windowManager->GetPageFactory()->CreatePage((int)e_PageID_Career_Choice, properties, 0);
 
   delete this;
 }
 
-void MainMenuPage::GoLegend() {
-  this->Exit();
-  pageData.properties->Set("selectedButtonID", 2);
-  Properties properties;
-  windowManager->GetPageFactory()->CreatePage((int)e_PageID_Legend_Start, properties, 0);
-  delete this;
+CareerChoicePage::CareerChoicePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
+  UiStyle::Title(windowManager, this, "careerchoice_title", 8, 5, Tr("Carrera", "Career"));
+  UiStyle::Hints(windowManager, this, "careerchoice_help", Tr("Izquierda / derecha: elegir  ·  Enter: entrar  ·  Esc: volver", "Left / right: choose  ·  Enter: select  ·  Esc: back"));
+  // las mismas tarjetas que tenían en el inicio: arriba qué es, al medio lo suyo, abajo el nombre (todo con Fit: nada sale del cuadro)
+  struct Def { const char *tagEs, *tagEn, *titleEs, *titleEn, *subEs, *subEn; bool saved; void (*build)(Gui2WindowManager*, Gui2View*, float, float); };
+  const Def defs[2] = {
+    { "ENTRENADOR", "COACH", "Carrera Entrenador", "Coach Career", "Continuar carrera", "Continue career", Career::SaveExists(), BuildCareer },
+    { "JUGADOR", "PLAYER", "Carrera Leyenda", "Legend Career", "Continuar leyenda", "Continue legend", Legend::SaveExists(), BuildLegend },
+  };
+  const float gap = 4, x0 = 50 - CARD_W - gap * 0.5f, y = 19;
+  Gui2Grid *grid = new Gui2Grid(windowManager, "careerchoice_grid", 0, 0, 100, 100);
+  Gui2Button *buttons[2];
+  for (int i = 0; i < 2; i++) {
+    const Def &d = defs[i];
+    std::string n = "careerchoice_card" + int_to_str(i);
+    buttons[i] = new Gui2Button(windowManager, n + "_button", 0, 0, CARD_W, CARD_H, "");
+    grid->AddView(buttons[i], 0, i);
+    Gui2View *card = new Gui2View(windowManager, n, x0 + i * (CARD_W + gap), y, CARD_W, CARD_H);
+    this->AddView(card);
+    card->Show();
+    Fit(UiStyle::Text(windowManager, card, n + "_tag", 1.3f, 1.4f, 1.9f, Tr(d.tagEs, d.tagEn), UiStyle::GOLD), CARD_W - 2.6f);
+    d.build(windowManager, card, CARD_W, CARD_H);
+    Fit(UiStyle::Text(windowManager, card, n + "_name", 1.3f, CARD_H - 8.4f, 3.6f, Tr(d.titleEs, d.titleEn)), CARD_W - 2.6f);
+    Fit(UiStyle::Text(windowManager, card, n + "_sub", 1.3f, CARD_H - 4.4f, 2.1f, d.saved ? Tr(d.subEs, d.subEn) : Tr("Empezar de cero", "Start fresh"), UiStyle::MUTED), CARD_W - 2.6f);
+  }
+  // la grilla pone los botones donde quiere: se corre para que caigan justo debajo de las tarjetas
+  grid->UpdateLayout(gap * 0.5f, gap * 0.5f, 0, 0); // entre columnas: derecha + izquierda = gap, como las tarjetas
+  this->AddView(grid);
+  grid->Show();
+  float bx, by;
+  buttons[0]->GetDerivedPosition(bx, by);
+  grid->SetPosition(x0 - bx, y - by);
+  buttons[0]->sig_OnClick.connect(boost::bind(&CareerChoicePage::GoCoach, this));
+  buttons[1]->sig_OnClick.connect(boost::bind(&CareerChoicePage::GoLegend, this));
+  buttons[0]->SetFocus();
+  this->Show();
 }
+
+void CareerChoicePage::GoCoach() { CreatePage(e_PageID_Career_Start); }
+void CareerChoicePage::GoLegend() { CreatePage(e_PageID_Legend_Start); }
 
 void MainMenuPage::GoTorneo() {
   this->Exit();
-  pageData.properties->Set("selectedButtonID", 3);
+  pageData.properties->Set("selectedButtonID", 2);
   Properties properties;
   windowManager->GetPageFactory()->CreatePage((int)e_PageID_Torneo_Start, properties, 0);
   delete this;
@@ -538,7 +570,7 @@ void MainMenuPage::GoTorneo() {
 
 void MainMenuPage::GoEditor() {
   this->Exit();
-  pageData.properties->Set("selectedButtonID", 4);
+  pageData.properties->Set("selectedButtonID", 3);
   Properties properties;
   windowManager->GetPageFactory()->CreatePage((int)e_PageID_Editor, properties, 0);
   delete this;
@@ -548,7 +580,7 @@ void MainMenuPage::GoSettings() {
 
   this->Exit();
 
-  pageData.properties->Set("selectedButtonID", 5);
+  pageData.properties->Set("selectedButtonID", 4);
   Properties properties;
   windowManager->GetPageFactory()->CreatePage((int)e_PageID_Settings, properties, 0);
 
@@ -558,7 +590,7 @@ void MainMenuPage::GoSettings() {
 void MainMenuPage::GoCredits() {
   this->Exit();
 
-  pageData.properties->Set("selectedButtonID", 6);
+  pageData.properties->Set("selectedButtonID", 5);
   Properties properties;
   windowManager->GetPageFactory()->CreatePage((int)e_PageID_Credits, properties, 0);
 

@@ -104,7 +104,7 @@ void CareerStartPage::GoNew() {
 CareerNewPage::CareerNewPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   const bool m = UiStyle::MOBILE; // celular: escudos y botón grandes; se cambia de club tocando los costados
   Background(windowManager, this, m ? 15 : 25, m ? 5 : 18, m ? 70 : 50, m ? 90 : 62);
-  Text(windowManager, this, "career_new_title", 28 - (m ? 10 : 0), m ? 8 : 20, 44, m ? 5 : 4, m ? Tr("Elegí tu club (tocá los costados)", "Choose your club (tap the sides)") : Tr("Elegí tu club (izquierda / derecha)", "Choose your club (left / right)"));
+  Text(windowManager, this, "career_new_title", 28 - (m ? 10 : 0), m ? 8 : 20, 44, m ? 5 : 4, m ? Tr("Elegí tu club (tocá los costados)", "Choose your club (tap the sides)") : Tr("Elegí tu club", "Choose your club"));
   selector = new Gui2IconSelector(windowManager, "career_new_selector", 0, 0, m ? 64 : 44, m ? 46 : 26, "Club");
   DatabaseResult *r = GetDB()->Query("select id, name, logo_url from teams order by name");
   for (auto &row : r->data) selector->AddEntry(row[0], row[1], "databases/default/" + row[2]);
@@ -583,7 +583,7 @@ void CareerTableGrid(Gui2WindowManager *wm, Gui2Page *page, const std::string &n
 CareerStadiumPage::CareerStadiumPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   int stage = Career::StadiumStage();
   Background(windowManager, this, 3, 4, 94, 92);
-  Text(windowManager, this, "stadium_title", 6, 5, 88, 4, Tr("Cancha de ", "Home ground: ") + Career::TeamName(Career::ClubID()) + Tr("   (Esc para volver)", "   (Esc to go back)"))->SetColor(HIGHLIGHT);
+  Text(windowManager, this, "stadium_title", 6, 5, 88, 4, Tr("Cancha de ", "Home ground: ") + Career::TeamName(Career::ClubID()))->SetColor(HIGHLIGHT);
 
   auto picture = [&](const std::string &name, int s, float x, float y, float w, float h) {
     Gui2Image *img = new Gui2Image(windowManager, name, x, y, w, h);
@@ -661,7 +661,7 @@ void CareerStadiumPage::Upgrade() {
 CareerTrophiesPage::CareerTrophiesPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   int club = Career::ClubID();
   Background(windowManager, this, 3, 4, 94, 92);
-  Text(windowManager, this, "trophy_title", 6, 5, 88, 4, Tr("Vitrina de ", "Trophy room: ") + Career::TeamName(club) + Tr("   (Esc para volver)", "   (Esc to go back)"))->SetColor(HIGHLIGHT);
+  Text(windowManager, this, "trophy_title", 6, 5, 88, 4, Tr("Vitrina de ", "Trophy room: ") + Career::TeamName(club))->SetColor(HIGHLIGHT);
 
   // títulos del club: una copa por título, en estantes
   std::vector<Career::Title> titles = Career::Titles(club);
@@ -729,7 +729,7 @@ CareerTrophiesPage::CareerTrophiesPage(Gui2WindowManager *windowManager, const G
 CareerStatsPage::CareerStatsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   int club = Career::ClubID();
   Background(windowManager, this, 3, 4, 94, 92);
-  Text(windowManager, this, "stats_title", 6, 5, 88, 4, Tr("Estadísticas de ", "Statistics: ") + Career::TeamName(club) + Tr("   (Esc para volver)", "   (Esc to go back)"))->SetColor(HIGHLIGHT);
+  Text(windowManager, this, "stats_title", 6, 5, 88, 4, Tr("Estadísticas de ", "Statistics: ") + Career::TeamName(club))->SetColor(HIGHLIGHT);
 
   // récord por torneo, de local y de visitante (todas las temporadas)
   Gui2Grid *grid = new Gui2Grid(windowManager, "stats_grid", 6, 11, 52, 50);
@@ -801,14 +801,9 @@ CareerStatsPage::CareerStatsPage(Gui2WindowManager *windowManager, const Gui2Pag
       bool started = false;
       for (const Career::Fixture &x : f) started |= x.played;
       if (!started) return std::string("-");
-      // la tabla de otra temporada: se arma con los partidos de esa temporada
-      int p = 0;
-      if (s == Career::Season()) p = Career::TablePosition(comp, club);
-      else {
-        // shortcut: las temporadas pasadas muestran sólo los títulos; la tabla vieja no se recalcula
-        return std::string("·");
-      }
-      return int_to_str(p) + Tr("º", "");
+      // la tabla de otra temporada se arma con los partidos de esa temporada
+      int p = Career::TablePosition(comp, club, 0, s);
+      return p ? int_to_str(p) + Tr("º", "") : std::string("-");
     };
     std::string titles;
     for (const Career::Title &t : Career::Titles(club)) if (t.season == s) titles += (titles.empty() ? "" : ", ") + ShortComp(t.comp);
@@ -878,7 +873,7 @@ CareerSquadPage::CareerSquadPage(Gui2WindowManager *windowManager, const Gui2Pag
   int formation = Career::Formation();
   // táctica y alineación en la misma pantalla (como la gestión de equipo del FIFA/PES): formación y estilo arriba a la derecha
   Text(windowManager, this, "squad_title", rx, 5.5, rw, m ? 5.5f : 4.2f, Tr("Táctica y alineación", "Tactics and line-up"));
-  Text(windowManager, this, "squad_flabel", rx, m ? 12 : 10.3f, rw, m ? 3.4f : 2.3f, f11 ? Tr("Formación (arquero + 10)", "Formation (keeper + 10)") : Tr("Formación (arquero + 7)", "Formation (keeper + 7)"))->SetColor(Vector3(154, 161, 174));
+  Text(windowManager, this, "squad_flabel", rx, m ? 12 : 10.3f, rw, m ? 3.4f : 2.3f, f11 ? Tr("Formación (arquero + 10)", "Formation (keeper + 10)") : Tr("Formación (arquero + 7)", "Formation (keeper + 7)"))->SetColor(UiStyle::MUTED);
   for (int i = 0; i < Career::FORMATION_COUNT; i++) {
     float fw = m ? (rw - (Career::FORMATION_COUNT - 1) * 0.8f) / Career::FORMATION_COUNT : 5.8f;
     Gui2Button *b = new Gui2Button(windowManager, "squad_f" + int_to_str(i), rx + i * (fw + (m ? 0.8f : 0.4f)), m ? 16 : 13, fw, m ? 8 : 3, Career::FormationName(i, f11));
@@ -890,7 +885,7 @@ CareerSquadPage::CareerSquadPage(Gui2WindowManager *windowManager, const Gui2Pag
     if (m) b->SetTextSize(4.4f);
     nav.push_back(b);
   }
-  Text(windowManager, this, "squad_slabel", rx, m ? 26 : 16.8f, rw, m ? 3.4f : 2.3f, Tr("Estilo de juego", "Playing style"))->SetColor(Vector3(154, 161, 174));
+  Text(windowManager, this, "squad_slabel", rx, m ? 26 : 16.8f, rw, m ? 3.4f : 2.3f, Tr("Estilo de juego", "Playing style"))->SetColor(UiStyle::MUTED);
   for (int i = 0; i < Career::STYLE_COUNT; i++) {
     float sw = m ? (rw - (Career::STYLE_COUNT - 1) * 0.8f) / Career::STYLE_COUNT : 15.2f;
     Gui2Button *b = m ? new Gui2Button(windowManager, "squad_s" + int_to_str(i), rx + i * (sw + 0.8f), 30, sw, 8, StyleName(i))
@@ -918,7 +913,7 @@ CareerSquadPage::CareerSquadPage(Gui2WindowManager *windowManager, const Gui2Pag
   const float benchY = m ? 50 : 34;
   std::string note = pageData.properties->Get("note");
   Gui2Caption *help = Text(windowManager, this, "squad_help", rx, m ? 46.3f : 30.3f, rw, m ? 3.2f : 2.1f, !note.empty() ? note : m ? Tr("Tocá dos cartas para cambiarlas", "Tap two cards to swap them") : Tr("Elegí dos cartas para cambiarlas  ·  Esc: volver", "Pick two cards to swap them  ·  Esc: back"));
-  help->SetColor(note.empty() ? Vector3(154, 161, 174) : HIGHLIGHT);
+  help->SetColor(note.empty() ? UiStyle::MUTED : HIGHLIGHT);
   help->SetMaxWidth(rw);
   squad = Career::Squad();
   float cw = PlayerCard::Width(windowManager, h) * 1.06f, ch = h * 1.04f;
@@ -1090,7 +1085,7 @@ CareerTrainingPage::CareerTrainingPage(Gui2WindowManager *windowManager, const G
     return;
   }
   Background(windowManager, this, 10, 12, 80, 76); // más ancho: los textos largos se salían del panel
-  Text(windowManager, this, "training_title", 13, 14, 74, 4, Tr("Entrenamiento   (Esc para volver)", "Training   (Esc to go back)"));
+  Text(windowManager, this, "training_title", 13, 14, 74, 4, Tr("Entrenamiento", "Training"));
   Text(windowManager, this, "training_help", 13, 20, 74, 2.3, Tr("Un ejercicio por fecha, en la cancha, contra tu próximo rival: 5 intentos.", "One drill per round, on the pitch, against your next opponent: 5 attempts."));
   Text(windowManager, this, "training_help2", 13, 23.2, 74, 2.3, Tr("Cada acierto mejora al grupo que entrena. Se juega con los controles del partido.", "Every success improves the group that trains. Use the match controls."));
   bool available = Career::DrillAvailable();

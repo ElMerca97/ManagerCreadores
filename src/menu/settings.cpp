@@ -84,38 +84,38 @@ GameplayPage::GameplayPage(Gui2WindowManager *windowManager, const Gui2PageData 
   Gui2Frame *frame = new Gui2Frame(windowManager, "frame_settings_gameplay", 20, 10, 60, 80);
 
   slider_ShortPass_AutoDirection = new Gui2Slider(windowManager, "slider_shortpass_autodirection", 0, 0, 34, 5.5f, Tr("pase corto - ayuda de dirección", "short pass - direction assist"));
-  slider_ShortPass_AutoDirection->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_ShortPass_AutoDirection);
+  slider_ShortPass_AutoDirection->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_ShortPass_AutoDirection);
   slider_ShortPass_AutoDirection->SetValue(GetConfiguration()->GetReal("gameplay_shortpass_autodirection", _default_ShortPass_AutoDirection));
   slider_ShortPass_AutoPower = new Gui2Slider(windowManager, "slider_shortpass_autopower", 0, 0, 34, 5.5f, Tr("pase corto - ayuda de potencia", "short pass - power assist"));
-  slider_ShortPass_AutoPower->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_ShortPass_AutoPower);
+  slider_ShortPass_AutoPower->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_ShortPass_AutoPower);
   slider_ShortPass_AutoPower->SetValue(GetConfiguration()->GetReal("gameplay_shortpass_autopower", _default_ShortPass_AutoPower));
 
   slider_ThroughPass_AutoDirection = new Gui2Slider(windowManager, "slider_throughpass_autodirection", 0, 0, 34, 5.5f, Tr("pase al hueco - ayuda de dirección", "through pass - direction assist"));
-  slider_ThroughPass_AutoDirection->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_ThroughPass_AutoDirection);
+  slider_ThroughPass_AutoDirection->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_ThroughPass_AutoDirection);
   slider_ThroughPass_AutoDirection->SetValue(GetConfiguration()->GetReal("gameplay_throughpass_autodirection", _default_ThroughPass_AutoDirection));
   slider_ThroughPass_AutoPower = new Gui2Slider(windowManager, "slider_throughpass_autopower", 0, 0, 34, 5.5f, Tr("pase al hueco - ayuda de potencia", "through pass - power assist"));
-  slider_ThroughPass_AutoPower->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_ThroughPass_AutoPower);
+  slider_ThroughPass_AutoPower->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_ThroughPass_AutoPower);
   slider_ThroughPass_AutoPower->SetValue(GetConfiguration()->GetReal("gameplay_throughpass_autopower", _default_ThroughPass_AutoPower));
 
   slider_HighPass_AutoDirection = new Gui2Slider(windowManager, "slider_highpass_autodirection", 0, 0, 34, 5.5f, Tr("pase alto - ayuda de dirección", "high pass - direction assist"));
-  slider_HighPass_AutoDirection->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_HighPass_AutoDirection);
+  slider_HighPass_AutoDirection->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_HighPass_AutoDirection);
   slider_HighPass_AutoDirection->SetValue(GetConfiguration()->GetReal("gameplay_highpass_autodirection", _default_HighPass_AutoDirection));
   slider_HighPass_AutoPower = new Gui2Slider(windowManager, "slider_highpass_autopower", 0, 0, 34, 5.5f, Tr("pase alto - ayuda de potencia", "high pass - power assist"));
-  slider_HighPass_AutoPower->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_HighPass_AutoPower);
+  slider_HighPass_AutoPower->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_HighPass_AutoPower);
   slider_HighPass_AutoPower->SetValue(GetConfiguration()->GetReal("gameplay_highpass_autopower", _default_HighPass_AutoPower));
 
   slider_Shot_AutoDirection = new Gui2Slider(windowManager, "slider_shot_autodirection", 0, 0, 34, 5.5f, Tr("tiro - ayuda de dirección", "shot - direction assist"));
-  slider_Shot_AutoDirection->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_Shot_AutoDirection);
+  slider_Shot_AutoDirection->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_Shot_AutoDirection);
   slider_Shot_AutoDirection->SetValue(GetConfiguration()->GetReal("gameplay_shot_autodirection", _default_Shot_AutoDirection));
 
   slider_Agility = new Gui2Slider(windowManager, "slider_agility", 0, 0, 34, 5.5f, Tr("agilidad del jugador humano", "human agility factor"));
-  slider_Agility->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_AgilityFactor);
+  slider_Agility->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_AgilityFactor);
   slider_Agility->SetValue(GetConfiguration()->GetReal("gameplay_agilityfactor", _default_AgilityFactor));
   slider_Acceleration = new Gui2Slider(windowManager, "slider_acceleration", 0, 0, 34, 5.5f, Tr("aceleración del jugador humano", "human acceleration factor"));
-  slider_Acceleration->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_AccelerationFactor);
+  slider_Acceleration->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_AccelerationFactor);
   slider_Acceleration->SetValue(GetConfiguration()->GetReal("gameplay_accelerationfactor", _default_AccelerationFactor));
   slider_Quantization = new Gui2Slider(windowManager, "slider_quantization", 0, 0, 34, 5.5f, Tr("dirección en 8 ejes (estilo cruceta)", "8-way-quantization (more D-pad'y)"));
-  slider_Quantization->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_QuantizedDirectionBias);
+  slider_Quantization->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_QuantizedDirectionBias);
   slider_Quantization->SetValue(GetConfiguration()->GetReal("gameplay_quantizeddirectionbias", _default_QuantizedDirectionBias));
 
   Gui2Grid *grid = new Gui2Grid(windowManager, "grid_settings_gameplay", 0, 0, 60, 80);
@@ -289,7 +289,7 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
   } };
 
   UiStyle::Panel(windowManager, this, "controlslist_panel", 4, 4, 92, 92);
-  UiStyle::Title(windowManager, this, "controlslist_title", 6, 5.5f, Tr("Controles y comandos   (Esc para volver)", "Controls and moves   (Esc to go back)"));
+  UiStyle::Title(windowManager, this, "controlslist_title", 6, 5.5f, Tr("Controles y comandos", "Controls and moves"));
 
   // columnas: acción, teclado, mando. Lo que no entra en su lugar se achica (SetMaxWidth), no pisa la columna de al lado
   const float colX[2] = { 6.5f, 51.5f }, actionW = 22.5f, keyW = 9.5f, padW = 10.0f;
@@ -1384,7 +1384,7 @@ namespace {
 GraphicsPage::GraphicsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData), rebuildFocus(-1) {
 
   UiStyle::Title(windowManager, this, "graphics_title", 8, 5, Tr("Gráficos", "Graphics"));
-  UiStyle::Text(windowManager, this, "graphics_help", 8, 92, 2.6, Tr("Arriba / abajo: elegir  ·  Enter: abrir lista  ·  Izquierda / derecha: cambiar  ·  Esc: volver", "Up / down: select  ·  Enter: open list  ·  Left / right: change  ·  Esc: back"), UiStyle::MUTED);
+  UiStyle::Hints(windowManager, this, "graphics_help", Tr("Arriba / abajo: elegir  ·  Enter: abrir lista  ·  Izquierda / derecha: cambiar  ·  Esc: volver", "Up / down: select  ·  Enter: open list  ·  Left / right: change  ·  Esc: back"));
 
 #ifdef WIN32
   DEVMODE dm;

@@ -51,6 +51,7 @@ class TeamSelectPage : public Gui2Page {
     Gui2IconSelector *competitionSelect1;
     Gui2IconSelector *competitionSelect2;
     Gui2Caption *overall[2];
+    std::vector<Gui2Image*> stars[2];
     UiStyle::Rating ratings[2][3];
     // dos jugadores (uno local y otro visitante): cada uno elige con su control a la vez; se sigue cuando los dos dan Listo
     bool dual = false;

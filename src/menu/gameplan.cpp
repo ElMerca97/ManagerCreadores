@@ -196,7 +196,7 @@ void GamePlanPage::GoTacticsMenu() {
     slider.id = i;
     slider.tacticName = tacticName;
     slider.widget = tacticsMenu->AddSlider("tacticsslider_" + slider.tacticName, teamData->GetTactics().humanReadableNames.Get(slider.tacticName.c_str(), slider.tacticName), i, 0);
-    slider.widget->AddHelperValue(Vector3(80, 80, 250), Tr("valor original del equipo", "factory default for this team"), factoryProps.GetReal(slider.tacticName.c_str()));
+    slider.widget->AddHelperValue(Vector3(120, 220, 190), Tr("valor original del equipo", "factory default for this team"), factoryProps.GetReal(slider.tacticName.c_str()));
     slider.widget->SetValue(userProps.GetReal(slider.tacticName.c_str()));
     slider.widget->sig_OnChange.connect(boost::bind(&GamePlanPage::TacticsMenuOnChange, this, _1, slider.id));
     if (i == 0) slider.widget->SetFocus();
@@ -560,6 +560,8 @@ void MatchSubsPage::PickIn(int index) {
 #include "career.hpp"
 #include <SDL2/SDL.h>
 #include "../onthepitch/intro.hpp"
+#include "../onthepitch/ceremony.hpp"
+#include "../onthepitch/cinematic.hpp"
 #include <algorithm>
 #include <map>
 
@@ -909,8 +911,8 @@ void BenchPanel::Process() {
   if (rebuild) { rebuild = false; BuildTab(); }
   if (view2D) UpdatePitch();
 
-  // en la presentación (hinchas, túnel) no se ven los botones del banco, como en el FIFA/PES
-  bool intro = Intro::Active() && !view2D;
+  // en la presentación (hinchas, túnel), la entrega de la copa y el video no se ven los botones del banco, como en el FIFA/PES
+  bool intro = (Intro::Active() || Ceremony::Active() || Cinematic::Active()) && !view2D;
   if (intro == viewButton->IsVisible()) for (Gui2Button *b : { viewButton, tabButtons[0], tabButtons[1], tabButtons[2] }) { if (intro) b->Hide(); else b->Show(); }
 
   unsigned int now = SDL_GetTicks();

@@ -27,6 +27,8 @@ class Gui2ScoreBoard : public Gui2View {
 
     void SetTimeStr(const std::string &timeStr);
     void SetGoalCount(int teamID, int goalCount);
+    // la tanda de penales, como el FC: un punto por penal debajo de cada equipo (verde gol, rojo errado), de a 5
+    void SetShootout(const std::string &home, const std::string &away);
 
   protected:
     boost::intrusive_ptr<Image2D> image;
@@ -47,6 +49,9 @@ class Gui2ScoreBoard : public Gui2View {
     Gui2Image *teamLogo[2];
 
     Gui2Image *tvLogo;
+
+    Gui2Image *penStrip, *penDot[2][5];
+    std::string penShown;
 };
 
 #endif

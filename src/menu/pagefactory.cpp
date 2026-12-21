@@ -35,6 +35,8 @@
 #include "utils/gui2/widgets/image.hpp"
 #include "utils/gui2/widgets/button.hpp"
 #include "utils/gui2/widgets/caption.hpp"
+#include "uistyle.hpp"
+#include "../lang.hpp"
 
 namespace {
 
@@ -46,14 +48,23 @@ namespace {
       virtual void SetZPriority(int prio) { Gui2Image::SetZPriority(prio - 1); } // detrás de lo que ya tiene la página
   };
 
+  // la barra de título, la de ayudas y el logo (UiStyle::Title / Hints) son de la pantalla, no del contenido
+  bool IsChrome(Gui2View *v) {
+    float w, h;
+    v->GetSize(w, h);
+    const std::string &n = v->GetName();
+    return w >= 99 || (n.size() > 5 && n.compare(n.size() - 5, 5, "_logo") == 0);
+  }
+
   bool HasImage(Gui2View *v) {
     if (dynamic_cast<Gui2Image*>(v)) return true;
-    for (Gui2View *c : v->GetChildren()) if (HasImage(c)) return true;
+    for (Gui2View *c : v->GetChildren()) if (!IsChrome(c) && HasImage(c)) return true;
     return false;
   }
 
   void Bounds(Gui2View *v, float &x0, float &y0, float &x1, float &y1) {
     for (Gui2View *c : v->GetChildren()) {
+      if (IsChrome(c)) continue;
       if (!dynamic_cast<Gui2Button*>(c) && !c->GetChildren().empty()) { Bounds(c, x0, y0, x1, y1); continue; } // rejillas: lo de adentro
       float x, y, w, h;
       c->GetDerivedPosition(x, y);
@@ -83,6 +94,31 @@ namespace {
     panel->Show();
   }
 
+  bool EndsWith(const std::string &s, const std::string &tail) { return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0; }
+
+  // Carrera, Ser Leyenda y Ajustes, como las del partido amistoso: barra de título con la sección (si la pantalla no tiene
+  // su propio título arriba) y barra de ayudas con las teclas (si no trae la suya)
+  void AddChrome(Gui2WindowManager *wm, Gui2Page *page, int id) {
+    std::string section;
+    if (id >= e_PageID_Career_Start && id <= e_PageID_Career_Stadium) section = Tr("Modo carrera", "Career mode");
+    else if (id >= e_PageID_Legend_Start && id <= e_PageID_Legend_Table) section = Tr("Ser Leyenda", "Become a Legend");
+    else if (id == e_PageID_Settings || (id >= e_PageID_Gameplay && id <= e_PageID_Audio) || id == e_PageID_Language || id == e_PageID_ControlsList) section = Tr("Ajustes", "Settings");
+    if (section.empty()) return;
+    bool band = false, hints = false, topText = false;
+    for (Gui2View *c : page->GetChildren()) {
+      float x, y, w, h;
+      c->GetPosition(x, y);
+      c->GetSize(w, h);
+      if (EndsWith(c->GetName(), "_band")) band = true;
+      if (w >= 99 && y >= 90 && !dynamic_cast<Gui2Image*>(c)) hints = true;
+      if (dynamic_cast<Gui2Caption*>(c) && y <= 8) topText = true;
+    }
+    std::string name = page->GetName() + "_chrome";
+    if (!band) { if (topText) UiStyle::Header(wm, page, name, 11.8f, false); /* su título va a lo ancho: sin logo, que lo tapaba */ else UiStyle::Title(wm, page, name, 8, 5, section); }
+    if (!hints) UiStyle::Hints(wm, page, name + "_help", id == e_PageID_Gameplay ? Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: ajustar  ·  Esc: volver", "Up / down: select  ·  Left / right: adjust  ·  Esc: back")
+                                                                              : Tr("Flechas: moverse  ·  Enter: elegir  ·  Esc: volver", "Arrows: move  ·  Enter: select  ·  Esc: back"));
+  }
+
 }
 
 Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
@@ -98,6 +134,7 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
     case e_PageID_MainMenu:
       page = new MainMenuPage(windowManager, pageData);
       break;
+    case e_PageID_Career_Choice: page = new CareerChoicePage(windowManager, pageData); break;
 
     case e_PageID_Game:
       page = new GamePage(windowManager, pageData);
@@ -395,6 +432,15 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
         AutoPanel(windowManager, page);
         break;
       default: break;
+    }
+    // fuera del partido, detrás de todo, el fondo de "arena" verde (tools/creadores/menu_fifa.ps1); el inicio, la carga y la intro traen el suyo
+    bool ownBackground = pageData.pageID == e_PageID_MainMenu || pageData.pageID == e_PageID_Game || pageData.pageID == e_PageID_Intro ||
+                         pageData.pageID == e_PageID_Outro || pageData.pageID == e_PageID_LoadingMatch;
+    if (!ownBackground && !GetGameTask()->GetMatch()) {
+      float sx, sw;
+      UiStyle::ScreenSpan(windowManager, sx, sw);
+      UiStyle::Backdrop(windowManager, page, page->GetName() + "_arena", sx, 0, sw, 100, "media/menu/backgrounds/arena.jpg", -3);
+      AddChrome(windowManager, page, pageData.pageID);
     }
     windowManager->GetPagePath()->Push(pageData);
     windowManager->GetRoot()->AddView(page);

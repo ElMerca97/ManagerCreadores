@@ -74,7 +74,7 @@ class TorneoDrawPage : public Gui2Page {
     std::vector<Gui2View*> slots; // uno por equipo, en el orden del sorteo
     unsigned long start = 0;
     int shown = 0;
-    Gui2Caption *help;
+    Gui2View *help, *helpDone; // la barra de ayudas: mientras sale el sorteo y cuando terminó
 };
 
 class TorneoPage : public Gui2Page {

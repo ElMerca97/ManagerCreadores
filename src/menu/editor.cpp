@@ -300,6 +300,7 @@ EditorPlayerPage::EditorPlayerPage(Gui2WindowManager *windowManager, const Gui2P
     grid->AddView(minus, r, 1);
     values[i] = new Gui2Caption(windowManager, "ep_v" + int_to_str(i), 0, 0, 7, 2.7, "");
     values[i]->SetColor(GOLD);
+    values[i]->SetMaxWidth(6.6f); // entre "<" y ">": los nombres largos (Degradé) se achican
     grid->AddView(values[i], r, 2);
     Gui2Button *plus = new Gui2Button(windowManager, "ep_p" + int_to_str(i), 0, 0, 7, 2.9, "  +");
     plus->sig_OnClick.connect(boost::bind(&EditorPlayerPage::Attribute, this, i, 1));
@@ -502,9 +503,9 @@ ManagerPage::ManagerPage(Gui2WindowManager *windowManager, const Gui2PageData &p
   windowManager->GetCoordinates(3, 10, previewX1 - 3, 83, previewRect[0], previewRect[1], pw, ph);
   previewRect[2] = previewRect[0] + pw;
   previewRect[3] = previewRect[1] + ph;
-  Text(windowManager, this, "mgr_title", 48.5, 6, 47, 3.6, Tr("Mi manager", "My manager"), GOLD);
+  Text(windowManager, this, "mgr_title", 48.5, 6, 47, 3.6, Tr("Mi manager", "My manager"), GOLD)->SetMaxWidth(47.5f);
   Text(windowManager, this, "mgr_help", 48.5, 10.2, 47, 2.4, first ? Tr("Así vas a salir del túnel con tu equipo  ·  Esc o Listo para empezar", "This is how you walk out with your team  ·  Esc or Done to start")
-                                                              : Tr("Sale en el túnel y en el banco  ·  Esc o Listo para volver", "Shown in the tunnel and on the bench  ·  Esc or Done to go back"), MUTED);
+                                                              : Tr("Sale en el túnel y en el banco  ·  Esc o Listo para volver", "Shown in the tunnel and on the bench  ·  Esc or Done to go back"), MUTED)->SetMaxWidth(47.5f);
 
   Gui2Grid *names = new Gui2Grid(windowManager, "mgr_names", 48.5, 14, 48, 8);
   names->SetWrapping(false, false);
@@ -541,6 +542,7 @@ ManagerPage::ManagerPage(Gui2WindowManager *windowManager, const Gui2PageData &p
     if (i == 0) firstLook = minus;
     values[i] = new Gui2Caption(windowManager, "mgr_lv" + int_to_str(i), 0, 0, 7, 2.7, "");
     values[i]->SetColor(GOLD);
+    values[i]->SetMaxWidth(6.6f); // entre "<" y ">": los nombres largos (Degradé) se achican
     grid->AddView(values[i], i + 1, 2);
     Gui2Button *plus = new Gui2Button(windowManager, "mgr_lp" + int_to_str(i), 0, 0, 7, 2.9, "  >");
     plus->sig_OnClick.connect(boost::bind(&ManagerPage::Look, this, i, 1));

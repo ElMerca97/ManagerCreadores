@@ -33,11 +33,13 @@
 #include "aim.hpp"
 #include "intro.hpp"
 #include "ceremony.hpp"
+#include "drill.hpp"
 #include "cinematic.hpp"
 #include "goalcard.hpp"
 #include "hinchada.hpp"
 #include "relator.hpp"
 #include "lang.hpp"
+#include <algorithm>
 
 extern int creadoresMouseWheel; // vueltas de la rueda del ratón, las suma UserEventManager
 extern int creadoresPadCameraReset; // L3 del mando
@@ -495,6 +497,8 @@ void Match::Exit() {
     delete mentalImages.at(i);
   }
   mentalImages.clear();
+  for (MentalImage *image : retiredMentalImages) delete image;
+  retiredMentalImages.clear();
 
   for (unsigned int i = 0; i < replay.size(); i++) {
     delete replay.at(i);
@@ -737,6 +741,14 @@ const MentalImage *Match::GetMentalImage(int history_ms) {
   return mentalImages.at(index);
 }
 
+void Match::RetireMentalImage(MentalImage *image) {
+  retiredMentalImages.push_back(image);
+  if (retiredMentalImages.size() > 330) { // ~3 s de partido; se borran de a varias para no mover el vector en cada cuadro
+    for (size_t i = 0; i < 30; i++) delete retiredMentalImages[i];
+    retiredMentalImages.erase(retiredMentalImages.begin(), retiredMentalImages.begin() + 30);
+  }
+}
+
 void Match::UpdateLatestMentalImageBallPredictions() {
   if (mentalImages.size() > 0) mentalImages.at(0)->UpdateBallPredictions();
 }
@@ -747,7 +759,7 @@ void Match::ResetSituation(const Vector3 &focusPos) {
   if (goalScored) GoalCard::Kickoff(this); // antes de borrar el gol: los jugadores ya quedan ubicados para sacar del medio
   SetGoalScored(false);
   for (unsigned int i = 0; i < mentalImages.size(); i++) {
-    delete mentalImages[i];
+    RetireMentalImage(mentalImages[i]);
   }
   mentalImages.clear();
   goalScored = false;
@@ -1166,7 +1178,7 @@ void Match::UpdateIngameCamera() {
     cameraNearCap = 1;
     cameraFarCap = 220;
 
-    if (goalScoredTimer == 6000 && !Cinematic::Active() && !Selfie::Active()) { // en el video no: el menú de repetición frenaba todo
+    if (goalScoredTimer == 6000 && !Cinematic::Active() && !Selfie::Active() && !Shootout::Active()) { // en el video no: el menú de repetición frenaba todo
       pause = true;
       sig_OnExtendedReplayMoment(this);
     }
@@ -1179,7 +1191,31 @@ void Match::UpdateIngameCamera() {
 void Match::Get() {
 }
 
+// CREADORES_PERF=1: en qué se va el paso de la simulación, en el log cada 1000 pasos
+namespace {
+  const char *perfNames[] = { "ticks", "arbitro", "pelota", "imagen", "equipos", "oficiales", "resto" };
+  double perfMs[7] = {}, perfMark = 0;
+  int perfSteps = 0;
+  bool perfOn = getenv("CREADORES_PERF") != 0;
+  void PerfMark(int part) {
+    if (!perfOn) return;
+    double now = SDL_GetPerformanceCounter() * 1000.0 / SDL_GetPerformanceFrequency();
+    if (part >= 0) perfMs[part] += now - perfMark;
+    perfMark = now;
+  }
+}
+
 void Match::Process() {
+  PerfMark(-1);
+  struct PerfEnd { ~PerfEnd() {
+    if (!perfOn) return;
+    PerfMark(6);
+    if (++perfSteps < 1000) return;
+    std::string r;
+    for (int i = 0; i < 7; i++) { r += std::string(perfNames[i]) + " " + real_to_str(perfMs[i] / perfSteps) + "  "; perfMs[i] = 0; }
+    perfSteps = 0;
+    Log(e_Notice, "Match", "perf", r);
+  } } perfEnd;
 
   unsigned long time_ms = EnvironmentManager::GetInstance().GetTime_ms() - gameSequenceInfo.startTime_ms;
   timeSincePreviousProcess_ms = time_ms - GetPreviousProcessTime_ms();
@@ -1192,6 +1228,7 @@ void Match::Process() {
   Selfie::Tick(this);
   Hinchada::Tick(this);
   Relator::Tick(this);
+  PerfMark(0);
 
   if (gameOver && !Ceremony::Holding(this)) { // la final de la Liga: primero la entrega de la copa
     // todonow: just once ^
@@ -1208,12 +1245,14 @@ void Match::Process() {
     // HIJ IS EEN HONDELUUUL
 
     referee->Process();
+    PerfMark(1);
 
 
     // ball
 
     previousBallPos = ball->Predict(0);
     ball->Process();
+    PerfMark(2);
 
 
     // create mental images for the AI to use
@@ -1222,10 +1261,10 @@ void Match::Process() {
     mentalImage->TakeSnapshot();
     mentalImages.insert(mentalImages.begin(), mentalImage);
     if (mentalImages.size() > 30) {
-      MentalImage *mentalImageToDelete = mentalImages.back();
+      RetireMentalImage(mentalImages.back());
       mentalImages.pop_back();
-      delete mentalImageToDelete;
     }
+    PerfMark(3);
 
 
     // obvious
@@ -1234,7 +1273,9 @@ void Match::Process() {
     teams[1]->UpdateSwitch();
     teams[0]->Process();
     teams[1]->Process();
+    PerfMark(4);
     officials->Process();
+    PerfMark(5);
 
     teams[0]->UpdatePossessionStats();
     teams[1]->UpdatePossessionStats();
@@ -1336,7 +1377,15 @@ void Match::Process() {
     bool t2goal = CheckForGoal(teams[1]->GetSide());
     if (t1goal) ballIsInGoal = true;
     if (t2goal) ballIsInGoal = true;
-    if (IsInPlay()) {
+    if (IsInPlay() && Shootout::Active()) { // penal de la tanda: no va al marcador ni a los goleadores
+      if (t1goal || t2goal) {
+        Shootout::Goal();
+        goalScored = true;
+        lastGoalTeamID = t1goal ? teams[1]->GetID() : teams[0]->GetID();
+        Hinchada::Goal(GetLastGoalTeamID());
+        Relator::Event("gol", teams[GetLastGoalTeamID()]->GetLastTouchPlayer());
+      }
+    } else if (IsInPlay()) {
       if (t1goal) {
         matchData->SetGoalCount(teams[1]->GetID(), matchData->GetGoalCount(1) + 1);
         scoreboard->SetGoalCount(1, matchData->GetGoalCount(1));
@@ -1669,7 +1718,13 @@ void Match::Put() {
       timeStr += int_to_str(seconds);
       if (addedMinutes > 0) timeStr += "  +" + int_to_str(addedMinutes);
       if (creadoresSpeed > 1) timeStr += "  x" + int_to_str(creadoresSpeed);
+      const std::string &penHome = Shootout::Record(0), &penAway = Shootout::Record(1);
+      if (Shootout::Active() || !penHome.empty()) { // en la tanda el reloj no corre: "PENALES 3 - 2"
+        int ph = std::count(penHome.begin(), penHome.end(), 0x31), pa = std::count(penAway.begin(), penAway.end(), 0x31);
+        timeStr = Tr("PENALES ", "PENALTIES ") + int_to_str(ph) + " - " + int_to_str(pa);
+      }
       scoreboard->SetTimeStr(timeStr);
+      scoreboard->SetShootout(penHome, penAway);
     //}
 
     if (messageCaptionRemoveTime_ms <= fetchedbuf_actualTime_ms) messageCaption->Hide();

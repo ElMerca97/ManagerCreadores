@@ -2,15 +2,26 @@
 #include "utils/gui2/widgets/button.hpp"
 
 #include "base/utils.hpp"
+#include "managers/environmentmanager.hpp"
+#include "../main.hpp"
 #include "base/math/bluntmath.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 
 using namespace blunted;
 
 namespace UiStyle {
 
-  void NavigateNearest(const std::vector<Gui2Button*> &nav, const Vector3 &d) {
+  void NavigateNearest(const std::vector<Gui2Button*> &nav, const Vector3 &raw) {
+    // el stick y la cruceta del mando mandan la dirección en cada cuadro mientras se mantienen: como la grilla
+    // (Gui2Grid, 180 ms), un paso cada tanto y sólo con la palanca bien inclinada; si no, el foco volaba de punta a punta
+    static unsigned long lastMove = 0;
+    unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
+    Vector3 d(fabs(raw.coords[0]) > 0.5f ? (raw.coords[0] > 0 ? 1 : -1) : 0, fabs(raw.coords[1]) > 0.5f ? (raw.coords[1] > 0 ? 1 : -1) : 0, 0);
+    if ((d.coords[0] == 0 && d.coords[1] == 0) || now - lastMove < 180) return;
+    lastMove = now;
     auto center = [](Gui2View *v, float &x, float &y) { float w, h; v->GetPosition(x, y); v->GetSize(w, h); x += w / 2; y += h / 2; };
     int current = -1;
     for (size_t i = 0; i < nav.size(); i++) if (nav[i]->IsFocussed()) current = i;
@@ -39,9 +50,39 @@ namespace UiStyle {
     return image;
   }
 
+  namespace {
+    class Layered : public Gui2Image {
+      public:
+        Layered(Gui2WindowManager *wm, const std::string &name, float x, float y, float w, float h, int layer) : Gui2Image(wm, name, x, y, w, h), layer(layer) {}
+        virtual void SetZPriority(int prio) { Gui2Image::SetZPriority(prio + layer); }
+      protected:
+        int layer;
+    };
+  }
+
+  void ScreenSpan(Gui2WindowManager *wm, float &x, float &w) {
+    int cw, ch, cbpp;
+    GetScene2D()->GetContextSize(cw, ch, cbpp);
+    w = std::max(100.0f, 100.0f * cw / (ch * wm->GetAspectRatio()));
+    x = 50 - w * 0.5f;
+  }
+
+  Gui2Image *Backdrop(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &file, int layer) {
+    Gui2Image *image = new Layered(wm, name, x, y, w, h, layer);
+    parent->AddView(image);
+    image->LoadImage(file);
+    image->Show();
+    return image;
+  }
+
+  // vidrio con un borde blanco fino (el de arriba, más claro), como los paneles del FC
   Gui2Image *Panel(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float x, float y, float w, float h) {
     Gui2Image *panel = Image(wm, parent, name, x, y, w, h, "media/menu/ui/panel.png");
-    Image(wm, parent, name + "_edge", x, y, w, 0.5f, "media/menu/ui/gold.png"); // filete dorado arriba, como las pestañas del FIFA
+    float t = 0.25f, tx = t / wm->GetAspectRatio();
+    Image(wm, parent, name + "_edge", x, y, w, t, "media/menu/ui/line_hi.png");
+    Image(wm, parent, name + "_edgeb", x, y + h - t, w, t, "media/menu/ui/line.png");
+    Image(wm, parent, name + "_edgel", x, y, tx, h, "media/menu/ui/line.png");
+    Image(wm, parent, name + "_edger", x + w - tx, y, tx, h, "media/menu/ui/line.png");
     return panel;
   }
 
@@ -53,10 +94,72 @@ namespace UiStyle {
     return caption;
   }
 
+  void Header(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float bandH, bool logo) {
+    float sx, sw;
+    ScreenSpan(wm, sx, sw);
+    Backdrop(wm, parent, name + "_band", sx, 0, sw, bandH, "media/menu/ui/header.png", -1);
+    Backdrop(wm, parent, name + "_line", sx, bandH, sw, 0.25f, "media/menu/ui/line.png", -1);
+    if (!logo) return;
+    float lw = 13, lh = lw * wm->GetAspectRatio() * 220.0f / 900.0f;
+    Image(wm, parent, name + "_logo", 100 - lw - 2.5f, (bandH - lh) * 0.5f, lw, lh, "media/menu/main/title02.png");
+  }
+
   Gui2Caption *Title(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float x, float y, const std::string &text) {
+    if (y <= 8) Header(wm, parent, name, y + 6.8f); // barra de título de lado a lado, como el FC
     Gui2Caption *caption = Text(wm, parent, name, x, y, 5, text, WHITE);
     Image(wm, parent, name + "_bar", x + 0.3f, y + 5.4f, 5, 0.6f, "media/menu/ui/gold.png");
     return caption;
+  }
+
+  Gui2View *Hints(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, const std::string &text) {
+    const float barY = 93.2f, barH = 100 - barY, keyH = 3.6f, keyW = keyH * (200.0f / 64.0f) / wm->GetAspectRatio(), textH = 2.4f;
+    float sx, sw;
+    ScreenSpan(wm, sx, sw);
+    Gui2View *bar = new Gui2View(wm, name, 0, barY, 100, barH);
+    parent->AddView(bar);
+    bar->Show();
+    Backdrop(wm, bar, name + "_band", sx, 0, sw, barH, "media/menu/ui/footer.png", -1);
+    // las partes van separadas por "·" (el punto del medio, en UTF-8)
+    std::vector<std::string> parts;
+    std::string rest = text;
+    for (size_t p; (p = rest.find("\xC2\xB7")) != std::string::npos; rest = rest.substr(p + 2)) parts.push_back(rest.substr(0, p));
+    parts.push_back(rest);
+    auto trim = [](std::string v) { size_t a = v.find_first_not_of(" "), b = v.find_last_not_of(" "); return a == std::string::npos ? std::string() : v.substr(a, b - a + 1); };
+    auto lower = [](std::string v) { for (char &c : v) c = tolower((unsigned char)c); return v; };
+    float x = 3;
+    int n = 0;
+    for (std::string part : parts) {
+      part = trim(part);
+      if (part.empty()) continue;
+      std::string id = name + "_" + int_to_str(n++), key, label = part;
+      size_t colon = part.find(":");
+      if (colon != std::string::npos) {
+        std::string k = lower(part.substr(0, colon));
+        if (k.find("flechas") != std::string::npos || k.find("arrows") != std::string::npos) key = "dir";
+        else if (k.find("izquierda") != std::string::npos || k.find("left") != std::string::npos) key = "lr";
+        else if (k.find("arriba") != std::string::npos || k.find("up") != std::string::npos) key = "ud";
+        else if (k.find("enter") != std::string::npos) key = "enter";
+        else if (k.find("esc") != std::string::npos) key = "esc";
+        if (!key.empty()) label = trim(part.substr(colon + 1));
+      }
+      if (!key.empty()) {
+        Image(wm, bar, id + "_k", x, (barH - keyH) * 0.5f, keyW, keyH, "media/menu/ui/key_" + key + ".png");
+        x += keyW + 0.7f;
+      }
+      Gui2Caption *c = Text(wm, bar, id, x, (barH - textH) * 0.5f, textH, label, WHITE);
+      x += c->GetTextWidthPercent() + 2.6f;
+    }
+    return bar;
+  }
+
+  void Stars(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float x, float y, float size, std::vector<Gui2Image*> &out) {
+    float w = size / wm->GetAspectRatio();
+    for (int i = 0; i < 5; i++) out.push_back(Image(wm, parent, name + int_to_str(i), x + i * w * 1.05f, y, w, size, "media/menu/ui/star_off.png"));
+  }
+
+  void SetStars(std::vector<Gui2Image*> &stars, int overall) {
+    int halves = clamp((int)std::lround((overall - 60) / 2.5f), 1, 10); // 60 -> media estrella, 85 -> cinco
+    for (int i = 0; i < (int)stars.size(); i++) stars[i]->LoadImage(halves >= 2 * (i + 1) ? "media/menu/ui/star_on.png" : halves == 2 * i + 1 ? "media/menu/ui/star_half.png" : "media/menu/ui/star_off.png");
   }
 
   Rating RatingBar(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &label) {

@@ -14,7 +14,7 @@ namespace UiStyle {
   // flechas o stick en una pantalla de cartas y botones sueltos: el foco pasa al más cercano en esa dirección
   void NavigateNearest(const std::vector<blunted::Gui2Button*> &nav, const blunted::Vector3 &direction);
 
-  const blunted::Vector3 GOLD(212, 167, 58), MUTED(154, 161, 174), WHITE(244, 245, 247);
+  const blunted::Vector3 GOLD(212, 167, 58), MUTED(150, 172, 164), WHITE(244, 245, 247);
 
   // celular: la pantalla entera (apaisada y ancha) con letra y botones grandes para tocar
 #ifdef __ANDROID__
@@ -26,7 +26,22 @@ namespace UiStyle {
   blunted::Gui2Image *Image(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &file);
   blunted::Gui2Image *Panel(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float w, float h);
   blunted::Gui2Caption *Text(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float h, const std::string &text, const blunted::Vector3 &color = WHITE);
+  // arriba de la pantalla (y <= 8) va en la barra de título de lado a lado, con el logo a la derecha
   blunted::Gui2Caption *Title(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, const std::string &text);
+  // la interfaz ocupa el centro de la ventana: x y ancho (en % de la interfaz) de toda la ventana, para fondos y barras
+  void ScreenSpan(blunted::Gui2WindowManager *wm, float &x, float &w);
+  // barra de arriba de lado a lado (alto bandH), con el logo del juego a la derecha
+  void Header(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float bandH, bool logo = true);
+  // una imagen corrida "layer" capas hacia atrás (negativo: detrás del resto de la página)
+  blunted::Gui2Image *Backdrop(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &file, int layer);
+
+  // barra de ayudas abajo de todo, con las teclas dibujadas: "Izquierda / derecha: cambiar  ·  Enter: confirmar  ·  Esc: volver"
+  // (cada parte "tecla: acción"; las que no tienen tecla conocida van como texto). Devuelve la barra para mostrarla u ocultarla.
+  blunted::Gui2View *Hints(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, const std::string &text);
+
+  // de 0 a 5 estrellas, de a media, según la media (0-99) del equipo
+  void Stars(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float size, std::vector<blunted::Gui2Image*> &out);
+  void SetStars(std::vector<blunted::Gui2Image*> &stars, int overall);
 
   // etiqueta, barra y número (0-99); Set la actualiza
   struct Rating {

@@ -37,6 +37,7 @@ Referee::Referee(Match *match) : match(match) {
 
   afterSetPieceRelaxTime_ms = 0;
   Drill::Reset();
+  Shootout::Reset();
 
   // whistle
 
@@ -79,7 +80,7 @@ void Referee::Process() {
     Vector3 ballPos = match->GetBall()->Predict(0);
 
     // entrenamiento: si la jugada no terminó sola (atajada, rebote), pasar a la siguiente
-    if (!buffer.active && Drill::TimedOut(match->GetActualTime_ms())) {
+    if (!buffer.active && (Drill::TimedOut(match->GetActualTime_ms()) || Shootout::TimedOut(match->GetActualTime_ms()))) {
       match->StopPlay();
       buffer.stopTime = match->GetActualTime_ms();
       buffer.prepareTime = match->GetActualTime_ms() + 1500;
@@ -232,14 +233,22 @@ void Referee::Process() {
               }
             }
             if (match->GetMatchPhase() == e_MatchPhase_Penalties) {
-              match->GameOver();
-              return;
-            }
-            match->sig_OnMatchPhaseChange(match);
+              // sigue empatado después de la prórroga: tanda de penales en la cancha (antes se sorteaba sin jugarla)
+              bool needsWinner = (Career::IsActive() && Career::PendingUserMatch() >= 0 && Career::PendingKnockout()) || Torneo::PendingKnockout();
+              if (match->GetScore(0) != match->GetScore(1) || MatchBridge::Active() || !needsWinner) {
+                match->GameOver();
+                return;
+              }
+              Shootout::Start();
+            } else match->sig_OnMatchPhaseChange(match);
           }
           buffer.endPhase = false;
         }
 
+        if (Shootout::Active() && !Shootout::Next(match, buffer.desiredSetPiece, buffer.restartPos, buffer.teamID)) {
+          match->GameOver();
+          return;
+        }
         if (Drill::Active() != Drill::None && !Drill::Next(match, buffer.desiredSetPiece, buffer.restartPos, buffer.teamID)) {
           match->GameOver();
           return;
@@ -264,6 +273,7 @@ void Referee::Process() {
       buffer.active = false;
       match->StopSetPiece();
       Drill::Taken(match->GetActualTime_ms());
+      Shootout::Taken(match->GetActualTime_ms());
       match->GetTeam(0)->GetController()->PrepareSetPiece(e_SetPiece_None);
       match->GetTeam(1)->GetController()->PrepareSetPiece(e_SetPiece_None);
       afterSetPieceRelaxTime_ms = 400;

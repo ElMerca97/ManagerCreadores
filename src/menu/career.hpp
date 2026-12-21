@@ -99,7 +99,7 @@ namespace Career {
   std::vector<Fixture> LastUserResults(int count);
   std::vector<Fixture> CompFixtures(int comp, int season = 0); // 0: la actual
   std::vector<TableRow> Table(int comp, int group = 0);        // Apertura, Clausura, Anual o un grupo del Intermedio (1 o 2)
-  int TablePosition(int comp, int team, int group = 0);       // 1.. (0 si no está)
+  int TablePosition(int comp, int team, int group = 0, int season = 0); // 1.. (0 si no está); season 0: la actual
 
   // partido del usuario: se marca al empezar y se registra al terminar
   void BeginUserMatch(int fixtureID);

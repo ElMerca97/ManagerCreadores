@@ -40,6 +40,7 @@ GameOverPage::GameOverPage(Gui2WindowManager *windowManager, const Gui2PageData 
   bg1->Show();
 
   std::string scoreStr = match->GetTeam(0)->GetTeamData()->GetName() + " " + int_to_str(match->GetMatchData()->GetGoalCount(0)) + " - " + int_to_str(match->GetMatchData()->GetGoalCount(1)) + " " + match->GetTeam(1)->GetTeamData()->GetName();
+  { int hp, ap; if (Shootout::Result(hp, ap)) scoreStr += Tr("  (penales ", "  (penalties ") + int_to_str(hp) + "-" + int_to_str(ap) + ")"; }
   if (Drill::Active() != Drill::None) scoreStr = Tr("Entrenamiento: ", "Training: ") + int_to_str(Drill::Score(match)) + Tr(" de ", " of ") + int_to_str(Drill::ATTEMPTS);
   Gui2Caption *header = new Gui2Caption(windowManager, "caption_gameover_header", 0, 15, 80, 4, scoreStr);
   header->SetPosition(50 - header->GetTextWidthPercent() / 2, 15);

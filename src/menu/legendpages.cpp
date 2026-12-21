@@ -91,7 +91,7 @@ void LegendStartPage::NewLegend() { CreatePage(e_PageID_Legend_New); }
 LegendNewPage::LegendNewPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   UiStyle::Panel(windowManager, this, "legendnew_bg", 20, 8, 60, 84);
   UiStyle::Title(windowManager, this, "legendnew_title", 23, 11, Tr("Crear jugador", "Create player"));
-  UiStyle::Text(windowManager, this, "legendnew_help", 23, 87.5, 2.2, Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: cambiar  ·  Esc: volver", "Up / down: select  ·  Left / right: change  ·  Esc: back"), UiStyle::MUTED);
+  UiStyle::Hints(windowManager, this, "legendnew_help", Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: cambiar  ·  Esc: volver", "Up / down: select  ·  Left / right: change  ·  Esc: back"));
   Gui2Grid *grid = new Gui2Grid(windowManager, "legendnew_grid", 23, 19, 54, 66);
   UiStyle::Text(windowManager, this, "legendnew_l1", 23, 16.3, 2.2, Tr("Nombre y apellido (escribí y Enter)", "First and last name (type, then Enter)"), UiStyle::MUTED);
   firstName = new Gui2EditLine(windowManager, "legendnew_first", 0, 0, 26, 4.2, "");
@@ -218,8 +218,8 @@ LegendPage::LegendPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   this->AddView(grid);
   grid->Show();
   if (info.state == Legend::Signed)
-    UiStyle::Text(windowManager, this, "legend_soon", x, 89, 2.2, Tr("Próximamente: crecimiento, retiro, traspasos y la Selección.", "Coming soon: growth, retirement, transfers and the national team."), UiStyle::MUTED);
-  UiStyle::Text(windowManager, this, "legend_help", 6, 92, 2.1, Tr("En los partidos manejás sólo a tu jugador.", "In matches you control only your player."), UiStyle::MUTED);
+    UiStyle::Text(windowManager, this, "legend_soon", x, 86.8f, 2.2, Tr("Próximamente: crecimiento, retiro, traspasos y la Selección.", "Coming soon: growth, retirement, transfers and the national team."), UiStyle::MUTED);
+  UiStyle::Text(windowManager, this, "legend_help", 6, 89.6f, 2.1, Tr("En los partidos manejás sólo a tu jugador.", "In matches you control only your player."), UiStyle::MUTED);
   buttons[0]->SetFocus();
   this->Show();
 }

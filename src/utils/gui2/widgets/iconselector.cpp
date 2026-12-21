@@ -22,9 +22,11 @@ namespace blunted {
     image = windowManager->CreateImage2D(name + "bg", w, h, true);
 
     Gui2Caption *captionView = new Gui2Caption(windowManager, name + "caption", 1, 0.3, width_percent, 2.5, caption);
+    captionView->SetMaxWidth(width_percent - 2); // los nombres largos se achican: nada fuera del recuadro
     this->AddView(captionView);
     captionView->Show();
     selectedCaption = new Gui2Caption(windowManager, name + "selectedcaption", 1, height_percent * 0.83, width_percent, 2.5, "empty");
+    selectedCaption->SetMaxWidth(width_percent - 2);
     this->AddView(selectedCaption);
     selectedCaption->Show();
 

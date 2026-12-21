@@ -13,6 +13,7 @@
 #include "base/utils.hpp"
 #include "base/log.hpp"
 #include "../onthepitch/drill.hpp"
+#include "simulacion.hpp"
 
 using namespace blunted;
 
@@ -323,8 +324,8 @@ namespace Career {
 
   std::vector<TableRow> Table(int comp, int group) { return TableFor(Season(), comp, group); }
 
-  int TablePosition(int comp, int team, int group) {
-    std::vector<TableRow> t = Table(comp, group);
+  int TablePosition(int comp, int team, int group, int season) {
+    std::vector<TableRow> t = TableFor(season ? season : Season(), comp, group);
     for (size_t i = 0; i < t.size(); i++) if (t[i].team == team) return i + 1;
     return 0;
   }
@@ -349,21 +350,24 @@ namespace Career {
 
   // ---------- simulación ----------
 
-  float Strength(int teamID) {
-    auto rows = Q("select avg(base_stat) from (select base_stat from players where team_id = " + S(teamID) + " order by formationorder limit " + S(Starters()) + ")");
-    return rows.empty() ? 0.6f : (float)atof(rows[0][0].c_str());
+  float Strength(int teamID) { // los titulares, con las figuras pesando más (simulacion.hpp)
+    std::vector<float> starters;
+    for (auto &r : Q("select base_stat from players where team_id = " + S(teamID) + " order by formationorder limit " + S(Starters()))) starters.push_back((float)atof(r[0].c_str()));
+    return Simulacion::Strength(starters);
   }
 
-  // shortcut: resultado por Poisson según el nivel medio de los 8 titulares (como el "simular" de la versión anterior);
-  // si hace falta más realismo, jugar el partido con el motor sin gráficos.
-  void QuickResult(int home, int away, int &hg, int &ag) {
-    float d = Strength(home) - Strength(away);
-    // ~3 goles por partido, como los que se juegan en la cancha
-    float lh = std::min(5.0f, std::max(0.3f, 1.55f * std::exp(3.5f * d) + 0.15f));
-    float la = std::min(5.0f, std::max(0.3f, 1.35f * std::exp(-3.5f * d) + 0.1f));
-    hg = std::poisson_distribution<int>(lh)(rng);
-    ag = std::poisson_distribution<int>(la)(rng);
+  // la racha de los últimos 5 partidos jugados
+  float Form(int team) {
+    std::vector<int> points;
+    for (auto &r : Q("select home, home_goals, away_goals from fixtures where played = 1 and (home = " + S(team) + " or away = " + S(team) + ") order by season desc, slot desc limit 5")) {
+      int home = atoi(r[0].c_str()) == team, mine = atoi(r[home ? 1 : 2].c_str()), other = atoi(r[home ? 2 : 1].c_str());
+      points.push_back(mine > other ? 3 : mine == other ? 1 : 0);
+    }
+    return Simulacion::Form(points);
   }
+
+  // shortcut: resultado por Poisson según el nivel, la racha y la localía; si hace falta más realismo, jugar el partido con el motor sin gráficos
+  void QuickResult(int home, int away, int &hg, int &ag) { Simulacion::Result(Strength(home) + Form(home), Strength(away) + Form(away), rng, hg, ag); }
 
   void Penalties(int home, int away, int &hp, int &ap) {
     std::bernoulli_distribution goalH(0.72f + (Strength(home) - Strength(away))), goalA(0.72f + (Strength(away) - Strength(home)));
@@ -574,7 +578,7 @@ namespace Career {
       bool user = f.home == club || f.away == club;
       if (user && withUser) { hg = userHomeGoals; ag = userAwayGoals; }
       else QuickResult(f.home, f.away, hg, ag);
-      if (Knockout(comp, stage) && hg == ag) Penalties(f.home, f.away, hp, ap);
+      if (Knockout(comp, stage) && hg == ag && !(user && withUser && Shootout::Result(hp, ap))) Penalties(f.home, f.away, hp, ap); // la del usuario: la tanda que se jugó
       sql += "update fixtures set home_goals = " + S(hg) + ", away_goals = " + S(ag) + ", home_pens = " + S(hp) + ", away_pens = " + S(ap) + ", played = 1 where id = " + S(f.id) + ";";
       // goleadores: los del partido del usuario si se vieron; el resto, al azar según el puesto
       int need[2] = { hg, ag };

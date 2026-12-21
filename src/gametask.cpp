@@ -151,7 +151,19 @@ void GameTask::GetPhase() {
   if (menuScene) menuScene->Get();
 }
 
+// CREADORES_PERF=1: cuánto tarda cada parte del cuadro, en el log cada 300 cuadros (para medir en PCs flojas)
+namespace {
+  struct PerfSum { double ms = 0; int n = 0; };
+  PerfSum perfSim, perfPut, perfSkin;
+  bool PerfOn() { static bool on = getenv("CREADORES_PERF") != 0; return on; }
+  double PerfNow() { return SDL_GetPerformanceCounter() * 1000.0 / SDL_GetPerformanceFrequency(); }
+  void PerfAdd(PerfSum &p, double since) { p.ms += PerfNow() - since; p.n++; }
+  std::string PerfAvg(PerfSum &p) { std::string r = real_to_str(p.n ? p.ms / p.n : 0); p = PerfSum(); return r; }
+}
+
 void GameTask::ProcessPhase() {
+  double perfStart = PerfOn() ? PerfNow() : 0;
+  struct Done { double s; ~Done() { if (PerfOn()) PerfAdd(perfSim, s); } } perfDone{perfStart};
 
   for (unsigned int i = 0; i < GetControllers().size(); i++) {
     GetControllers().at(i)->Process();
@@ -212,6 +224,12 @@ void GameTask::ProcessPhase() {
 }
 
 void GameTask::PutPhase() {
+  double perfStart = PerfOn() ? PerfNow() : 0, perfSkinStart = 0;
+  struct Done { double s; ~Done() {
+    if (!PerfOn()) return;
+    PerfAdd(perfPut, s);
+    if (perfPut.n >= 300) Log(e_Notice, "GameTask", "perf", "simulacion " + PerfAvg(perfSim) + " ms/paso, put " + PerfAvg(perfPut) + " ms/cuadro, de eso deformar jugadores " + PerfAvg(perfSkin) + " ms");
+  } } perfDone{perfStart};
 
   std::vector < boost::intrusive_ptr<UpdateFullbodyModel> > updateFullbodyModels;
   std::vector < boost::intrusive_ptr<UploadFullbodyModel> > uploadFullbodyModels;
@@ -263,9 +281,11 @@ void GameTask::PutPhase() {
   }
 
 
+  if (PerfOn()) perfSkinStart = PerfNow();
   for (unsigned int t = 0; t < updateFullbodyModels.size(); t++) {
     updateFullbodyModels.at(t)->Wait();
   }
+  if (PerfOn()) PerfAdd(perfSkin, perfSkinStart);
 
   if (match) {
 

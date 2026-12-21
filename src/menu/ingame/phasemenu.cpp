@@ -139,7 +139,7 @@ MatchPhasePage::MatchPhasePage(Gui2WindowManager *windowManager, const Gui2PageD
     }
   }
 
-  UiStyle::Text(windowManager, this, "phase_help", 8, 93, 2.4f, Tr("Enter: elegir  ·  Esc: empezar ", "Enter: select  ·  Esc: start ") + phaseName, UiStyle::MUTED);
+  UiStyle::Hints(windowManager, this, "phase_help", Tr("Enter: elegir  ·  Esc: empezar ", "Enter: select  ·  Esc: start ") + phaseName);
 
   buttonNext->SetFocus();
 

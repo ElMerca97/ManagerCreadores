@@ -54,6 +54,8 @@ namespace blunted {
   void Gui2Choice::Layout() {
     // valor centrado entre las flechas
     float left = valueX + ArrowWidth(), right = width_percent - ArrowWidth();
+    valueCaption->SetMaxWidth(std::max(1.0f, right - left - 0.4f)); // que no pise las flechas ni salga del recuadro
+    if (valueX > 0) labelCaption->SetMaxWidth(std::max(1.0f, valueX - 1.6f));
     valueCaption->SetPosition(std::max(left, (left + right - valueCaption->GetTextWidthPercent()) * 0.5f), 0.3f);
     valueCaption->UpdateImagePosition();
   }

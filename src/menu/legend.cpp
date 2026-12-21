@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <random>
 #include <cmath>
+
+#include "simulacion.hpp"
 #include <boost/filesystem.hpp>
 
 #include "../main.hpp"
@@ -55,14 +57,12 @@ namespace Legend {
 
     // ---------- temporada ----------
 
-    float Strength(int team) { // como en la carrera: el nivel medio de los 8 titulares
-      return QFloat("select avg(base_stat) from (select base_stat from players where team_id = " + S(team) + " order by formationorder limit 8)");
+    float Strength(int team) { // como en la carrera: los 8 titulares, con las figuras pesando más
+      std::vector<float> starters;
+      for (auto &r : Q("select base_stat from players where team_id = " + S(team) + " order by formationorder limit 8")) starters.push_back((float)atof(r[0].c_str()));
+      return Simulacion::Strength(starters);
     }
-    void QuickResult(int home, int away, int &hg, int &ag) {
-      float d = Strength(home) - Strength(away);
-      hg = std::poisson_distribution<int>(std::min(5.0f, std::max(0.3f, 1.55f * std::exp(3.5f * d) + 0.15f)))(rng);
-      ag = std::poisson_distribution<int>(std::min(5.0f, std::max(0.3f, 1.35f * std::exp(-3.5f * d) + 0.1f)))(rng);
-    }
+    void QuickResult(int home, int away, int &hg, int &ag) { Simulacion::Result(Strength(home), Strength(away), rng, hg, ag); }
 
     // todos contra todos (método del círculo), una rueda; la localía se alterna
     void MakeFixtures(int season) {

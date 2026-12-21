@@ -11,6 +11,7 @@
 #include "../../onthepitch/match.hpp"
 #include "../widgets/playercard.hpp"
 #include "lang.hpp"
+#include <algorithm>
 
 using namespace blunted;
 
@@ -141,10 +142,24 @@ Gui2ScoreBoard::Gui2ScoreBoard(Gui2WindowManager *windowManager, Match *match) :
   this->AddView(timeCaption);
   timeCaption->Show();
 
+  // la tanda: franja oscura debajo del marcador con 5 puntos por equipo (ocultos hasta que empieza)
+  float dotH = 1.7f, dotW = dotH / windowManager->GetAspectRatio(), step = dotW * 1.45f, rowY = panelH + 0.55f;
+  penStrip = new Gui2Image(windowManager, "game_scoreboard_penstrip", centerX - 6 * step - 1.2f, panelH, 12 * step + 2.4f, dotH + 1.1f);
+  penStrip->LoadImage("media/menu/ui/footer.png");
+  this->AddView(penStrip);
+  for (int t = 0; t < 2; t++) for (int i = 0; i < 5; i++) {
+    float x = t == 0 ? centerX - 1.0f - (5 - i) * step : centerX + 1.0f + i * step + (step - dotW);
+    penDot[t][i] = new Gui2Image(windowManager, "game_scoreboard_pen" + int_to_str(t) + int_to_str(i), x, rowY, dotW, dotH);
+    penDot[t][i]->LoadImage("media/menu/ui/pen_vacio.png");
+    this->AddView(penDot[t][i]);
+  }
+
   SetGoalCount(0, 0);
   SetTimeStr("0:00");
 
   this->Show();
+  penStrip->Hide();
+  for (int t = 0; t < 2; t++) for (int i = 0; i < 5; i++) penDot[t][i]->Hide();
 
   // cartel de tarjeta (oculto hasta la primera amonestación)
   float cardH = cardPanelH - 2, cardW = cardH * (240.0f / 340.0f) / windowManager->GetAspectRatio();
@@ -205,6 +220,22 @@ void Gui2ScoreBoard::SetTimeStr(const std::string &timeStr) {
   this->timeStr = timeStr;
   timeCaption->SetCaption(timeStr);
   timeCaption->SetPosition(centerX - timeCaption->GetTextWidthPercent() * 0.5f, 4.4f);
+}
+
+void Gui2ScoreBoard::SetShootout(const std::string &home, const std::string &away) {
+  std::string key = home + "|" + away;
+  if (key == penShown) return;
+  penShown = key;
+  bool on = !home.empty() || !away.empty();
+  if (on) penStrip->Show(); else penStrip->Hide();
+  const std::string *rec[2] = { &home, &away };
+  int start = std::max(0, (int)std::max(home.size(), away.size()) - 1) / 5 * 5; // muerte súbita: del sexto en adelante
+  for (int t = 0; t < 2; t++) for (int i = 0; i < 5; i++) {
+    if (!on) { penDot[t][i]->Hide(); continue; }
+    int k = start + i;
+    penDot[t][i]->LoadImage(k < (int)rec[t]->size() ? ((*rec[t])[k] == 0x31 ? "media/menu/ui/pen_gol.png" : "media/menu/ui/pen_errado.png") : "media/menu/ui/pen_vacio.png");
+    penDot[t][i]->Show();
+  }
 }
 
 void Gui2ScoreBoard::SetGoalCount(int teamID, int goalCount) {

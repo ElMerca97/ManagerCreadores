@@ -10,6 +10,8 @@
 #include "utils/database.hpp"
 #include "base/utils.hpp"
 #include "base/log.hpp"
+#include "../onthepitch/drill.hpp"
+#include "simulacion.hpp"
 
 using namespace blunted;
 
@@ -112,14 +114,22 @@ namespace Torneo {
       }
     }
 
-    float Strength(int team) { // el nivel medio de los titulares
-      return QFloat("select avg(base_stat) from (select base_stat from players where team_id = " + S(team) + " order by formationorder limit " + S(GetSetup().f11 ? 11 : 8) + ")");
+    float Strength(int team) { // los titulares, con las figuras pesando más (simulacion.hpp)
+      std::vector<float> starters;
+      for (auto &r : Q("select base_stat from players where team_id = " + S(team) + " order by formationorder limit " + S(GetSetup().f11 ? 11 : 8))) starters.push_back((float)atof(r[0].c_str()));
+      return Simulacion::Strength(starters);
     }
-    void QuickResult(int home, int away, int &hg, int &ag) {
-      float d = Strength(home) - Strength(away);
-      hg = std::poisson_distribution<int>(std::min(5.0f, std::max(0.3f, 1.45f * std::exp(3.5f * d) + 0.1f)))(rng);
-      ag = std::poisson_distribution<int>(std::min(5.0f, std::max(0.3f, 1.45f * std::exp(-3.5f * d) + 0.1f)))(rng);
+    // la racha de los últimos 5 partidos jugados
+    // shortcut: el orden de los partidos es el id (los de grupos se crean todos al sortear), alcanza para la racha
+    float Form(int team) {
+      std::vector<int> points;
+      for (auto &r : Q("select home, hg, ag from torneo_partidos where hg >= 0 and (home = " + S(team) + " or away = " + S(team) + ") order by id desc limit 5")) {
+        int home = atoi(r[0].c_str()) == team, mine = atoi(r[home ? 1 : 2].c_str()), other = atoi(r[home ? 2 : 1].c_str());
+        points.push_back(mine > other ? 3 : mine == other ? 1 : 0);
+      }
+      return Simulacion::Form(points);
     }
+    void QuickResult(int home, int away, int &hg, int &ag) { Simulacion::Result(Strength(home) + Form(home), Strength(away) + Form(away), rng, hg, ag); }
     void Penalties(int home, int away, int &hp, int &ap) {
       float d = Strength(home) - Strength(away);
       std::bernoulli_distribution goalH(std::min(0.92f, std::max(0.55f, 0.75f + d))), goalA(std::min(0.92f, std::max(0.55f, 0.75f - d)));
@@ -217,6 +227,7 @@ namespace Torneo {
   void Open() {
     if (!GetDB()->Load(SAVE_FILE)) Log(e_FatalError, "Torneo", "Open", "No se pudo abrir el torneo");
     active = true;
+    if (!Simulacion::SelfCheck()) Log(e_Error, "Torneo", "Open", "simulacion.hpp: el autocontrol falló");
     pendingFixture = -1;
   }
 
@@ -440,13 +451,14 @@ namespace Torneo {
     if (homeGoals != awayGoals) return homeGoals > awayGoals ? 0 : 1;
     auto f = Rows("id = " + S(pendingFixture));
     if (f.empty()) return 0;
-    if (decidedHp < 0) Penalties(f[0].home, f[0].away, decidedHp, decidedAp);
+    if (decidedHp < 0 && !Shootout::Result(decidedHp, decidedAp)) Penalties(f[0].home, f[0].away, decidedHp, decidedAp); // la tanda jugada, si hubo
     return decidedHp > decidedAp ? 0 : 1;
   }
 
   void FinishMatch(int homeGoals, int awayGoals) {
     if (!MatchPending()) return;
     auto f = Rows("id = " + S(pendingFixture));
+    if (homeGoals == awayGoals && decidedHp < 0) Shootout::Result(decidedHp, decidedAp); // la tanda jugada en la cancha
     if (!f.empty() && !f[0].Played()) Record(f[0], homeGoals, awayGoals); // Record todavía ve el partido en juego (los penales ya sorteados)
     pendingFixture = -1;
     decidedHp = decidedAp = -1;

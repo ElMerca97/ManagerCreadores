@@ -38,7 +38,7 @@ Gui2Image::Gui2Image(Gui2WindowManager *windowManager, const std::string &name,
   Gui2Image::~Gui2Image() {
   }
 
-  void Gui2Image::LoadImageCropped(const std::string &filename, float cropW, float cropH) {
+  void Gui2Image::LoadImageCropped(const std::string &filename, float cropW, float cropH, const std::string &mask) {
     SDL_Surface *imageSurfTmp = IMG_Load(filename.c_str());
     if (imageSurfTmp && (cropW < 1.0f || cropH < 1.0f)) {
       SDL_Rect r = { 0, 0, std::max(1, int(imageSurfTmp->w * cropW)), std::max(1, int(imageSurfTmp->h * cropH)) };
@@ -49,6 +49,26 @@ Gui2Image::Gui2Image(Gui2WindowManager *windowManager, const std::string &name,
       SDL_FreeSurface(src);
       SDL_FreeSurface(imageSurfTmp);
       imageSurfTmp = part;
+    }
+    SDL_Surface *maskTmp = imageSurfTmp && !mask.empty() ? IMG_Load(mask.c_str()) : 0;
+    if (maskTmp) {
+      SDL_Surface *m = SDL_ConvertSurfaceFormat(maskTmp, SDL_PIXELFORMAT_RGBA32, 0);
+      SDL_FreeSurface(maskTmp);
+      if (imageSurfTmp->format->format != SDL_PIXELFORMAT_RGBA32) {
+        SDL_Surface *rgba = SDL_ConvertSurfaceFormat(imageSurfTmp, SDL_PIXELFORMAT_RGBA32, 0);
+        SDL_FreeSurface(imageSurfTmp);
+        imageSurfTmp = rgba;
+      }
+      SDL_LockSurface(imageSurfTmp);
+      SDL_LockSurface(m);
+      for (int y = 0; y < imageSurfTmp->h; y++) {
+        Uint8 *row = (Uint8*)imageSurfTmp->pixels + y * imageSurfTmp->pitch;
+        const Uint8 *mrow = (const Uint8*)m->pixels + (y * m->h / imageSurfTmp->h) * m->pitch;
+        for (int x = 0; x < imageSurfTmp->w; x++) row[x * 4 + 3] = row[x * 4 + 3] * mrow[(x * m->w / imageSurfTmp->w) * 4 + 3] / 255;
+      }
+      SDL_UnlockSurface(m);
+      SDL_UnlockSurface(imageSurfTmp);
+      SDL_FreeSurface(m);
     }
     imageSource = windowManager->CreateImage2D(name + "source", imageSurfTmp->w, imageSurfTmp->h, false);
 

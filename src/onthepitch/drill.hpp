@@ -6,6 +6,8 @@
 #include "../gamedefines.hpp"
 #include "base/math/vector3.hpp"
 
+#include <string>
+
 class Match;
 
 namespace Drill {
@@ -21,6 +23,21 @@ namespace Drill {
   void Taken(unsigned long time_ms);
   bool TimedOut(unsigned long time_ms);
   int Score(Match *match); // aciertos del usuario
+}
+
+// Tanda de penales de verdad: eliminatoria de la Liga o de la carrera empatada después de la prórroga. 5 por lado
+// y después muerte súbita; el árbitro la encadena como el entrenamiento. Los goles no van al marcador del partido.
+namespace Shootout {
+  void Reset();               // partido nuevo (el árbitro)
+  void Start();
+  bool Active();
+  bool Next(Match *match, e_SetPiece &setPiece, blunted::Vector3 &restartPos, int &teamID); // false: ya hay ganador
+  void Goal();                // entró el penal que se está pateando
+  void Taken(unsigned long time_ms);
+  bool TimedOut(unsigned long time_ms);
+  bool Result(int &home, int &away); // los penales convertidos, si el último partido se definió así
+  bool Decided(const int kicks[2], const int goals[2]);
+  const std::string &Record(int team); // un caracter por penal pateado: 1 gol, 0 errado (vacío si no hubo tanda)
 }
 
 #endif

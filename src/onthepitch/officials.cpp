@@ -33,10 +33,21 @@ Officials::Officials(Match *match, boost::intrusive_ptr<Node> fullbodySourceNode
   playerNode->SetName("player");
   playerNode->SetLocalMode(e_LocalMode_Absolute);
 
-  playerData = new PlayerData();
+  // cada uno con su aspecto (antes los tres eran iguales): pelo corto o pelado, a veces barba, de 1,72 a 1,90 m
+  auto officialLook = []() {
+    const char *HAIRS[] = { "short01", "short02", "rapado", "bald", "degrade" };
+    const char *COLORS[] = { "black", "brown", "darkblonde", "blonde", "gray" };
+    const int face[4] = { 0, 0, 0, 0 };
+    PlayerData *data = new PlayerData();
+    data->SetLook("", "", 1 + rand() % 4, std::string(HAIRS[rand() % 5]) + (rand() % 4 == 0 ? "+barba" : ""), COLORS[rand() % 5], 1.72f + (rand() % 19) / 100.0f, face);
+    return data;
+  };
+  playerData = officialLook();
   referee = new PlayerOfficial(e_OfficialType_Referee, match, playerData);
-  linesmen[0] = new PlayerOfficial(e_OfficialType_Linesman, match, playerData);
-  linesmen[1] = new PlayerOfficial(e_OfficialType_Linesman, match, playerData);
+  for (int i = 0; i < 2; i++) {
+    fanData.push_back(officialLook()); // fanData se borra en el destructor
+    linesmen[i] = new PlayerOfficial(e_OfficialType_Linesman, match, fanData.back());
+  }
 
   referee->Activate(playerNode, fullbodySourceNode, colorCoords, kit, match->GetAnimCollection());
   linesmen[0]->Activate(playerNode, fullbodySourceNode, colorCoords, kit, match->GetAnimCollection());

@@ -131,6 +131,7 @@ class Match {
     void Pause(bool doPause) { pause = doPause; }
     bool GetPause() { return pause; }
     void SetMatchPhase(e_MatchPhase newMatchPhase);
+    void SkipToPenalties() { SetMatchPhase(e_MatchPhase_2ndExtraTime); addedMinutes = 1; matchTime_ms = 7200000 + 60000 + 10; } // guion de prueba: termina la prórroga ya
     e_MatchPhase GetMatchPhase() const { return matchPhase; }
 
     void StartPlay() { inPlay = true; }
@@ -275,6 +276,11 @@ class Match {
     Ball *ball;
 
     std::vector<MentalImage*> mentalImages; // [index] == index * 10 ms ago ([0] == now)
+    // las que salen de mentalImages esperan ~3 s antes de borrarse: jugadores y controladores guardan el puntero entre
+    // cuadros (el que no se procesó, el que maneja el usuario, el reinicio de jugada) y leerlo ya borrado tiraba el juego
+    // (MentalImage::GetBallPrediction, en la final de la Liga)
+    std::vector<MentalImage*> retiredMentalImages;
+    void RetireMentalImage(MentalImage *image);
 
     Gui2ScoreBoard *scoreboard;
     Gui2Radar *radar;

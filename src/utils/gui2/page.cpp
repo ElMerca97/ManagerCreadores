@@ -8,22 +8,36 @@
 #include "base/utils.hpp"
 #include "widgets/caption.hpp"
 #include "widgets/image.hpp"
+#include "widgets/button.hpp"
+#include "widgets/choice.hpp"
+#include "widgets/iconselector.hpp"
+#include "widgets/slider.hpp"
+#include "widgets/editline.hpp"
 
 namespace blunted {
 
   // Los textos de una pantalla no pasan el borde derecho del panel (imagen de fondo) donde están: si no entran, se achican.
   // De cada texto suelto de la página se toma el panel más chico que contiene su esquina de arriba a la izquierda.
-  static void FitCaptionsToPanels(Gui2Page *page) {
-    struct Box { float x, y, w, h; };
-    std::vector<Box> boxes;
-    std::vector<Gui2Caption*> captions;
-    for (Gui2View *v : page->GetChildren()) {
+  struct FitBox { float x, y, w, h; };
+
+  // también lo de adentro de grillas y tarjetas; los botones, listas y selectores ya achican su propio texto
+  static void CollectForFit(Gui2View *parent, std::vector<FitBox> &boxes, std::vector<Gui2Caption*> &captions) {
+    for (Gui2View *v : parent->GetChildren()) {
       float x, y, w, h;
       v->GetDerivedPosition(x, y);
       v->GetSize(w, h);
-      if (dynamic_cast<Gui2Image*>(v) && w >= 15 && h >= 8) boxes.push_back({ x, y, w, h });
+      if (dynamic_cast<Gui2Image*>(v)) { if (w >= 15 && h >= 8) boxes.push_back({ x, y, w, h }); }
       else if (Gui2Caption *c = dynamic_cast<Gui2Caption*>(v)) captions.push_back(c);
+      else if (!dynamic_cast<Gui2Button*>(v) && !dynamic_cast<Gui2Choice*>(v) && !dynamic_cast<Gui2IconSelector*>(v) &&
+               !dynamic_cast<Gui2Slider*>(v) && !dynamic_cast<Gui2EditLine*>(v)) CollectForFit(v, boxes, captions);
     }
+  }
+
+  static void FitCaptionsToPanels(Gui2Page *page) {
+    typedef FitBox Box;
+    std::vector<Box> boxes;
+    std::vector<Gui2Caption*> captions;
+    CollectForFit(page, boxes, captions);
     for (Gui2Caption *c : captions) {
       float x, y;
       c->GetDerivedPosition(x, y);

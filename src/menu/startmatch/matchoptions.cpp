@@ -46,8 +46,8 @@ void MatchLooks::Create(Gui2WindowManager *wm, Gui2View *parent, const std::stri
     ballImg.push_back(img);
   }
   for (int i = 0; i < 5; i++) { // la camiseta: frente y mangas, como las de los equipos
-    Gui2Image *img = new Gui2Image(wm, name + "_refimg" + int_to_str(i), 0, 0, h * 1.1f * (512.0f / 420.0f) / ar, h * 1.1f);
-    img->LoadImageCropped(std::string("media/objects/players/textures/referee_kit") + (i ? "_" + int_to_str(i) : std::string()) + ".png", 0.5f, 420.0f / 1024.0f);
+    Gui2Image *img = new Gui2Image(wm, name + "_refimg" + int_to_str(i), 0, 0, h * 1.1f * (512.0f / 580.0f) / ar, h * 1.1f);
+    img->LoadImageCropped(std::string("media/objects/players/textures/referee_kit") + (i ? "_" + int_to_str(i) : std::string()) + ".png", 0.5f, 580.0f / 1024.0f, "media/menu/ui/shirt_mask.png");
     parent->AddView(img);
     img->Hide();
     refImg.push_back(img);
@@ -78,7 +78,7 @@ void MatchLooks::Update() {
 // como la previa del FIFA: los dos escudos arriba y las opciones con su valor en palabras
 MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   UiStyle::Title(windowManager, this, "matchoptions_title", 8, 5, Tr("Opciones del partido", "Match options"));
-  UiStyle::Text(windowManager, this, "matchoptions_help", 8, 92, 2.6, Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: ajustar  ·  Esc: volver", "Up / down: select  ·  Left / right: adjust  ·  Esc: back"), UiStyle::MUTED);
+  UiStyle::Hints(windowManager, this, "matchoptions_help", Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: ajustar  ·  Esc: volver", "Up / down: select  ·  Left / right: adjust  ·  Esc: back"));
 
   UiStyle::Panel(windowManager, this, "matchoptions_matchup", 14, 15, 72, 24);
   float crestW = 13, crestH = crestW * windowManager->GetAspectRatio();
@@ -86,14 +86,14 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
     DatabaseResult *team = GetDB()->Query("select name, logo_url, kit_url from teams where id = " + int_to_str(GetMenuTask()->GetTeamID(side)));
     if (!team->data.empty()) {
       float x = side == 0 ? 18 : 82 - crestW;
-      // camisetas: la mitad izquierda de arriba del atlas (frente y mangas, x 0-512, y 0-420 de 1024); se ve la elegida
-      float kitH = 15, kitW = kitH * (512.0f / 420.0f) / windowManager->GetAspectRatio();
+      // camisetas: el frente del atlas (x 0-512, y 0-580 de 1024) recortado con la silueta de una camiseta; se ve la elegida
+      float kitH = 16, kitW = kitH * (512.0f / 580.0f) / windowManager->GetAspectRatio();
       float kx = side == 0 ? x + crestW + 0.5f : x - 0.5f - kitW; // que no toquen el VS del medio
       for (int k = 0; k < 2; k++) {
         std::string file = "databases/default/" + team->data[0][2] + "_kit_0" + int_to_str(k + 1) + ".png";
         if (team->data[0][2].empty() || !boost::filesystem::exists(file)) continue;
-        kitImage[side][k] = new Gui2Image(windowManager, "matchoptions_kit" + int_to_str(side) + int_to_str(k), kx, 18.5f, kitW, kitH);
-        kitImage[side][k]->LoadImageCropped(file, 0.5f, 420.0f / 1024.0f);
+        kitImage[side][k] = new Gui2Image(windowManager, "matchoptions_kit" + int_to_str(side) + int_to_str(k), kx, 17, kitW, kitH);
+        kitImage[side][k]->LoadImageCropped(file, 0.5f, 580.0f / 1024.0f, "media/menu/ui/shirt_mask.png");
         this->AddView(kitImage[side][k]);
       }
       std::string logo = "databases/default/" + team->data[0][1];
@@ -107,17 +107,18 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   }
   UiStyle::Text(windowManager, this, "matchoptions_vs", 46.6, 22, 8, "VS", UiStyle::GOLD);
 
-  UiStyle::Panel(windowManager, this, "matchoptions_panel", 14, 42, 72, 46);
-  Gui2Grid *grid = new Gui2Grid(windowManager, "matchoptions_grid", 22, 45, 56, 40);
+  // nueve filas de 3,8 + 1 de margen: 43,2; el panel termina antes de la barra de ayudas (93)
+  UiStyle::Panel(windowManager, this, "matchoptions_panel", 14, 41, 72, 49.5f);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "matchoptions_grid", 22, 43.5f, 56, 44);
 
   // nombre en el medio y flechas a los lados; se guarda el mismo valor 0..1 que usaba la barra
   // F8 (la de siempre, la de la carrera) o F11 en la cancha grande; LoadingMatchPage lo aplica con SetMatchFormat
-  formatChoice = new Gui2Choice(windowManager, "matchoptions_choice_format", 0, 0, 56, 4.2, Tr("Modalidad", "Format"));
+  formatChoice = new Gui2Choice(windowManager, "matchoptions_choice_format", 0, 0, 56, 3.8f, Tr("Modalidad", "Format"));
   formatChoice->AddOption(Tr("Fútbol 8", "8-a-side"));
   formatChoice->AddOption(Tr("Fútbol 11", "11-a-side"));
   formatChoice->SetIndex(GetConfiguration()->GetInt("match_format", 8) == 11 ? 1 : 0);
 
-  difficultyChoice = new Gui2Choice(windowManager, "matchoptions_choice_difficulty", 0, 0, 56, 4.2, Tr("Dificultad", "Difficulty"));
+  difficultyChoice = new Gui2Choice(windowManager, "matchoptions_choice_difficulty", 0, 0, 56, 3.8f, Tr("Dificultad", "Difficulty"));
   const char *levels[5][2] = { { "Principiante", "Beginner" }, { "Amateur", "Amateur" }, { "Profesional", "Professional" }, { "Clase mundial", "World class" }, { "Leyenda", "Legendary" } };
   for (int i = 0; i < 5; i++) difficultyChoice->AddOption(Tr(levels[i][0], levels[i][1]));
   float difficulty = GetConfiguration()->GetReal("match_difficulty", _default_Difficulty);
@@ -125,7 +126,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   for (int i = 1; i < 5; i++) if (fabs(difficultyValues[i] - difficulty) < fabs(difficultyValues[level] - difficulty)) level = i;
   difficultyChoice->SetIndex(level);
 
-  durationChoice = new Gui2Choice(windowManager, "matchoptions_choice_duration", 0, 0, 56, 4.2, Tr("Duración", "Duration"));
+  durationChoice = new Gui2Choice(windowManager, "matchoptions_choice_duration", 0, 0, 56, 3.8f, Tr("Duración", "Duration"));
   float minutes = 90 * (GetConfiguration()->GetReal("match_duration", _default_MatchDuration) * 0.2f + 0.05f); // match.cpp: matchDurationFactor de 90 minutos
   int nearest = 0;
   for (int i = 0; i < 6; i++) {
@@ -134,26 +135,26 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   }
   durationChoice->SetIndex(nearest);
 
-  stadiumChoice = new Gui2Choice(windowManager, "matchoptions_choice_stadium", 0, 0, 56, 4.2, Tr("Estadio", "Stadium"));
+  stadiumChoice = new Gui2Choice(windowManager, "matchoptions_choice_stadium", 0, 0, 56, 3.8f, Tr("Estadio", "Stadium"));
   std::string stadium = GetConfiguration()->Get("match_stadium", "bombonera");
   for (int i = 0; i < stadiumCount; i++) {
     stadiumChoice->AddOption(stadiums[i][1]);
     if (stadium == stadiums[i][0]) stadiumChoice->SetIndex(i);
   }
 
-  buttonStart = new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 56, 4.2, Tr("Empezar partido", "Start match"));
+  buttonStart = new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 56, 3.8f, Tr("Empezar partido", "Start match"));
 
   grid->AddView(formatChoice, 0, 0);
   grid->AddView(difficultyChoice, 1, 0);
   grid->AddView(durationChoice, 2, 0);
   grid->AddView(stadiumChoice, 3, 0);
-  looks.Create(windowManager, this, "matchoptions_looks", 56, 4.2f);
+  looks.Create(windowManager, this, "matchoptions_looks", 56, 3.8f);
   grid->AddView(looks.ball, 4, 0);
   grid->AddView(looks.referee, 5, 0);
   // equipamiento de cada lado: titular (camiseta 1) o alternativo (2), si el club lo tiene
   int row = 6;
   for (int side = 0; side < 2; side++) {
-    kitChoice[side] = new Gui2Choice(windowManager, "matchoptions_choice_kit" + int_to_str(side), 0, 0, 56, 4.2, side == 0 ? Tr("Equip. local", "Home kit") : Tr("Equip. visita", "Away kit"));
+    kitChoice[side] = new Gui2Choice(windowManager, "matchoptions_choice_kit" + int_to_str(side), 0, 0, 56, 3.8f, side == 0 ? Tr("Equip. local", "Home kit") : Tr("Equip. visita", "Away kit"));
     kitChoice[side]->AddOption(Tr("Titular", "Home"));
     if (kitImage[side][1]) kitChoice[side]->AddOption(Tr("Alternativo", "Away"));
     kitChoice[side]->SetIndex(std::min(GetMenuTask()->GetTeamKitNum(side), kitChoice[side]->GetCount()) - 1);

@@ -22,7 +22,8 @@ namespace blunted {
       void LoadImage(const std::string &filename) { LoadImageCropped(filename, 1.0f, 1.0f); }
       // escudos: sin deformar (encaja con su proporción) y scale veces el recuadro, centrado en él
       void LoadLogo(const std::string &filename, float scale = 1.25f);
-      void LoadImageCropped(const std::string &filename, float cropW, float cropH); // sólo ese trozo de arriba a la izquierda (fracción)
+      // sólo ese trozo de arriba a la izquierda (fracción); con mask, el alfa de esa imagen estirada encima (la silueta de una camiseta)
+      void LoadImageCropped(const std::string &filename, float cropW, float cropH, const std::string &mask = "");
       virtual void Redraw();
 
       virtual void SetSize(float new_width_percent, float new_height_percent);

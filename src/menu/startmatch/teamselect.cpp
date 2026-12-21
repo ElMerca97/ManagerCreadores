@@ -82,8 +82,14 @@ static int MenuSourceForSide(int side) {
 // como la pantalla de amistoso del FIFA: local y visitante lado a lado, con "VS" al medio y la valoración de cada equipo
 TeamSelectPage::TeamSelectPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   UiStyle::Title(windowManager, this, "teamselect_title", 8, 5, Tr("Partido amistoso", "Kick-off"));
-  UiStyle::Text(windowManager, this, "teamselect_help", 8, 92, 2.6, Tr("Izquierda / derecha: cambiar  ·  Enter: confirmar  ·  Esc: volver", "Left / right: change  ·  Enter: confirm  ·  Esc: back"), UiStyle::MUTED);
+  UiStyle::Hints(windowManager, this, "teamselect_help", Tr("Izquierda / derecha: cambiar  ·  Enter: confirmar  ·  Esc: volver", "Left / right: change  ·  Enter: confirm  ·  Esc: back"));
   UiStyle::Text(windowManager, this, "teamselect_vs", 46.6, 40, 8, "VS", UiStyle::GOLD);
+  // LOCAL / VISITA grandes en vertical, en los bordes, como el FC
+  float sideH = 62, sideW = sideH * 0.22f / windowManager->GetAspectRatio();
+  float sx, sw;
+  UiStyle::ScreenSpan(windowManager, sx, sw);
+  UiStyle::Image(windowManager, this, "teamselect_lado1", sx + 0.6f, 21, sideW, sideH, "media/menu/ui/lado_local.png");
+  UiStyle::Image(windowManager, this, "teamselect_lado2", sx + sw - 0.6f - sideW, 21, sideW, sideH, "media/menu/ui/lado_visita.png");
 
   Gui2IconSelector **competition[2] = { &competitionSelect1, &competitionSelect2 }, **team[2] = { &teamSelect1, &teamSelect2 };
   Gui2Button **start[2] = { &buttonStart1, &buttonStart2 };
@@ -94,6 +100,8 @@ TeamSelectPage::TeamSelectPage(Gui2WindowManager *windowManager, const Gui2PageD
     Gui2Image *panel = UiStyle::Panel(windowManager, this, "teamselect_panel" + n, x, 15, 36, 74);
     Gui2Caption *label = UiStyle::Text(windowManager, this, "teamselect_side" + n, x + 2, 17, 3.2, side == 0 ? Tr("Local", "Home") : Tr("Visitante", "Away"), UiStyle::GOLD);
     if (side == 1) { bg2 = panel; p2 = label; }
+    float starH = 2.8f, starsW = 5 * 1.05f * starH / windowManager->GetAspectRatio();
+    UiStyle::Stars(windowManager, this, "teamselect_star" + n, x + 34 - starsW, 17.4f, starH, stars[side]);
 
     *competition[side] = new Gui2IconSelector(windowManager, "teamselect_iconselector_competition" + n, 0, 0, 32, 17, Tr("Elegir competición", "Competition select"));
     *team[side] = new Gui2IconSelector(windowManager, "teamselect_iconselector_team" + n, 0, 0, 32, 17, Tr("Elegir equipo", "Team select"));
@@ -164,7 +172,7 @@ void TeamSelectPage::UpdateRatings(int side) {
   std::vector<CardStats> cards;
   for (auto &row : result->data) cards.push_back(ReadCardStats(atoi(row[0].c_str())));
   delete result;
-  if (cards.empty()) { overall[side]->SetCaption("-"); for (int l = 0; l < 3; l++) ratings[side][l].Set(0); return; }
+  if (cards.empty()) { overall[side]->SetCaption("-"); for (int l = 0; l < 3; l++) ratings[side][l].Set(0); UiStyle::SetStars(stars[side], 0); return; }
   std::sort(cards.begin(), cards.end(), [](const CardStats &a, const CardStats &b) { return a.overall > b.overall; });
 
   int top = 0, n = (int)std::min<size_t>(cards.size(), playerNum);
@@ -178,6 +186,7 @@ void TeamSelectPage::UpdateRatings(int side) {
     return n ? sum / (int)n : top;
   };
   overall[side]->SetCaption(int_to_str(top));
+  UiStyle::SetStars(stars[side], top);
   ratings[side][0].Set(line({ "DEL" }, 2));
   ratings[side][1].Set(line({ "MED" }, 3));
   ratings[side][2].Set(line({ "DEF", "POR" }, 3));

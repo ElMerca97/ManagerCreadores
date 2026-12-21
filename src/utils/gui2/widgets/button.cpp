@@ -77,22 +77,27 @@ namespace blunted {
     image->OnChange();
   }
 
+  // vidrio verde, como los menús del FC (tools/creadores/menu_fifa.ps1): más claro arriba, borde blanco tenue; con el foco, más luz y borde dorado
   void DrawMenuTile(boost::intrusive_ptr<Image2D> image, int w, int h, float lit, const Vector3 &gold, bool toggled) {
-    const Vector3 restTop(30, 37, 56), restBottom(9, 11, 17), litTop(52, 64, 98), litBottom(13, 16, 26), toggledTop(96, 76, 26), toggledBottom(46, 36, 12);
+    const Vector3 restTop(40, 88, 76), restBottom(8, 32, 27), litTop(70, 150, 126), litBottom(18, 64, 52), toggledTop(96, 76, 26), toggledBottom(46, 36, 12);
     // elegido y con el foco: sigue dorado (más claro), así lo que se eligió se distingue aunque el cursor esté encima
     const Vector3 toggledLitTop(150, 118, 40), toggledLitBottom(70, 55, 18);
     Vector3 top = toggled ? toggledTop * (1 - lit) + toggledLitTop * lit : restTop * (1 - lit) + litTop * lit;
     Vector3 bottom = toggled ? toggledBottom * (1 - lit) + toggledLitBottom * lit : restBottom * (1 - lit) + litBottom * lit;
+    int alpha = int(200 + 30 * lit);
     for (int y = 0; y < h; y++) {
       float u = h > 1 ? y / (float)(h - 1) : 0;
-      image->DrawRectangle(0, y, w, 1, top * (1 - u) + bottom * u, 238);
+      image->DrawRectangle(0, y, w, 1, top * (1 - u) + bottom * u, alpha);
     }
     int b = lit > 0.5f ? std::max(2, std::min(4, h / 14)) : 1;
-    Vector3 edge = lit > 0.5f ? gold : (toggled ? gold * 0.7f : Vector3(42, 47, 60));
-    image->DrawRectangle(0, 0, w, b, edge, 255);
-    image->DrawRectangle(0, h - b, w, b, edge, 255);
-    image->DrawRectangle(0, 0, b, h, edge, 255);
-    image->DrawRectangle(w - b, 0, b, h, edge, 255);
+    bool strong = lit > 0.5f || toggled;
+    Vector3 edge = lit > 0.5f ? gold : (toggled ? gold * 0.7f : Vector3(150, 205, 190));
+    int edgeAlpha = strong ? 255 : 120;
+    image->DrawRectangle(0, 0, w, b, edge, edgeAlpha);
+    image->DrawRectangle(0, h - b, w, b, edge, edgeAlpha);
+    image->DrawRectangle(0, 0, b, h, edge, edgeAlpha);
+    image->DrawRectangle(w - b, 0, b, h, edge, edgeAlpha);
+    if (!strong && h > 6) image->DrawRectangle(b, b, w - 2 * b, 1, Vector3(220, 255, 240), 70); // el brillo del vidrio, arriba
   }
 
   void Gui2Button::ProcessWindowingEvent(WindowingEvent *event) {

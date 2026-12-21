@@ -39,6 +39,7 @@ namespace Ceremony {
     const int SV_LIFT = 30, SV_JUMP = 31;      // tools/creadores/cuerpo/copa_anims.js
     const Vector3 HIDDEN(0, 0, -10);
     const Vector3 STAGE(0, -6, 0);             // donde levantan la copa (la cámara de TV mira desde y negativo)
+    const float CUP_SCALE = 1.35f;             // más grande que la real: en la toma tiene que leerse (copas de 0,5-0,75 m, tools/creadores/copas_3d.js)
 
     Match *match = 0;
     bool active = false, done = false;
@@ -111,6 +112,7 @@ namespace Ceremony {
       GetScene3D()->CreateSystemObjects(cup);
       cup->SetGeometryData(ResourceManagerPool::GetInstance().GetManager<GeometryData>(e_ResourceType_GeometryData)->Fetch(Torneo::CupModel(n), true));
       cup->SetLocalMode(e_LocalMode_Absolute);
+      cup->SetScale(Vector3(CUP_SCALE));
       cup->SetPosition(HIDDEN, false);
       match->GetDynamicNode()->AddObject(cup);
     }
@@ -291,7 +293,7 @@ namespace Ceremony {
     if (r == nodes.end() || l == nodes.end()) return;
     Vector3 hr = r->second->GetDerivedPosition() + r->second->GetDerivedRotation() * Vector3(0.04f, 0, -0.27f);
     Vector3 hl = l->second->GetDerivedPosition() + l->second->GetDerivedRotation() * Vector3(-0.04f, 0, -0.27f);
-    cup->SetPosition((hr + hl) * 0.5f - Vector3(0, 0, 0.2f), false); // agarrada por el cuerpo de la copa, no por la base
+    cup->SetPosition((hr + hl) * 0.5f - Vector3(0, 0, 0.2f * CUP_SCALE), false); // agarrada por el cuerpo de la copa, no por la base
   }
 
   void Skip(Match *m) {
@@ -303,8 +305,10 @@ namespace Ceremony {
     if (!active) return false;
     int i = IndexOf(player);
     Vector3 position = player->GetPosition().Get2D();
-    if (i < 0) { // los que perdieron: quietos, mirando el festejo
-      commandQueue.push_back(Move(player, position, STAGE, idleVelocity));
+    if (i < 0) { // los que perdieron: quietos, mirando el festejo; el que quedó entre la cámara de TV y el escenario se corre al costado
+      bool inShot = t >= CELEBRATE_END && t < LIFT_END && position.coords[1] < STAGE.coords[1] + 1 && std::fabs(position.coords[0]) < 14;
+      Vector3 aside(position.coords[0] < 0 ? -16 : 16, position.coords[1], 0);
+      commandQueue.push_back(inShot ? Move(player, aside, STAGE, walkVelocity) : Move(player, position, STAGE, idleVelocity));
       return true;
     }
     bool still = player->GetMovement().GetLength() < 0.5f;
@@ -342,12 +346,13 @@ namespace Ceremony {
       look = STAGE + Vector3(0, 1.5f, 1.2f);
       fov = 40;
     } else if (t < LIFT_END) {
-      // de frente y abajo, girando despacio alrededor del capitán con la copa en alto
-      float u = (t - GATHER_END) / (float)(LIFT_END - GATHER_END);
+      // de frente y abajo, cerca del capitán con la copa en alto; girando despacio se abre hasta ver a todo el equipo
+      float u = (t - GATHER_END) / (float)(LIFT_END - GATHER_END), open = Ease(u * 1.6f - 0.4f);
       radian a = -0.35f + 0.7f * u;
-      eye = STAGE + Vector3(std::sin(a) * 7.5f, -std::cos(a) * 7.5f, 1.3f + 0.6f * u);
-      look = STAGE + Vector3(0, 1.0f, 1.9f);
-      fov = 42;
+      float r = 4.2f + 3.3f * open;
+      eye = STAGE + Vector3(std::sin(a) * r, -std::cos(a) * r, 1.2f + 0.7f * open);
+      look = STAGE + Vector3(0, 0.6f * open, 1.75f - 0.15f * open);
+      fov = 36 + 6 * open;
       smoothLook = look;
     } else {
       // la vuelta: la cámara acompaña al grupo desde adentro de la cancha
