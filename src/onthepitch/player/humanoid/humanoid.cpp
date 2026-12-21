@@ -37,6 +37,7 @@
 
 #include "managers/resourcemanagerpool.hpp"
 #include "../../aim.hpp"
+#include "../../estadisticas.hpp"
 
 const bool spatialDebugPilons = false;
 const bool movementSmuggleDebugPilons = false;
@@ -545,6 +546,7 @@ void Humanoid::Process() {
         radian xRot = touchVec.GetNormalized(0).coords[1] * (clamp(touchVec.GetLength(), 0.0, 15.0) * forwardness);
         radian yRot = touchVec.GetNormalized(0).coords[0] * (clamp(touchVec.GetLength(), 0.0, 15.0) * forwardness);
         match->GetBall()->SetRotation(xRot, yRot, zcurve, 0.9f * (1.0f - bumpyRideBias));
+        Estadisticas::Patada(team->GetID(), CastPlayer(), currentAnim->functionType == e_FunctionType_ShortPass ? 0 : currentAnim->functionType == e_FunctionType_LongPass ? 1 : 2, spatialState.position.coords[0], spatialState.position.coords[1], false);
 
         team->SetLastTouchPlayer(CastPlayer(), GetTouchTypeForBodyPart(currentAnim->anim->GetVariable("touch_bodypart")));
         CastPlayer()->UpdatePossessionStats(false);
@@ -590,6 +592,7 @@ void Humanoid::Process() {
 
         team->SetLastTouchPlayer(CastPlayer(), GetTouchTypeForBodyPart(currentAnim->anim->GetVariable("touch_bodypart")));
         match->GetMatchData()->AddShot(team->GetID());
+        Estadisticas::Patada(team->GetID(), CastPlayer(), 3, spatialState.position.coords[0], spatialState.position.coords[1], std::fabs(spatialState.position.coords[0]) > pitchHalfW - penaltyBoxDepth && std::fabs(spatialState.position.coords[1]) < penaltyBoxHalfH);
       }
 
       else if (currentAnim->functionType == e_FunctionType_Interfere) {

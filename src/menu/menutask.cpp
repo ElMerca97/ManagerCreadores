@@ -17,6 +17,8 @@
 #include "../onthepitch/drill.hpp"
 #include "../onthepitch/goalcard.hpp"
 #include "../onthepitch/team.hpp"
+#include "../onthepitch/humangamer.hpp"
+#include <algorithm>
 #include "../onthepitch/ball.hpp"
 #include "../onthepitch/officials.hpp"
 #include "../onthepitch/player/playerofficial.hpp"
@@ -27,6 +29,7 @@
 #include "ingame/replaymenu.hpp"
 #include "ingame/phasemenu.hpp"
 #include "ingame/gameover.hpp"
+#include "ingame/gamepage.hpp"
 
 #include "gametask.hpp"
 
@@ -172,6 +175,7 @@ namespace {
     size_t next = 0;
     unsigned long waitUntil = 0;
     unsigned long cardUntil = 0; // esperarcarta: hasta que salga la carta del gol o se acabe el plazo
+    unsigned long matchUntil = 0; // esperarfin: hasta que termine el partido y se vuelva al menú, o se acabe el plazo
     SDL_Keycode held = 0;
     bool loaded = false;
   } script;
@@ -184,6 +188,65 @@ namespace {
     UserEventManager::GetInstance().InputSDLEvent(e);
   }
 
+  // "piloto <ms>" (videos de muestra): maneja al jugador del teclado del local con las mismas teclas que una persona.
+  // Sin la pelota va a buscarla; con la pelota corre al arco rival, de vez en cuando hace una elástica y cerca del área
+  // tira. Los goles salen jugando, nada se mueve a mano
+  struct Pilot { unsigned long until = 0, next = 0, shotUntil = 0, skillAt = 0, menuSince = 0; std::vector<SDL_Keycode> held; } pilot;
+  SDL_Keycode PilotKey(int function, int fallback) { return (SDL_Keycode)GetConfiguration()->GetInt(("input_keyboard_" + int_to_str(function)).c_str(), fallback); }
+  void PilotHold(const std::vector<SDL_Keycode> &want) {
+    for (SDL_Keycode k : pilot.held) if (std::find(want.begin(), want.end(), k) == want.end()) ScriptKey(k, false);
+    for (SDL_Keycode k : want) if (std::find(pilot.held.begin(), pilot.held.end(), k) == pilot.held.end()) ScriptKey(k, true);
+    pilot.held = want;
+  }
+  void PilotTick(unsigned long now) {
+    Match *m = GetGameTask()->GetMatch();
+    if (!m || now >= pilot.until) { PilotHold({}); pilot.until = 0; return; }
+    if (now < pilot.next) return;
+    pilot.next = now + 50;
+    Gui2Page *top = 0;
+    std::vector<Gui2View*> children = GetMenuTask()->GetWindowManager()->GetRoot()->GetChildren();
+    for (int i = (int)children.size() - 1; i >= 0 && !top; i--) top = dynamic_cast<Gui2Page*>(children[i]);
+    if (!dynamic_cast<GamePage*>(top)) { // menús: la pausa y los cambios los maneja el guion; el entretiempo y el resultado final, Enter a los 4 s (para que se vean)
+      bool phase = dynamic_cast<MatchPhasePage*>(top) || dynamic_cast<GameOverPage*>(top);
+      if (!phase) { pilot.menuSince = 0; PilotHold({}); return; }
+      if (!pilot.menuSince) pilot.menuSince = now;
+      PilotHold(now - pilot.menuSince > 4000 && (now / 300) % 4 == 0 ? std::vector<SDL_Keycode>{ SDLK_RETURN } : std::vector<SDL_Keycode>{});
+      return;
+    }
+    pilot.menuSince = 0;
+    Team *team = m->GetTeam(0);
+    Player *p = team->GetHumanGamers().empty() ? 0 : team->GetHumanGamers()[0]->GetSelectedPlayer();
+    if (!p) { PilotHold({}); return; }
+    if (!m->IsInPlay()) { // saque, lateral, córner, tiro libre: si lo saca el teclado espera un pase, como con una persona
+      PilotHold((now / 700) % 3 == 0 ? std::vector<SDL_Keycode>{ PilotKey(6, SDLK_s) } : std::vector<SDL_Keycode>{});
+      return;
+    }
+    Vector3 pos = p->GetPosition().Get2D(), ball = m->GetBall()->Predict(0).Get2D();
+    Vector3 goal(m->GetTeam(1)->GetSide() * pitchHalfW, 0, 0);
+    bool hasBall = p->HasPossession() && (ball - pos).GetLength() < 2.0f;
+    Vector3 target = hasBall ? goal : ball;
+    Vector3 d = target - pos;
+    float len = std::max(0.01f, (float)d.GetLength());
+    std::vector<SDL_Keycode> keys;
+    if (d.coords[0] > 0.35f * len) keys.push_back(PilotKey(1, SDLK_RIGHT));
+    if (d.coords[0] < -0.35f * len) keys.push_back(PilotKey(3, SDLK_LEFT));
+    if (d.coords[1] > 0.35f * len) keys.push_back(PilotKey(0, SDLK_UP));
+    if (d.coords[1] < -0.35f * len) keys.push_back(PilotKey(2, SDLK_DOWN));
+    if (m->GetBall()->GetMovement().GetLength() < 0.3f && (ball - pos).GetLength() < 3.0f) { // pelota quieta al pie: el saque del medio espera el pase
+      PilotHold((now / 400) % 2 == 0 ? std::vector<SDL_Keycode>{ PilotKey(6, SDLK_s) } : std::vector<SDL_Keycode>{});
+      return;
+    }
+    if (hasBall && len < 17.0f * AIPitchScale() + 6.0f && now > pilot.shotUntil + 1500) pilot.shotUntil = now + 380; // tiro cargado
+    if (now < pilot.shotUntil) keys.push_back(PilotKey(7, SDLK_a));
+    else if (hasBall && now > pilot.skillAt) { // elástica cada tanto
+      keys.push_back(PilotKey(13, SDLK_z));
+      keys.push_back(PilotKey(6, SDLK_s));
+      pilot.skillAt = now + 4500;
+    } else if (!hasBall && m->GetBall()->GetMovement().GetLength() < 0.3f) { if ((now / 400) % 2 == 0) keys.push_back(PilotKey(6, SDLK_s)); } // pelota quieta (el saque del medio espera el pase del que saca)
+    else if (len > 6.0f) keys.push_back(PilotKey(14, SDLK_e)); // correr
+    PilotHold(keys);
+  }
+
   void RunScript() {
     if (!script.loaded) {
       script.loaded = true;
@@ -194,8 +257,10 @@ namespace {
       Log(e_Notice, "script", "load", std::string(path) + ": " + int_to_str(script.lines.size()) + " órdenes");
     }
     unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
+    if (pilot.until) PilotTick(now);
     if (now < script.waitUntil) return;
     if (script.cardUntil) { if (now < script.cardUntil && !GoalCard::Showing()) return; script.cardUntil = 0; }
+    if (script.matchUntil) { if (now < script.matchUntil && GetGameTask()->GetMatch()) return; script.matchUntil = 0; }
     if (script.held) { ScriptKey(script.held, false); script.held = 0; script.waitUntil = now + 150; return; } // soltar y dejar un respiro
     if (script.next >= script.lines.size()) return;
     std::string line = script.lines[script.next++];
@@ -205,6 +270,7 @@ namespace {
     if (cmd == "wait") script.waitUntil = now + atoi(arg.c_str());
     else if (cmd == "vista2d") { void BenchPanelToggle2D(); BenchPanelToggle2D(); } // menu/gameplan.cpp
     else if (cmd == "esperarcarta") script.cardUntil = now + atoi(arg.c_str()); // esperarcarta <ms máx>
+    else if (cmd == "esperarfin") script.matchUntil = now + atoi(arg.c_str()); // esperarfin <ms máx>
     else if (cmd == "key") {
       SDL_Keycode key = SDL_GetKeyFromName(arg.c_str());
       if (key == SDLK_UNKNOWN) { Log(e_Warning, "script", "key", "tecla desconocida: " + arg); return; }
@@ -267,6 +333,9 @@ namespace {
     else if (cmd == "entretiempo") forceHalftimePage = true; // ingame/gamepage.cpp
     else if (cmd == "f11") GetConfiguration()->Set("match_format", 11); // las opciones del partido arrancan en Fútbol 11
     else if (cmd == "log") Log(e_Notice, "script", "log", arg);
+    else if (cmd == "piloto") { pilot.until = now + atoi(arg.c_str()); pilot.skillAt = now + 3000; }
+    else if (cmd == "grabar") Recorder::Start(); // video de muestra: con CREADORES_RECORD=<ruta sin .mp4> (managers/environmentmanager.cpp)
+    else if (cmd == "fingrabar") Recorder::Stop();
     else if (cmd == "pagina") { // pagina <id de e_PageID>: abre esa pantalla en lugar de la de ahora (capturas de prueba)
       std::vector<Gui2View*> children = GetMenuTask()->GetWindowManager()->GetRoot()->GetChildren();
       for (int i = (int)children.size() - 1; i >= 0; i--) if (Gui2Page *p = dynamic_cast<Gui2Page*>(children[i])) { p->CreatePage(atoi(arg.c_str())); break; }

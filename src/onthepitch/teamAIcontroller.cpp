@@ -302,7 +302,7 @@ Vector3 TeamAIController::GetAdaptedFormationPosition(Player *player, bool useDy
                               else role = player->GetFormationEntry().role;
 
   Vector3 focalPoint = match->GetDesignatedPossessionPlayer()->GetPosition();
-  float urgencyBias = 1.0f - NormalizedClamp((focalPoint - player->GetPosition()).GetLength(), 2.0f, 30.0f);
+  float urgencyBias = 1.0f - NormalizedClamp((focalPoint - player->GetPosition()).GetLength(), 2.0f, 30.0f * AIPitchScale());
   float ballX = match->GetBall()->GetAveragePosition(3500 * (1.0f - urgencyBias * 0.7f)).coords[0];
   float ballY = match->GetBall()->GetAveragePosition(4000 * (1.0f - urgencyBias * 0.5f)).coords[1];
 

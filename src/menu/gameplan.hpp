@@ -101,6 +101,7 @@ class MatchSubsPage : public Gui2Page {
 
   public:
     MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
+    virtual ~MatchSubsPage();
     void PickOut(int index);
     void PickIn(int index);
     virtual void ProcessWindowingEvent(WindowingEvent *event); // flechas: a la carta más cercana en esa dirección

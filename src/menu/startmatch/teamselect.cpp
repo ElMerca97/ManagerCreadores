@@ -69,6 +69,21 @@ void AddTeams(Gui2IconSelector *selector, const std::string &competition_id) {
   selector->Show();
 }
 
+// la tarjeta del equipo con sus colores, como el FC: degradé del color 1 (oscurecido, para que se lea la letra blanca)
+// y una franja arriba con el color 2. Los colores vienen de la tabla teams como "r, g, b"
+static void PaintClub(Gui2WindowManager *wm, Gui2Image *img, const std::string &color1, const std::string &color2) {
+  float r = 40, g = 90, b = 76, r2 = 200, g2 = 200, b2 = 200;
+  sscanf(color1.c_str(), "%f, %f, %f", &r, &g, &b);
+  sscanf(color2.c_str(), "%f, %f, %f", &r2, &g2, &b2);
+  float x, y, wp, hp; img->GetPosition(x, y); img->GetSize(wp, hp);
+  int px, py, w, h; wm->GetCoordinates(x, y, wp, hp, px, py, w, h);
+  boost::intrusive_ptr<Image2D> image = img->GetImage2D();
+  Vector3 top = Vector3(r, g, b) * 0.6f, bottom = Vector3(r, g, b) * 0.14f;
+  for (int i = 0; i < h; i++) { float u = h > 1 ? i / (float)(h - 1) : 0; image->DrawRectangle(0, i, w, 1, top * (1 - u) + bottom * u, 215); }
+  image->DrawRectangle(0, 0, w, std::max(3, h / 90), Vector3(r2, g2, b2), 255);
+  image->OnChange();
+}
+
 // el control de ese lado para el menú: -1 teclado, >= 0 el número de mando, -100 nadie (la CPU)
 static int MenuSourceForSide(int side) {
   for (const SideSelection &s : GetMenuTask()->GetControllerSetup()) {
@@ -98,6 +113,9 @@ TeamSelectPage::TeamSelectPage(Gui2WindowManager *windowManager, const Gui2PageD
     std::string n = int_to_str(side + 1);
     float x = side == 0 ? 8 : 56;
     Gui2Image *panel = UiStyle::Panel(windowManager, this, "teamselect_panel" + n, x, 15, 36, 74);
+    tint[side] = new Gui2Image(windowManager, "teamselect_tint" + n, x + 0.3f, 15.4f, 35.4f, 73.2f); // encima del vidrio, debajo de todo lo demás
+    this->AddView(tint[side]);
+    tint[side]->Show();
     Gui2Caption *label = UiStyle::Text(windowManager, this, "teamselect_side" + n, x + 2, 17, 3.2, side == 0 ? Tr("Local", "Home") : Tr("Visitante", "Away"), UiStyle::GOLD);
     if (side == 1) { bg2 = panel; p2 = label; }
     float starH = 2.8f, starsW = 5 * 1.05f * starH / windowManager->GetAspectRatio();
@@ -168,6 +186,11 @@ void TeamSelectPage::Process() {
 void TeamSelectPage::UpdateRatings(int side) {
   std::string teamID = (side == 0 ? teamSelect1 : teamSelect2)->GetSelectedEntryID();
   if (teamID.empty()) return;
+  DatabaseResult *colors = GetDB()->Query("select color1, color2 from teams where id = " + teamID);
+  if (tint[side]) { // "Próximamente" no tiene club: sin color, no el del equipo anterior
+    if (colors->data.empty()) tint[side]->Hide(); else { PaintClub(windowManager, tint[side], colors->data[0][0], colors->data[0][1]); tint[side]->Show(); }
+  }
+  delete colors;
   DatabaseResult *result = GetDB()->Query("select id from players where team_id = " + teamID);
   std::vector<CardStats> cards;
   for (auto &row : result->data) cards.push_back(ReadCardStats(atoi(row[0].c_str())));

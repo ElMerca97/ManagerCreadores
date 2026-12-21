@@ -38,6 +38,7 @@
 #include "goalcard.hpp"
 #include "hinchada.hpp"
 #include "relator.hpp"
+#include "estadisticas.hpp"
 #include "lang.hpp"
 #include <algorithm>
 
@@ -871,6 +872,7 @@ namespace {
 // orden "camara" de los guiones de prueba (menutask.cpp): cámara fija para fotos; fov 0 la suelta
 namespace { Vector3 scriptEye, scriptLook; float scriptFov = 0; }
 bool BenchPanelShows2D(); // menu/gameplan.cpp
+bool MatchSubsOpen(); // menu/gameplan.cpp
 
 void SetScriptCamera(const Vector3 &eye, const Vector3 &look, float fov) { scriptEye = eye; scriptLook = look; scriptFov = fov; }
 
@@ -1221,6 +1223,16 @@ void Match::Process() {
   timeSincePreviousProcess_ms = time_ms - GetPreviousProcessTime_ms();
   previousProcessTime_ms = time_ms;
   Aim::Tick(this);
+  Estadisticas::Informe(actualTime_ms);
+  if (Estadisticas::D().on && IsInPlay() && actualTime_ms % 500 == 0) {
+    int a5 = 0, a10 = 0;
+    Vector3 b = ball->Predict(0).Get2D();
+    for (int t = 0; t < 2; t++) {
+      std::vector<Player*> ps; teams[t]->GetActivePlayers(ps);
+      for (Player *p : ps) if (p->GetFormationEntry().role != e_PlayerRole_GK) { float d = (p->GetPosition() - b).GetLength(); a5 += d < 5.0f; a10 += d < 10.0f; }
+    }
+    Estadisticas::Amontonados(a5, a10);
+  }
   Intro::Tick(this);
   Cinematic::Tick(this);
   Ceremony::Tick(this);
@@ -1402,6 +1414,7 @@ void Match::Process() {
       }
       if (t1goal || t2goal) {
         Recorder::Event("gol");
+        Estadisticas::Gol(GetLastGoalTeamID());
         Hinchada::Goal(GetLastGoalTeamID());
 
         // find out who scored
@@ -1727,7 +1740,9 @@ void Match::Put() {
       scoreboard->SetShootout(penHome, penAway);
     //}
 
-    if (messageCaptionRemoveTime_ms <= fetchedbuf_actualTime_ms) messageCaption->Hide();
+    // en pausa (menú, entretiempo) el aviso se guarda: tapaba el título del menú; al seguir se ve lo que le quedaba
+    bool showMessage = messageCaptionRemoveTime_ms > fetchedbuf_actualTime_ms && !GetPause() && !Cinematic::Active() && !Ceremony::Active();
+    if (showMessage != messageCaption->IsVisible()) { if (showMessage) messageCaption->Show(); else messageCaption->Hide(); }
     { void FoulCardTick(); FoulCardTick(); } // menu/ingame/scoreboard.cpp
 
 
@@ -1756,7 +1771,13 @@ void Match::Put() {
   } else {
     teams[0]->Hide2D();
     teams[1]->Hide2D();
+    if (messageCaption->IsVisible()) messageCaption->Hide(); // en pausa el aviso tapaba el título del menú; al seguir se ve lo que le quedaba
   }
+
+  // la pantalla de cambios (con el partido en pausa) va sin el marcador encima: le tapaba el título; al volver, otra vez
+  static bool hiddenForSubs = false;
+  if (MatchSubsOpen() && scoreboard->IsVisible()) { scoreboard->Hide(); hiddenForSubs = true; }
+  else if (!MatchSubsOpen() && hiddenForSubs) { scoreboard->Show(); hiddenForSubs = false; }
 
 }
 

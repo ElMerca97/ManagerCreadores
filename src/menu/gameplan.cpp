@@ -435,7 +435,11 @@ bool MatchSwapPositions(int teamID, Player *a, Player *b) {
   return done;
 }
 
+// la pantalla de cambios ocupa toda la pantalla: el marcador de arriba le tapaba el título (onthepitch/match.cpp lo oculta)
+static int matchSubsOpen = 0;
+
 MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData), selectedOut(-1) {
+  matchSubsOpen++;
   teamID = pageData.properties->GetInt("teamID", 0);
   Team *team = GetGameTask()->GetMatch()->GetTeam(teamID);
   for (Player *p : team->GetAllPlayers()) {
@@ -623,6 +627,8 @@ namespace {
 namespace { BenchPanel *alivePanel = 0; }
 
 bool BenchPanelShows2D() { return alivePanel && view2D; }
+bool MatchSubsOpen() { return matchSubsOpen > 0; }
+MatchSubsPage::~MatchSubsPage() { matchSubsOpen--; }
 void BenchPanelToggle2D() { if (alivePanel) alivePanel->Toggle2D(); } // comando de guion vista2d
 
 BenchPanel::~BenchPanel() {

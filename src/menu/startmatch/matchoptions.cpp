@@ -30,7 +30,8 @@ static const char *ballNames[11][2] = { { "Original", "Original" }, { "Clásica"
   { "Celeste", "Sky blue" }, { "Fuego", "Fire" }, { "Noche", "Night" }, { "Retro", "Retro" }, { "Playa", "Beach" }, { "Diamante", "Diamond" } };
 static const char *refereeNames[5][2] = { { "Verde", "Green" }, { "Negro", "Black" }, { "Amarillo", "Yellow" }, { "Rojo", "Red" }, { "Celeste", "Sky blue" } };
 
-void MatchLooks::Create(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float w, float h) {
+void MatchLooks::Create(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float w, float h, float previewH) {
+  float ph = previewH > 0 ? previewH : h * 1.1f;
   ball = new Gui2Choice(wm, name + "_ball", 0, 0, w, h, Tr("Pelota", "Ball"));
   for (int i = 0; i < 11; i++) ball->AddOption(Tr(ballNames[i][0], ballNames[i][1]));
   ball->SetIndex(clamp(GetConfiguration()->GetInt("match_ball", 0), 0, 10));
@@ -39,14 +40,14 @@ void MatchLooks::Create(Gui2WindowManager *wm, Gui2View *parent, const std::stri
   referee->SetIndex(clamp(GetConfiguration()->GetInt("match_referee", 0), 0, 4));
   float ar = wm->GetAspectRatio();
   for (int i = 0; i < 11; i++) { // la original no tiene vista previa
-    Gui2Image *img = new Gui2Image(wm, name + "_ballimg" + int_to_str(i), 0, 0, h * 1.1f / ar, h * 1.1f);
+    Gui2Image *img = new Gui2Image(wm, name + "_ballimg" + int_to_str(i), 0, 0, ph / ar, ph);
     if (i > 0) img->LoadImage("media/menu/balones/ball_" + int_to_str(i) + ".png");
     parent->AddView(img);
     img->Hide();
     ballImg.push_back(img);
   }
   for (int i = 0; i < 5; i++) { // la camiseta: frente y mangas, como las de los equipos
-    Gui2Image *img = new Gui2Image(wm, name + "_refimg" + int_to_str(i), 0, 0, h * 1.1f * (512.0f / 580.0f) / ar, h * 1.1f);
+    Gui2Image *img = new Gui2Image(wm, name + "_refimg" + int_to_str(i), 0, 0, ph * (512.0f / 580.0f) / ar, ph);
     img->LoadImageCropped(std::string("media/objects/players/textures/referee_kit") + (i ? "_" + int_to_str(i) : std::string()) + ".png", 0.5f, 580.0f / 1024.0f, "media/menu/ui/shirt_mask.png");
     parent->AddView(img);
     img->Hide();
@@ -61,6 +62,12 @@ void MatchLooks::Place(Gui2WindowManager *wm, float x) {
   ball->GetSize(w, h);
   for (Gui2Image *img : ballImg) img->SetPosition(x, by - h * 0.05f);
   for (Gui2Image *img : refImg) img->SetPosition(x, ry - h * 0.05f);
+  Update();
+}
+
+void MatchLooks::PlaceAt(float bx, float by, float rx, float ry) {
+  for (Gui2Image *img : ballImg) img->SetPosition(bx, by);
+  for (Gui2Image *img : refImg) img->SetPosition(rx, ry);
   Update();
 }
 
@@ -80,7 +87,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   UiStyle::Title(windowManager, this, "matchoptions_title", 8, 5, Tr("Opciones del partido", "Match options"));
   UiStyle::Hints(windowManager, this, "matchoptions_help", Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: ajustar  ·  Esc: volver", "Up / down: select  ·  Left / right: adjust  ·  Esc: back"));
 
-  UiStyle::Panel(windowManager, this, "matchoptions_matchup", 14, 15, 72, 24);
+  UiStyle::Panel(windowManager, this, "matchoptions_matchup", 8, 15, 84, 24);
   float crestW = 13, crestH = crestW * windowManager->GetAspectRatio();
   for (int side = 0; side < 2; side++) {
     DatabaseResult *team = GetDB()->Query("select name, logo_url, kit_url from teams where id = " + int_to_str(GetMenuTask()->GetTeamID(side)));
@@ -107,18 +114,35 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   }
   UiStyle::Text(windowManager, this, "matchoptions_vs", 46.6, 22, 8, "VS", UiStyle::GOLD);
 
-  // nueve filas de 3,8 + 1 de margen: 43,2; el panel termina antes de la barra de ayudas (93)
-  UiStyle::Panel(windowManager, this, "matchoptions_panel", 14, 41, 72, 49.5f);
-  Gui2Grid *grid = new Gui2Grid(windowManager, "matchoptions_grid", 22, 43.5f, 56, 44);
+  // como las condiciones del partido del FC: las opciones a la izquierda y a la derecha la foto del estadio, la pelota y el
+  // árbitro elegidos. Nueve filas de 3,8 + 1 de margen: 43,2; los paneles terminan antes de la barra de ayudas (93)
+  UiStyle::Panel(windowManager, this, "matchoptions_panel", 8, 41, 47, 49.5f);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "matchoptions_grid", 10, 43.5f, 43, 44);
+  UiStyle::Panel(windowManager, this, "matchoptions_preview", 57, 41, 35, 49.5f);
+  UiStyle::Text(windowManager, this, "matchoptions_preview_l", 59, 42.4f, 2.4f, Tr("Estadio", "Stadium"), UiStyle::GOLD);
+  float photoW = 31, photoH = photoW * (500.0f / 1024.0f) * windowManager->GetAspectRatio(); // tools/creadores: fotos de media/menu/estadios, 1024 x 500
+  for (int i = 0; i < stadiumCount; i++) {
+    std::string file = std::string("media/menu/estadios/") + stadiums[i][0] + ".jpg";
+    Gui2Image *img = new Gui2Image(windowManager, "matchoptions_stadiumimg" + int_to_str(i), 59, 45.4f, photoW, photoH);
+    if (boost::filesystem::exists(file)) img->LoadImage(file);
+    this->AddView(img);
+    img->Hide();
+    stadiumImg.push_back(img);
+  }
+  stadiumName = UiStyle::Text(windowManager, this, "matchoptions_stadium_n", 59, 46.2f + photoH, 3.6f, "");
+  stadiumInfo = UiStyle::Text(windowManager, this, "matchoptions_stadium_i", 59, 50.2f + photoH, 2.4f, "", UiStyle::MUTED);
+  ballName = UiStyle::Text(windowManager, this, "matchoptions_ball_n", 59, 84.2f, 2.4f, "", UiStyle::MUTED);
+  refName = UiStyle::Text(windowManager, this, "matchoptions_ref_n", 76, 84.2f, 2.4f, "", UiStyle::MUTED);
+  for (Gui2Caption *c : { stadiumName, stadiumInfo, ballName, refName }) c->SetMaxWidth(c == refName ? 15.0f : c == ballName ? 16.0f : photoW);
 
   // nombre en el medio y flechas a los lados; se guarda el mismo valor 0..1 que usaba la barra
   // F8 (la de siempre, la de la carrera) o F11 en la cancha grande; LoadingMatchPage lo aplica con SetMatchFormat
-  formatChoice = new Gui2Choice(windowManager, "matchoptions_choice_format", 0, 0, 56, 3.8f, Tr("Modalidad", "Format"));
+  formatChoice = new Gui2Choice(windowManager, "matchoptions_choice_format", 0, 0, 43, 3.8f, Tr("Modalidad", "Format"));
   formatChoice->AddOption(Tr("Fútbol 8", "8-a-side"));
   formatChoice->AddOption(Tr("Fútbol 11", "11-a-side"));
   formatChoice->SetIndex(GetConfiguration()->GetInt("match_format", 8) == 11 ? 1 : 0);
 
-  difficultyChoice = new Gui2Choice(windowManager, "matchoptions_choice_difficulty", 0, 0, 56, 3.8f, Tr("Dificultad", "Difficulty"));
+  difficultyChoice = new Gui2Choice(windowManager, "matchoptions_choice_difficulty", 0, 0, 43, 3.8f, Tr("Dificultad", "Difficulty"));
   const char *levels[5][2] = { { "Principiante", "Beginner" }, { "Amateur", "Amateur" }, { "Profesional", "Professional" }, { "Clase mundial", "World class" }, { "Leyenda", "Legendary" } };
   for (int i = 0; i < 5; i++) difficultyChoice->AddOption(Tr(levels[i][0], levels[i][1]));
   float difficulty = GetConfiguration()->GetReal("match_difficulty", _default_Difficulty);
@@ -126,7 +150,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   for (int i = 1; i < 5; i++) if (fabs(difficultyValues[i] - difficulty) < fabs(difficultyValues[level] - difficulty)) level = i;
   difficultyChoice->SetIndex(level);
 
-  durationChoice = new Gui2Choice(windowManager, "matchoptions_choice_duration", 0, 0, 56, 3.8f, Tr("Duración", "Duration"));
+  durationChoice = new Gui2Choice(windowManager, "matchoptions_choice_duration", 0, 0, 43, 3.8f, Tr("Duración", "Duration"));
   float minutes = 90 * (GetConfiguration()->GetReal("match_duration", _default_MatchDuration) * 0.2f + 0.05f); // match.cpp: matchDurationFactor de 90 minutos
   int nearest = 0;
   for (int i = 0; i < 6; i++) {
@@ -135,26 +159,26 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   }
   durationChoice->SetIndex(nearest);
 
-  stadiumChoice = new Gui2Choice(windowManager, "matchoptions_choice_stadium", 0, 0, 56, 3.8f, Tr("Estadio", "Stadium"));
+  stadiumChoice = new Gui2Choice(windowManager, "matchoptions_choice_stadium", 0, 0, 43, 3.8f, Tr("Estadio", "Stadium"));
   std::string stadium = GetConfiguration()->Get("match_stadium", "bombonera");
   for (int i = 0; i < stadiumCount; i++) {
     stadiumChoice->AddOption(stadiums[i][1]);
     if (stadium == stadiums[i][0]) stadiumChoice->SetIndex(i);
   }
 
-  buttonStart = new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 56, 3.8f, Tr("Empezar partido", "Start match"));
+  buttonStart = new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 43, 3.8f, Tr("Empezar partido", "Start match"));
 
   grid->AddView(formatChoice, 0, 0);
   grid->AddView(difficultyChoice, 1, 0);
   grid->AddView(durationChoice, 2, 0);
   grid->AddView(stadiumChoice, 3, 0);
-  looks.Create(windowManager, this, "matchoptions_looks", 56, 3.8f);
+  looks.Create(windowManager, this, "matchoptions_looks", 43, 3.8f, 9.0f);
   grid->AddView(looks.ball, 4, 0);
   grid->AddView(looks.referee, 5, 0);
   // equipamiento de cada lado: titular (camiseta 1) o alternativo (2), si el club lo tiene
   int row = 6;
   for (int side = 0; side < 2; side++) {
-    kitChoice[side] = new Gui2Choice(windowManager, "matchoptions_choice_kit" + int_to_str(side), 0, 0, 56, 3.8f, side == 0 ? Tr("Equip. local", "Home kit") : Tr("Equip. visita", "Away kit"));
+    kitChoice[side] = new Gui2Choice(windowManager, "matchoptions_choice_kit" + int_to_str(side), 0, 0, 43, 3.8f, side == 0 ? Tr("Equip. local", "Home kit") : Tr("Equip. visita", "Away kit"));
     kitChoice[side]->AddOption(Tr("Titular", "Home"));
     if (kitImage[side][1]) kitChoice[side]->AddOption(Tr("Alternativo", "Away"));
     kitChoice[side]->SetIndex(std::min(GetMenuTask()->GetTeamKitNum(side), kitChoice[side]->GetCount()) - 1);
@@ -165,7 +189,11 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   grid->UpdateLayout(0.5);
   this->AddView(grid);
   grid->Show();
-  looks.Place(windowManager, 79);
+  looks.PlaceAt(60, 74.6f, 76, 74.6f);
+  stadiumChoice->sig_OnChange.connect(boost::bind(&MatchOptionsPage::UpdatePreview, this));
+  formatChoice->sig_OnChange.connect(boost::bind(&MatchOptionsPage::UpdatePreview, this));
+  UpdatePreview();
+  UpdateLooks();
   looks.ball->sig_OnChange.connect(boost::bind(&MatchOptionsPage::UpdateLooks, this));
   looks.referee->sig_OnChange.connect(boost::bind(&MatchOptionsPage::UpdateLooks, this));
 
@@ -173,6 +201,20 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   buttonStart->SetFocus();
   this->Show();
   UpdateKits();
+}
+
+void MatchOptionsPage::UpdatePreview() {
+  int s = stadiumChoice->GetIndex();
+  for (int i = 0; i < (int)stadiumImg.size(); i++) if (i == s) stadiumImg[i]->Show(); else stadiumImg[i]->Hide();
+  stadiumName->SetCaption(stadiums[s][1]);
+  stadiumInfo->SetCaption(formatChoice->GetIndex() == 1 ? Tr("Fútbol 11 · cancha de 110 x 72 m", "11-a-side · 110 x 72 m pitch") : Tr("Fútbol 8 · cancha de 60 x 40 m", "8-a-side · 60 x 40 m pitch"));
+}
+
+void MatchOptionsPage::UpdateLooks() {
+  looks.Update();
+  int b = looks.ball->GetIndex(), r = looks.referee->GetIndex();
+  ballName->SetCaption(Tr("Pelota: ", "Ball: ") + Tr(ballNames[b][0], ballNames[b][1]));
+  refName->SetCaption(Tr("Árbitro: ", "Referee: ") + Tr(refereeNames[r][0], refereeNames[r][1]));
 }
 
 void MatchOptionsPage::UpdateKits() {

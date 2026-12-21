@@ -127,7 +127,7 @@ Vector3 AI_GetAdaptedFormationPosition(Match *match, Player *player, float backX
     float homogeneousYPositionBias = 0.4f; // 1.0f == don't influence player's resulting Y position (so, as if we're in 1D, with only X)
 
     // this way, players are more strictly keeping to their positions
-    float distStatic = ((microFocus - purePosition) * Vector3(1, 1.0f - homogeneousYInfluenceBias, 0)).GetLength() / 50.0f;//26.0f;//32.0f;
+    float distStatic = ((microFocus - purePosition) * Vector3(1, 1.0f - homogeneousYInfluenceBias, 0)).GetLength() / (50.0f * AIPitchScale());//26.0f;//32.0f;
     // this way, microfocus gets more direct attention from players around the action - they kinda 'forget' their base positions a bit though
     //float distDynamic = (microFocus - player->GetPosition()).GetLength() / 34.0f;
 

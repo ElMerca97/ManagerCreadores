@@ -23,8 +23,9 @@ using namespace blunted;
 struct MatchLooks {
   Gui2Choice *ball = 0, *referee = 0;
   std::vector<Gui2Image*> ballImg, refImg;
-  void Create(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float w, float h);
+  void Create(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float w, float h, float previewH = 0); // previewH 0: del alto de la fila
   void Place(Gui2WindowManager *wm, float x);
+  void PlaceAt(float bx, float by, float rx, float ry); // las vistas previas en un lugar fijo (el panel de la derecha de las opciones)
   void Update(); // muestra la vista previa elegida y guarda
 };
 
@@ -39,13 +40,16 @@ class MatchOptionsPage : public Gui2Page {
     Gui2Button *buttonStart;
 
     void UpdateKits();
-    void UpdateLooks() { looks.Update(); }
+    void UpdateLooks();
+    void UpdatePreview(); // la foto y los datos del estadio, a la derecha
 
   protected:
     Gui2Choice *formatChoice, *difficultyChoice, *durationChoice, *stadiumChoice;
     Gui2Choice *kitChoice[2] = { 0, 0 };
     MatchLooks looks;
     Gui2Image *kitImage[2][2] = { { 0, 0 }, { 0, 0 } }; // [lado][camiseta 1 o 2]
+    std::vector<Gui2Image*> stadiumImg;
+    Gui2Caption *stadiumName = 0, *stadiumInfo = 0, *ballName = 0, *refName = 0;
 
 };
 

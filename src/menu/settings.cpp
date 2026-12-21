@@ -1557,8 +1557,8 @@ std::string GraphicsPage::QualityName(int quality) {
 AudioPage::AudioPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
 
   UiStyle::Title(windowManager, this, "caption_settings_audio", 8, 5, Tr("Sonido y música", "Sound and music"));
-  UiStyle::Panel(windowManager, this, "audio_panel", 8, 14, 84, 36);
-  Gui2Grid *grid = new Gui2Grid(windowManager, "volumegrid", 11, 17, 78, 30);
+  UiStyle::Panel(windowManager, this, "audio_panel", 8, 14, 84, 22);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "volumegrid", 11, 17, 78, 17);
 
   tracks = Music::Tracks(true); // vuelve a mirar la carpeta: los temas nuevos aparecen sin reiniciar
   std::vector<Gui2View*> rows;
@@ -1569,14 +1569,14 @@ AudioPage::AudioPage(Gui2WindowManager *windowManager, const Gui2PageData &pageD
     rows.push_back(control);
   };
   auto addSlider = [&](const std::string &label, const std::string &key, float fallback) {
-    Gui2Slider *slider = new Gui2Slider(windowManager, "slider_audio_" + key, 0, 0, 40, 5, "");
+    Gui2Slider *slider = new Gui2Slider(windowManager, "slider_audio_" + key, 0, 0, 32, 3, "");
     slider->SetValue(GetConfiguration()->GetReal(key.c_str(), fallback));
     slider->sig_OnChange.connect(boost::bind(&AudioPage::OnVolume, this, _1, key));
     addRow(label, slider);
     return slider;
   };
   auto addMusic = [&](const std::string &label, Music::Context context, const std::string &key) {
-    Gui2Choice *choice = new Gui2Choice(windowManager, "choice_audio_" + key, 0, 0, 40, 3, "");
+    Gui2Choice *choice = new Gui2Choice(windowManager, "choice_audio_" + key, 0, 0, 32, 3, "");
     choice->AddOption(Tr("Apagada", "Off"));
     choice->AddOption(Tr("Aleatoria", "Shuffle"));
     std::string sel = Music::Selection(context);
@@ -1599,8 +1599,8 @@ AudioPage::AudioPage(Gui2WindowManager *windowManager, const Gui2PageData &pageD
   this->AddView(grid);
   grid->Show();
 
-  UiStyle::Text(windowManager, this, "audio_note", 11, 53, 2.4f, Tr("Izquierda / derecha cambia el tema y suena al momento. En el partido no hay música: suenan la hinchada y el relator.", "Left / right changes the track and plays it right away. Matches have no music: just the crowd and the commentator."), UiStyle::MUTED);
-  UiStyle::Text(windowManager, this, "audio_note2", 11, 57, 2.4f, Tr("Tus temas: copiá mp3, wav, wma o m4a a la carpeta media/music del juego.", "Your tracks: copy mp3, wav, wma or m4a files to the game's media/music folder."), UiStyle::GOLD);
+  UiStyle::Text(windowManager, this, "audio_note", 11, 39, 2.4f, Tr("Izquierda / derecha cambia el tema y suena al momento. En el partido no hay música: suenan la hinchada y el relator.", "Left / right changes the track and plays it right away. Matches have no music: just the crowd and the commentator."), UiStyle::MUTED);
+  UiStyle::Text(windowManager, this, "audio_note2", 11, 43, 2.4f, Tr("Tus temas: copiá mp3, wav, wma o m4a a la carpeta media/music del juego.", "Your tracks: copy mp3, wav, wma or m4a files to the game's media/music folder."), UiStyle::GOLD);
 
   sliderVolume->SetFocus();
   this->Show();

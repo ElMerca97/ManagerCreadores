@@ -289,6 +289,9 @@ extern float penaltyBoxDepth, penaltyBoxHalfH, keeperBoxDepth, keeperBoxHalfH;
 extern float penaltySpotDist, centerCircleRadius; // centerCircleRadius: también distancia en tiros libres
 // escala del estadio y de los arcos originales (modelados para 110 x 72 m y arco de 7.4 x 2.5 m)
 const float origPitchHalfW = 55.0f;
+// las distancias de la IA sin pelota estaban pensadas para la cancha de 110 m: en F8 (60 m) casi todos quedaban "cerca de la
+// jugada" y se iban a la pelota. Con esto se escalan a la cancha (F11 1, F8 0,55)
+inline float AIPitchScale() { return pitchHalfW / origPitchHalfW; }
 const float origGoalHalfWidth = 3.7f;
 const float origGoalHeight = 2.5f;
 

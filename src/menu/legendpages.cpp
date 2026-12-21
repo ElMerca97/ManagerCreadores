@@ -142,6 +142,8 @@ void LegendNewPage::Create() {
 // ---------- la leyenda ----------
 
 LegendPage::LegendPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
+  // abierta sin pasar por "Continuar" (la base del juego no tiene la tabla leyenda: cerraba el juego con un error fatal)
+  if (!Legend::IsActive() && Legend::SaveExists()) Legend::Open();
   Legend::Info info = Legend::Get();
   UiStyle::Panel(windowManager, this, "legend_bg", 3, 4, 94, 92);
   UiStyle::Title(windowManager, this, "legend_title", 6, 6, Tr("Ser Leyenda", "Become a Legend"));

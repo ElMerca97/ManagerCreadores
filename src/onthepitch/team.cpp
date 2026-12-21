@@ -14,6 +14,7 @@
 
 #include "managers/resourcemanagerpool.hpp"
 #include "../menu/matchbridge.hpp"
+#include "estadisticas.hpp"
 #include "utils/database.hpp"
 #include "SDL2/SDL_ttf.h"
 #include <boost/thread/mutex.hpp>
@@ -362,6 +363,7 @@ void Team::SetLastTouchPlayer(Player *player, e_TouchType touchType) {
   player->SetLastTouchTime_ms(match->GetActualTime_ms());
   player->SetLastTouchType(lastTouchType);
   match->SetLastTouchTeamID(GetID(), touchType);
+  Estadisticas::Toque(GetID(), player, player->GetFormationEntry().role == e_PlayerRole_GK, player->GetPosition().coords[0], player->GetPosition().coords[1]);
 }
 
 void Team::ResetSituation(const Vector3 &focusPos) {

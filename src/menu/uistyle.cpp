@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <SDL2/SDL.h>
 #include <cmath>
 
 using namespace blunted;
@@ -113,6 +114,8 @@ namespace UiStyle {
 
   Gui2View *Hints(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, const std::string &text) {
     const float barY = 93.2f, barH = 100 - barY, keyH = 3.6f, keyW = keyH * (200.0f / 64.0f) / wm->GetAspectRatio(), textH = 2.4f;
+    // con un mando enchufado, Enter y Esc se muestran como sus botones (A, B); si no, las teclas. Se mira al armar la página
+    const bool pad = SDL_NumJoysticks() > 0;
     float sx, sw;
     ScreenSpan(wm, sx, sw);
     Gui2View *bar = new Gui2View(wm, name, 0, barY, 100, barH);
@@ -143,8 +146,10 @@ namespace UiStyle {
         if (!key.empty()) label = trim(part.substr(colon + 1));
       }
       if (!key.empty()) {
-        Image(wm, bar, id + "_k", x, (barH - keyH) * 0.5f, keyW, keyH, "media/menu/ui/key_" + key + ".png");
-        x += keyW + 0.7f;
+        bool button = pad && (key == "enter" || key == "esc");
+        float w = button ? keyH / wm->GetAspectRatio() : keyW; // el botón del mando es redondo
+        Image(wm, bar, id + "_k", x, (barH - keyH) * 0.5f, w, keyH, "media/menu/ui/key_" + key + (button ? "_pad" : "") + ".png");
+        x += w + 0.7f;
       }
       Gui2Caption *c = Text(wm, bar, id, x, (barH - textH) * 0.5f, textH, label, WHITE);
       x += c->GetTextWidthPercent() + 2.6f;
@@ -158,7 +163,7 @@ namespace UiStyle {
   }
 
   void SetStars(std::vector<Gui2Image*> &stars, int overall) {
-    int halves = clamp((int)std::lround((overall - 60) / 2.5f), 1, 10); // 60 -> media estrella, 85 -> cinco
+    int halves = overall <= 0 ? 0 : clamp((int)std::lround((overall - 60) / 2.5f), 1, 10); // 60 -> media estrella, 85 -> cinco; 0 (sin equipo): ninguna
     for (int i = 0; i < (int)stars.size(); i++) stars[i]->LoadImage(halves >= 2 * (i + 1) ? "media/menu/ui/star_on.png" : halves == 2 * i + 1 ? "media/menu/ui/star_half.png" : "media/menu/ui/star_off.png");
   }
 

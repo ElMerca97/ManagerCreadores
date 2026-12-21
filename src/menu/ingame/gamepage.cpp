@@ -133,7 +133,7 @@ void GamePage::GoMatchPhasePage() {
 
   // mirando desde el banco nadie toca "empezar segundo tiempo": el partido sigue solo
   if (MatchBridge::Active() && !MatchBridge::UserControls()) return;
-  if (Career::IsActive()) { // carrera dirigida desde el banco: tampoco hay a quién esperar
+  { // carrera dirigida desde el banco o partido CPU contra CPU: tampoco hay a quién esperar
     bool controlled = false;
     for (const SideSelection &side : GetMenuTask()->GetControllerSetup()) controlled |= side.side != 0;
     if (!controlled) return;

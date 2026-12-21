@@ -350,7 +350,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
     if (CastPlayer() != match->GetDesignatedPossessionPlayer()) {
 
       float mindSet = AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role);
-      float huntDistanceThreshold = 10.0f + (1.0f - mindSet) * 10.0f; // 10 + .. * 10
+      float huntDistanceThreshold = (10.0f + (1.0f - mindSet) * 10.0f) * AIPitchScale(); // 10 + .. * 10 (en F8, 5.5 + .. * 5.5)
       huntDistanceThreshold *= 0.5f * CastPlayer()->GetFatigueFactorInv() +
                                0.5f * (1.0f - NormalizedClamp(CastPlayer()->GetAverageVelocity(10), idleVelocity, sprintVelocity));
       huntDistanceThreshold *= 0.3f + GetMatch()->GetMatchDifficulty() * 0.7f;
@@ -463,8 +463,8 @@ float ElizaController::GetLazyVelocity(float desiredVelocityFloat) {
   // don't use full overflow though
   if (adaptedDesiredVelocityFloat > sprintVelocity) adaptedDesiredVelocityFloat = sprintVelocity + (adaptedDesiredVelocityFloat - sprintVelocity) * 0.1f;
 
-  float startLazinessDistance = 20.0f * (CastPlayer()->GetFatigueFactorInv() * 0.8f + 0.2f);
-  float endLazinessDistance = 65.0f * (CastPlayer()->GetFatigueFactorInv() * 0.5f + 0.5f);
+  float startLazinessDistance = 20.0f * AIPitchScale() * (CastPlayer()->GetFatigueFactorInv() * 0.8f + 0.2f);
+  float endLazinessDistance = 65.0f * AIPitchScale() * (CastPlayer()->GetFatigueFactorInv() * 0.5f + 0.5f);
 
   Vector3 oppPos = match->GetTeam(abs(team->GetID() - 1))->GetDesignatedTeamPossessionPlayer()->GetPosition();
   float actionDistance = (player->GetPosition() - oppPos).GetLength();
@@ -969,18 +969,21 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
   const Properties &userTactics = team->GetTeamData()->GetTactics().userProperties;
   float shootZone = userTactics.GetReal("shoot_zone", 0.5f), mentality = userTactics.GetReal("mentality", 0.5f);
   bool inBox = player->GetPosition().coords[0] * -team->GetSide() > pitchHalfW - penaltyBoxDepth && std::fabs(player->GetPosition().coords[1]) < penaltyBoxHalfH;
-  float shotThreshold = 0.5f - (mentality - 0.5f) * 0.12f - (shootZone < 0.25f && !inBox ? 0.12f : 0.0f);
+  float shotThreshold = 0.5f - (mentality - 0.5f) * 0.12f - (shootZone < 0.25f && !inBox ? 0.12f : 0.0f) - (inBox ? 0.15f : 0.0f); // en el área, con el arco a tiro, se patea
   float goalDist = NormalizedClamp((Vector3(pitchHalfW * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), 0.0f, 32.0f);
   float idealShotPosFactor = 1.0f - NormalizedClamp((Vector3((pitchHalfW - 7.0f) * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), 0.0f, shootZone < 0.25f ? 24.0f : 16.0f);
   idealShotPosFactor = curve(idealShotPosFactor, 1.0f);
   if (shootZone > 0.75f && !inBox) idealShotPosFactor = 0;
   if (idealShotPosFactor > 0.1f) {
-    float odds1 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(), -3.6f, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
+    // a un palo, por dentro (antes ±3,5 m: en F8, con el arco de 3,3 m de medio ancho, eso era afuera); al medio solo si es lo único libre
+    float aimY = goalHalfWidth * 0.7f;
+    float odds1 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(), -aimY, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
     float odds2 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(),  0.0f, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
-    float odds3 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(),  3.6f, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
-    float odds = odds2; float y = 0.0f;
-    if (odds1 > odds) { odds = odds1; y = -3.5f; }
-    if (odds3 > odds) { odds = odds3; y =  3.5f; }
+    float odds3 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(),  aimY, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
+    float odds = odds1; float y = -aimY;
+    if (odds3 > odds || (odds3 == odds && random(0.0f, 1.0f) < 0.5f)) { odds = odds3; y = aimY; }
+    if (odds2 > odds + 0.15f) { odds = odds2; y = 0.0f; }
+    odds = std::max(odds, odds2);
 
     odds = std::pow(odds, 0.5f);
     if (Verbose()) printf("ODDS: %f\n", odds);

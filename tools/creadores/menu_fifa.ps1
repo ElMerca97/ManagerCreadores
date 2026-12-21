@@ -106,7 +106,8 @@ $c = New-Canvas 4 4; $c[1].Clear((C 255 255 255 120)); Save $c[0] $c[1] 'ui\line
 VGrad 'ui\header.png' 128 (C 0 10 8 215) (C 0 18 15 150)
 VGrad 'ui\footer.png' 64 (C 0 12 10 120) (C 0 8 6 215)
 
-# ---------- teclas de la barra de ayudas: teclado y mando juntos ----------
+# ---------- teclas de la barra de ayudas: las de teclado (key_*.png) y las del mando (key_*_pad.png, solo el botón de
+# color); UiStyle::Hints usa las del mando cuando hay uno conectado ----------
 function Key($rel, $label, $pad, $padColor, $arrows) {
   $kw = 200; $kh = 64
   $c = New-Canvas $kw $kh; $g = $c[1]
@@ -119,14 +120,22 @@ function Key($rel, $label, $pad, $padColor, $arrows) {
     $mid = $kh / 2
     foreach ($tri in $arrows) { $g.FillPolygon($white, [System.Drawing.PointF[]]($tri | ForEach-Object { New-Object System.Drawing.PointF ([float]$_[0]), ([float]($_[1] + $mid)) })) }
   } else {
-    $g.DrawString($label, (Font 30), $white, (New-Object System.Drawing.RectangleF 0, 2, ($kw - 70), $kh), $sf)
-    $g.FillEllipse((New-Object System.Drawing.SolidBrush $padColor), ($kw - 62), 10, 44, 44)
-    $g.DrawString($pad, (Font 28), $white, (New-Object System.Drawing.RectangleF ($kw - 62), 11, 44, 44), $sf)
+    $g.DrawString($label, (Font 30), $white, (New-Object System.Drawing.RectangleF 0, 2, $kw, $kh), $sf)
   }
   Save $c[0] $g $rel
 }
-Key 'ui\key_enter.png' 'ENTER' 'A' (C 60 170 70) $null
-Key 'ui\key_esc.png' 'ESC' 'B' (C 200 55 50) $null
+Key 'ui\key_enter.png' 'ENTER' '' $null $null
+Key 'ui\key_esc.png' 'ESC' '' $null $null
+function PadKey($rel, $pad, $padColor) {
+  $c = New-Canvas 64 64; $g = $c[1]
+  $g.FillEllipse((New-Object System.Drawing.SolidBrush $padColor), 4, 4, 56, 56)
+  $g.DrawEllipse((New-Object System.Drawing.Pen (C 255 255 255 150), 3), 4, 4, 56, 56)
+  $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+  $g.DrawString($pad, (Font 32), (New-Object System.Drawing.SolidBrush (C 245 248 246)), (New-Object System.Drawing.RectangleF 0, 3, 64, 64), $sf)
+  Save $c[0] $g $rel
+}
+PadKey 'ui\key_enter_pad.png' 'A' (C 60 170 70)
+PadKey 'ui\key_esc_pad.png' 'B' (C 200 55 50)
 Key 'ui\key_lr.png' '' '' $null @(@(@(46, 0), @(78, -18), @(78, 18)), @(@(154, 0), @(122, -18), @(122, 18)))
 Key 'ui\key_dir.png' '' '' $null @(@(@(100, -22), @(90, -10), @(110, -10)), @(@(100, 22), @(90, 10), @(110, 10)), @(@(78, 0), @(90, -10), @(90, 10)), @(@(122, 0), @(110, -10), @(110, 10)))
 Key 'ui\key_ud.png' '' '' $null @(@(@(70, -16), @(52, 14), @(88, 14)), @(@(130, 16), @(112, -14), @(148, -14)))
