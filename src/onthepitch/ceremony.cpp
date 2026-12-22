@@ -47,7 +47,7 @@ namespace Ceremony {
     int winner = 0;
     Player *captain = 0;
     std::vector<Player*> winners;   // el capitán primero
-    Gui2View *banner = 0;
+    Gui2View *banners[2] = { 0, 0 }; // uno por equipo: se arman al crear el partido (hilo del menú), en juego solo se muestran
     boost::intrusive_ptr<Geometry> cup;
 
     float Ease(float u) { u = clamp(u, 0.0f, 1.0f); return u * u * (3 - 2 * u); }
@@ -125,27 +125,27 @@ namespace Ceremony {
     }
 
     // arriba al medio: escudo, "¡CAMPEÓN!" y el nombre de la copa
-    void CreateBanner() {
+    // armarlo en pleno partido (hilo del juego) cambiaba el árbol de la interfaz mientras el menú lo recorría: cierre
+    Gui2View *CreateBanner(int t) {
       Gui2WindowManager *wm = GetMenuTask()->GetWindowManager();
-      Team *team = match->GetTeam(winner);
-      banner = new Gui2View(wm, "ceremony_banner", 0, 0, 100, 100);
-      UiStyle::Panel(wm, banner, "ceremony_bg", 26, 4, 48, 13);
-      Gui2Image *crest = new Gui2Image(wm, "ceremony_crest", 27.5f, 5.2f, 10.6f * 9 / 16, 10.6f);
+      Team *team = match->GetTeam(t);
+      std::string id = "ceremony" + int_to_str(t);
+      Gui2View *banner = new Gui2View(wm, id + "_banner", 0, 0, 100, 100);
+      UiStyle::Panel(wm, banner, id + "_bg", 26, 4, 48, 13);
+      Gui2Image *crest = new Gui2Image(wm, id + "_crest", 27.5f, 5.2f, 10.6f * 9 / 16, 10.6f);
       crest->LoadImage(team->GetTeamData()->GetLogoUrl());
       banner->AddView(crest);
       crest->Show();
       std::string cupName = Torneo::IsActive() ? Torneo::CupName(Torneo::GetSetup().cup) : "";
-      UiStyle::Text(wm, banner, "ceremony_t", 35.0f, 5.4f, 2.6f, Tr("¡CAMPEÓN DE LA ", "CHAMPIONS OF THE ") + cupName + "!", GOLD);
-      UiStyle::Text(wm, banner, "ceremony_n", 35.0f, 9.2f, 5.0f, team->GetTeamData()->GetName());
+      UiStyle::Text(wm, banner, id + "_t", 35.0f, 5.4f, 2.6f, Tr("¡CAMPEÓN DE LA ", "CHAMPIONS OF THE ") + cupName + "!", GOLD);
+      UiStyle::Text(wm, banner, id + "_n", 35.0f, 9.2f, 5.0f, team->GetTeamData()->GetName());
       wm->GetRoot()->AddView(banner);
-      banner->Show();
+      banner->Hide();
+      return banner;
     }
 
-    void ClearBanner() {
-      if (!banner) return;
-      banner->Exit();
-      delete banner;
-      banner = 0;
+    void ClearBanners() {
+      for (Gui2View *&banner : banners) if (banner) { banner->Exit(); delete banner; banner = 0; }
     }
 
     void Begin() {
@@ -165,7 +165,7 @@ namespace Ceremony {
       Log(e_Notice, "Ceremony", "Begin", "campeón: equipo " + int_to_str(winner) + ", " + int_to_str(winners.size()) + " jugadores");
       CreateCup();
       CreateConfetti();
-      CreateBanner();
+      if (banners[winner]) banners[winner]->Show();
       Log(e_Notice, "Ceremony", "Begin", "copa, papelitos y cartel listos");
     }
 
@@ -175,7 +175,7 @@ namespace Ceremony {
       done = true;
       ClearConfetti();
       ClearCup();
-      ClearBanner();
+      for (Gui2View *banner : banners) if (banner) banner->Hide();
       winners.clear();
       captain = 0;
     }
@@ -254,14 +254,15 @@ namespace Ceremony {
     match = m;
     active = done = false;
     pieces.clear();
-    banner = 0;
     winners.clear();
+    if (Torneo::PendingFinal()) for (int t = 0; t < 2; t++) banners[t] = CreateBanner(t);
     captain = 0;
   }
 
   void Stop(Match *m) {
     if (m != match) return;
     if (active) Finish();
+    ClearBanners();
     active = done = false;
     match = 0;
   }
