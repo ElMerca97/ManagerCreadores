@@ -10,6 +10,7 @@
 #include <cctype>
 #include <SDL2/SDL.h>
 #include <cmath>
+#include <boost/filesystem.hpp>
 
 using namespace blunted;
 
@@ -93,6 +94,40 @@ namespace UiStyle {
     parent->AddView(caption);
     caption->Show();
     return caption;
+  }
+
+  Gui2Caption *Centered(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float cx, float y, float h, const std::string &text, float maxW, const Vector3 &color) {
+    Gui2Caption *c = Text(wm, parent, name, 0, y, h, text, color);
+    float tw = c->GetTextWidthPercent();
+    if (tw > maxW) { c->SetSize(1, h * maxW / tw); c->Redraw(); tw = c->GetTextWidthPercent(); }
+    c->SetPosition(cx - tw * 0.5f, y);
+    return c;
+  }
+
+  Gui2Button *Tile(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &label) {
+    Gui2Button *tile = new Gui2Button(wm, name, x, y, w, h, "");
+    parent->AddView(tile);
+    tile->Show();
+    if (!label.empty()) Text(wm, tile, name + "_label", 1.2f, 1.1f, 2.0f, label, GOLD)->SetMaxWidth(w - 2.4f);
+    return tile;
+  }
+
+  Gui2Caption *TileAction(Gui2WindowManager *wm, Gui2Button *tile, const std::string &text, float h) {
+    float w, th;
+    tile->GetSize(w, th);
+    Gui2Caption *c = Text(wm, tile, tile->GetName() + "_action", 1.2f, th - h - 1.4f, h, text, WHITE);
+    float tw = c->GetTextWidthPercent();
+    if (tw > w - 2.4f) { c->SetSize(1, h * (w - 2.4f) / tw); c->Redraw(); c->SetPosition(1.2f, th - h - 1.4f); }
+    return c;
+  }
+
+  Gui2Image *CrestImage(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float cx, float y, float h, const std::string &file) {
+    float w = h / wm->GetAspectRatio();
+    Gui2Image *img = new Gui2Image(wm, name, cx - w * 0.5f, y, w, h);
+    parent->AddView(img);
+    if (!file.empty() && boost::filesystem::exists(file)) img->LoadLogo(file, 1.0f);
+    img->Show();
+    return img;
   }
 
   void Header(Gui2WindowManager *wm, Gui2View *parent, const std::string &name, float bandH, bool logo) {

@@ -67,8 +67,14 @@ namespace blunted {
     alGenBuffers(1, &buffer_id);
     alBufferData(buffer_id, format, wavData->data, wavData->size, wavData->frequency);
 
-    ALuint source_id;
+    ALuint source_id = 0;
+    alGetError();
     alGenSources(1, &source_id);
+    if (alGetError() != AL_NO_ERROR) { // sin canales libres (OpenAL Soft trae 256): este sonido queda mudo en vez de pisar el canal de otro
+      alDeleteBuffers(1, &buffer_id);
+      Log(e_Warning, "OpenALRenderer", "CreateAudioSoundBuffer", "sin canales de sonido libres (" + int_to_str((int)bufferSourceMapping.size()) + " en uso)");
+      return -1;
+    }
     bufferSourceMapping.insert(std::pair<ALuint, ALuint>(buffer_id, source_id));
 
     alSourcei(source_id, AL_BUFFER,  buffer_id);
@@ -103,7 +109,8 @@ namespace blunted {
   }
 
   void OpenALRenderer::PlayAudioSoundBuffer(int audioSoundBufferID) {
-    alSourcePlay(bufferSourceMapping.find(audioSoundBufferID)->second);
+    std::map<ALuint, ALuint>::iterator iter = bufferSourceMapping.find(audioSoundBufferID);
+    if (iter != bufferSourceMapping.end()) alSourcePlay(iter->second);
   }
 
   void OpenALRenderer::SetListenerParameters(const Vector3 &position, const Vector3 &velocity, const Quaternion &orientation) {
@@ -120,7 +127,9 @@ namespace blunted {
   }
 
   void OpenALRenderer::SetSourceParameter(int audioSoundBufferID, e_AudioRenderer_SourceParameter parameter, float value) {
-    ALuint sourceID = bufferSourceMapping.find(audioSoundBufferID)->second;
+    std::map<ALuint, ALuint>::iterator iter = bufferSourceMapping.find(audioSoundBufferID);
+    if (iter == bufferSourceMapping.end()) return; // un sonido que no consiguió canal
+    ALuint sourceID = iter->second;
     switch (parameter) {
       case e_AudioRenderer_SourceParameter_Loop:
 //        printf("LOOP: %i\n", int(round(value)));

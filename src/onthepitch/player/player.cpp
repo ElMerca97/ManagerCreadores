@@ -17,6 +17,8 @@
 
 #include "player.hpp"
 
+#include <chrono>
+
 #include <cmath>
 
 #include "../match.hpp"
@@ -214,13 +216,23 @@ void Player::UpdatePossessionStats(bool onInterval) {
 
       if (timeNeeded <= ms) {
 
-        // refinement round!
+        // refinement round! antes recorría de a 10 ms desde el paso grueso anterior (hasta 50 pruebas, cada una con
+        // su simulación de 70 pasos, para los 22 jugadores en cada paso): ahora busca el borde a la mitad, ~6 pruebas
         if (!refine) {
 
-          ms = previous_ms;
-          timeStep_ms = 10;
-          refine = true;
-          //if (GetDebug()) printf("refining..\n");
+          unsigned int lo = previous_ms, hi = ms;
+          while (hi - lo > 10) {
+            unsigned int mid = lo + ((hi - lo) / 20) * 10;
+            bool reach = false;
+            if (match->GetBall()->Predict(mid).coords[2] < 1.5f) {
+              TimeNeeded r = AI_GetTimeNeededForDistance_ms(GetPosition(), GetMovement(), match->GetBall()->Predict(mid).Get2D(), GetMaxVelocity(), precise, mid, false);
+              if (r.optimistic_ms <= mid && mid < timeNeededToGetToBall_optimistic_ms) timeNeededToGetToBall_optimistic_ms = mid;
+              reach = r.usual_ms <= mid;
+            }
+            if (reach) hi = mid; else lo = mid;
+          }
+          timeNeededToGetToBall_ms = hi;
+          break;
 
         // found!
         } else {
@@ -300,6 +312,13 @@ float Player::GetClosestOpponentDistance() const {
   return opp->GetPosition().GetDistance(GetPosition());
 }
 
+// CREADORES_PERF=1: IA, situación táctica y cuerpo de todos los jugadores, sumados por paso (los muestra match.cpp)
+double creadoresPerfPlayer[5] = { 0, 0, 0, 0, 0 };
+namespace {
+  bool playerPerfOn = getenv("CREADORES_PERF") != 0;
+  double PlayerPerfNow() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+}
+
 void Player::Process() {
 
   //if (GetDebug()) SetGreenDebugPilon(GetPosition() + GetMovement());
@@ -308,7 +327,9 @@ void Player::Process() {
 
     desiredTimeToBall_ms = std::max(desiredTimeToBall_ms - 10, 0);
 
+    double perfT = playerPerfOn ? PlayerPerfNow() : 0;
     if (externalController) externalController->Process(); else CastController()->Process();
+    if (playerPerfOn) { double n = PlayerPerfNow(); creadoresPerfPlayer[0] += n - perfT; perfT = n; }
 
     if (match->IsInPlay()) {
       if (match->GetActualTime_ms() % 1000 == 0) {
@@ -320,10 +341,12 @@ void Player::Process() {
         _CalculateTacticalSituation();
       }
     }
+    if (playerPerfOn) { double n = PlayerPerfNow(); creadoresPerfPlayer[1] += n - perfT; perfT = n; }
 
     Vector3 posBefore = CastHumanoid()->GetPosition();
 
     CastHumanoid()->Process();
+    if (playerPerfOn) creadoresPerfPlayer[2] += PlayerPerfNow() - perfT;
 
     Vector3 posAfter = CastHumanoid()->GetPosition();
 

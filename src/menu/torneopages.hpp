@@ -91,6 +91,7 @@ class TorneoPage : public Gui2Page {
     virtual void ProcessWindowingEvent(WindowingEvent *event);
   protected:
     MatchLooks looks; // pelota y árbitro, cuando hay un partido para jugar o ver
+    std::vector<Gui2Button*> nav; // los mosaicos
 };
 
 class TorneoTablePage : public Gui2Page {

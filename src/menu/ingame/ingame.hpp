@@ -26,7 +26,6 @@ class IngamePage : public Gui2Page {
 
     void Resume(); // como Esc: vuelve al partido
     void GoGamePlan();
-    void GoSubstitutions();
     void GoControllerSelect();
     void GoCameraSettings();
     void GoSystemSettings();

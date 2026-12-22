@@ -13,6 +13,17 @@
 
 #include "graphics_system.hpp"
 
+#include <chrono>
+
+// CREADORES_PERF=1: cuánto tarda cada fase del dibujado (junto al FPS en el log)
+namespace {
+  struct GfxPerf { double ms[3] = { 0, 0, 0 }; int n = 0; };
+  GfxPerf gfxPerf;
+  bool GfxPerfOn() { static bool on = getenv("CREADORES_PERF") != 0; return on; }
+  double GfxNow() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+  struct GfxTimer { int part; double s; GfxTimer(int p) : part(p), s(GfxPerfOn() ? GfxNow() : 0) {} ~GfxTimer() { if (GfxPerfOn()) gfxPerf.ms[part] += GfxNow() - s; } };
+}
+
 #include "scene/objects/geometry.hpp"
 #include "scene/objects/skybox.hpp"
 #include "scene/objects/light.hpp"
@@ -88,6 +99,7 @@ namespace blunted {
 
 
   void GraphicsTask::GetPhase() {
+    GfxTimer perfTimer(0);
     boost::mutex::scoped_lock getPhaseLock(graphicsSystem->getPhaseMutex);
 
     TaskManager *taskManager = TaskManager::GetInstancePtr();
@@ -137,6 +149,7 @@ namespace blunted {
   }
 
   void GraphicsTask::ProcessPhase() {
+    GfxTimer perfTimer(1);
 
     TaskManager *taskManager = TaskManager::GetInstancePtr();
     Renderer3D *renderer3D = graphicsSystem->GetRenderer3D();
@@ -163,6 +176,11 @@ namespace blunted {
   }
 
   void GraphicsTask::PutPhase() {
+    GfxTimer perfTimer(2);
+    if (GfxPerfOn() && ++gfxPerf.n >= 300) {
+      Log(e_Notice, "GraphicsTask", "perf", "juntar visibles " + real_to_str(gfxPerf.ms[0] / gfxPerf.n) + " ms, dibujar " + real_to_str(gfxPerf.ms[1] / gfxPerf.n) + " ms, esperar el cambio de cuadro " + real_to_str(gfxPerf.ms[2] / gfxPerf.n) + " ms");
+      gfxPerf = GfxPerf();
+    }
     TaskManager *taskManager = TaskManager::GetInstancePtr();
     Renderer3D *renderer3D = graphicsSystem->GetRenderer3D();
 

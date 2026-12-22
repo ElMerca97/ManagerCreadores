@@ -10,6 +10,7 @@
 
 #include "../pagefactory.hpp"
 #include "../uistyle.hpp"
+#include "../career.hpp"
 #include "utils/database.hpp"
 #include "base/math/bluntmath.hpp"
 
@@ -23,7 +24,8 @@ static const int durationMinutes[6] = { 5, 8, 10, 12, 15, 20 };
 // estadios: carpeta en media/objects/stadiums (match.cpp la carga) y nombre en el menú. El Faro es de Maldonado
 // Creadores; La Estación y La Torre no son de nadie (cada hinchada tiene su fondo: onthepitch/hinchada.cpp)
 // "test": el estadio original del juego, hecho para F11 (en F8 se achica); los otros en F11 se agrandan (match.cpp)
-static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La Estación" }, { "torre", "La Torre" }, { "test", "Estadio Mundial" } };
+static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La Estación" }, { "torre", "La Torre" }, { "centenario", "Estadio Centenario" },
+  { "campeonsiglo", "Campeón del Siglo" }, { "parquecentral", "Gran Parque Central" }, { "test", "Estadio Mundial" } };
 static const int stadiumCount = sizeof(stadiums) / sizeof(stadiums[0]);
 
 static const char *ballNames[11][2] = { { "Original", "Original" }, { "Clásica", "Classic" }, { "Invierno", "Winter" }, { "Hélice", "Helix" }, { "Creadores", "Creadores" },
@@ -83,7 +85,20 @@ void MatchLooks::Update() {
 }
 
 // como la previa del FIFA: los dos escudos arriba y las opciones con su valor en palabras
+static bool pendingFixed = false;
+static std::function<void()> pendingCancel;
+
+void OpenMatchOptions(Gui2Page *from, std::function<void()> cancel) {
+  pendingFixed = true;
+  pendingCancel = cancel;
+  from->CreatePage(e_PageID_MatchOptions); // borra from: va al final
+}
+
 MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
+  fixed = pendingFixed;
+  cancel = pendingCancel;
+  pendingFixed = false;
+  pendingCancel = nullptr;
   UiStyle::Title(windowManager, this, "matchoptions_title", 8, 5, Tr("Opciones del partido", "Match options"));
   UiStyle::Hints(windowManager, this, "matchoptions_help", Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: ajustar  ·  Esc: volver", "Up / down: select  ·  Left / right: adjust  ·  Esc: back"));
 
@@ -140,7 +155,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   formatChoice = new Gui2Choice(windowManager, "matchoptions_choice_format", 0, 0, 43, 3.8f, Tr("Modalidad", "Format"));
   formatChoice->AddOption(Tr("Fútbol 8", "8-a-side"));
   formatChoice->AddOption(Tr("Fútbol 11", "11-a-side"));
-  formatChoice->SetIndex(GetConfiguration()->GetInt("match_format", 8) == 11 ? 1 : 0);
+  formatChoice->SetIndex(fixed ? (nextMatchF11 ? 1 : 0) : GetConfiguration()->GetInt("match_format", 8) == 11 ? 1 : 0);
 
   difficultyChoice = new Gui2Choice(windowManager, "matchoptions_choice_difficulty", 0, 0, 43, 3.8f, Tr("Dificultad", "Difficulty"));
   const char *levels[5][2] = { { "Principiante", "Beginner" }, { "Amateur", "Amateur" }, { "Profesional", "Professional" }, { "Clase mundial", "World class" }, { "Leyenda", "Legendary" } };
@@ -165,18 +180,23 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
     stadiumChoice->AddOption(stadiums[i][1]);
     if (stadium == stadiums[i][0]) stadiumChoice->SetIndex(i);
   }
+  // la carrera juega en la cancha del club de local (o en la del rival): se muestra, no se elige
+  if (fixed) fixedStadium = Career::MatchStadium();
+  bool careerStadium = !fixedStadium.empty();
+  if (careerStadium) for (int i = 0; i < stadiumCount; i++) if (Career::MatchStadium() == stadiums[i][0]) stadiumChoice->SetIndex(i);
 
   buttonStart = new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 43, 3.8f, Tr("Empezar partido", "Start match"));
 
-  grid->AddView(formatChoice, 0, 0);
-  grid->AddView(difficultyChoice, 1, 0);
-  grid->AddView(durationChoice, 2, 0);
-  grid->AddView(stadiumChoice, 3, 0);
+  // lo que decide el modo (la modalidad; en la carrera, el estadio) queda fuera de la lista, pero se ve a la derecha
+  int row = 0;
+  for (Gui2Choice *c : { formatChoice, difficultyChoice, durationChoice, stadiumChoice }) {
+    if ((c == formatChoice && fixed) || (c == stadiumChoice && careerStadium)) { this->AddView(c); c->Hide(); continue; }
+    grid->AddView(c, row++, 0);
+  }
   looks.Create(windowManager, this, "matchoptions_looks", 43, 3.8f, 9.0f);
-  grid->AddView(looks.ball, 4, 0);
-  grid->AddView(looks.referee, 5, 0);
+  grid->AddView(looks.ball, row++, 0);
+  grid->AddView(looks.referee, row++, 0);
   // equipamiento de cada lado: titular (camiseta 1) o alternativo (2), si el club lo tiene
-  int row = 6;
   for (int side = 0; side < 2; side++) {
     kitChoice[side] = new Gui2Choice(windowManager, "matchoptions_choice_kit" + int_to_str(side), 0, 0, 43, 3.8f, side == 0 ? Tr("Equip. local", "Home kit") : Tr("Equip. visita", "Away kit"));
     kitChoice[side]->AddOption(Tr("Titular", "Home"));
@@ -205,8 +225,9 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
 
 void MatchOptionsPage::UpdatePreview() {
   int s = stadiumChoice->GetIndex();
-  for (int i = 0; i < (int)stadiumImg.size(); i++) if (i == s) stadiumImg[i]->Show(); else stadiumImg[i]->Hide();
-  stadiumName->SetCaption(stadiums[s][1]);
+  bool known = fixedStadium.empty() || fixedStadium == stadiums[s][0]; // la cancha del barrio de la carrera no tiene foto
+  for (int i = 0; i < (int)stadiumImg.size(); i++) if (i == s && known) stadiumImg[i]->Show(); else stadiumImg[i]->Hide();
+  stadiumName->SetCaption(known ? stadiums[s][1] : Tr("La cancha del club", "Club ground"));
   stadiumInfo->SetCaption(formatChoice->GetIndex() == 1 ? Tr("Fútbol 11 · cancha de 110 x 72 m", "11-a-side · 110 x 72 m pitch") : Tr("Fútbol 8 · cancha de 60 x 40 m", "8-a-side · 60 x 40 m pitch"));
 }
 
@@ -227,17 +248,25 @@ void MatchOptionsPage::UpdateKits() {
 MatchOptionsPage::~MatchOptionsPage() {
 }
 
+void MatchOptionsPage::ProcessWindowingEvent(WindowingEvent *event) {
+  if (event->IsEscape() && cancel) cancel(); // volver al modo sin dejar el partido pendiente
+  Gui2Page::ProcessWindowingEvent(event);
+}
+
 void MatchOptionsPage::GoLoadingMatchPage() {
 
   GetConfiguration()->Set("match_difficulty", (real)difficultyValues[difficultyChoice->GetIndex()]);
   GetConfiguration()->Set("match_duration", (real)((durationMinutes[durationChoice->GetIndex()] / 90.0f - 0.05f) / 0.2f));
-  GetConfiguration()->Set("match_stadium", std::string(stadiums[stadiumChoice->GetIndex()][0]));
-  GetConfiguration()->Set("match_format", formatChoice->GetIndex() == 1 ? 11 : 8);
-  nextMatchF11 = formatChoice->GetIndex() == 1;
+  if (fixedStadium.empty()) GetConfiguration()->Set("match_stadium", std::string(stadiums[stadiumChoice->GetIndex()][0]));
+  if (!fixed) {
+    GetConfiguration()->Set("match_format", formatChoice->GetIndex() == 1 ? 11 : 8);
+    nextMatchF11 = formatChoice->GetIndex() == 1;
+  }
   GetConfiguration()->SaveFile(GetConfigFilename());
   for (int side = 0; side < 2; side++) GetMenuTask()->SetTeamKitNum(side, kitChoice[side]->GetIndex() + 1);
 
   this->Exit();
+  if (fixed) windowManager->GetPagePath()->Clear(); // como antes en los modos: después del partido se vuelve a su pantalla, no acá
 
   Properties properties;
   windowManager->GetPageFactory()->CreatePage((int)e_PageID_LoadingMatch, properties, 0);

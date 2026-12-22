@@ -9,6 +9,8 @@
 #include "framework/scheduler.hpp"
 #include "managers/taskmanager.hpp"
 #include "managers/resourcemanagerpool.hpp"
+#include "scene/resources/soundbuffer.hpp"
+#include "systems/audio/resources/audio_soundbuffer.hpp"
 
 #include "blunted.hpp"
 #include "lang.hpp"
@@ -81,6 +83,10 @@ void GameTask::Action(e_GameTaskMessage message) {
         GetGraphicsSystem()->getPhaseMutex.lock();
         MatchData *matchData = GetMenuTask()->GetMatchData();
         assert(matchData);
+        // los sonidos del partido anterior (nombres del relator de otros equipos) liberan su canal: OpenAL tiene 256 y
+        // en una liga, partido tras partido, se acababan y el partido quedaba mudo
+        ResourceManagerPool::GetInstance().GetManager<AudioSoundBuffer>(e_ResourceType_AudioSoundBuffer)->RemoveUnused();
+        ResourceManagerPool::GetInstance().GetManager<SoundBuffer>(e_ResourceType_SoundBuffer)->RemoveUnused();
         Match *tmpMatch = new Match(matchData, GetControllers());
 
         matchLifetimeMutex.lock();

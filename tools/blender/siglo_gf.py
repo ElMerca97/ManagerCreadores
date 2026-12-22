@@ -94,7 +94,8 @@ CROWD_SIDE = [mat("publico_" + k, HINCHADA + "/publico_%s.png" % k, "media/textu
 SIGN = mat("letrero", REL + "/letrero.png", selfillum=0.15)
 FACADE = mat("fachada", REL + "/fachada.png")
 WORDS = {n: mat(n, REL + "/%s.png" % n) for n in ("letras_estacion", "letras_creadores")}
-MATS = [GREEN, BLACK, WHITE, CONCRETE, DARK, GLASS, LAMP, CROWD, AD, TRACK, PAVED, FIELD, ROAD, ROOF, TREE, TRUNK, TILE,
+EXT = mat("exterior", REL + "/exterior.png")   # tools/blender/texturas_uruguay.ps1
+MATS = [GREEN, BLACK, WHITE, CONCRETE, DARK, EXT, GLASS, LAMP, CROWD, AD, TRACK, PAVED, FIELD, ROAD, ROOF, TREE, TRUNK, TILE,
         METAL, *TRAPOS, *TEAM.values(), *CROWD_SIDE, SIGN, FACADE, *WORDS.values()]
 SEATS = [mat("butaca_" + n, solid("butaca_" + n, c, "seat"), shine=0.25, strength=0.15) for n, c in (("bordo", "7a2230"), ("gris", "4a4f57"))]
 MATS += SEATS
@@ -189,7 +190,7 @@ def tier_profile(start, height, rows, depth, rise, bottom=None, front=CONCRETE):
         pts.append((d, h, m))
         h += rise
     pts.append((d, h, DARK))
-    pts.append((d + 0.4, h + 1.8, DARK))
+    pts.append((d + 0.4, h + 1.8, EXT))    # fachada de afuera (pilares y aberturas)
     pts.append((d + 0.4, bottom, DARK))
     return pts
 

@@ -56,9 +56,8 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
 
   Gui2Button *buttonResume = new Gui2Button(windowManager, "button_resume", 0, 0, 32, 4.2, Tr("Reanudar partido", "Resume match"));
   buttonResume->sig_OnClick.connect(boost::bind(&IngamePage::Resume, this));
-  Gui2Button *buttonGamePlan = new Gui2Button(windowManager, "button_gameplan", 0, 0, 32, 4.2, Tr("Formación y tácticas", "Formation and tactics"));
-  Gui2Button *buttonSubs = new Gui2Button(windowManager, "button_subs", 0, 0, 32, 4.2, Tr("Cambios", "Substitutions"));
-  buttonSubs->sig_OnClick.connect(boost::bind(&IngamePage::GoSubstitutions, this));
+  // un solo botón para la táctica, la formación y los cambios (dos pestañas adentro); en todos los modos, también en Ser Leyenda
+  Gui2Button *buttonGamePlan = new Gui2Button(windowManager, "button_gameplan", 0, 0, 32, 4.2, Tr("Táctica y cambios", "Tactics and subs"));
   Gui2Button *buttonCameraSettings = new Gui2Button(windowManager, "button_camerasettings", 0, 0, 32, 4.2, Tr("Cámara", "Camera settings"));
   Gui2Button *buttonSystemSettings = new Gui2Button(windowManager, "button_systemsettings", 0, 0, 32, 4.2, Tr("Ajustes", "Settings"));
   Gui2Button *buttonReplay = new Gui2Button(windowManager, "button_replay", 0, 0, 32, 4.2, Tr("Repetición", "Replay"));
@@ -74,11 +73,9 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   Gui2Grid *grid = new Gui2Grid(windowManager, "grid", 34, 28, 32, 60);
 
   // sin "Opciones visuales" (cambiar la camiseta en pleno partido): la equipación se elige antes, en Opciones del partido
-  // Ser Leyenda: sos un jugador, no el DT (sin cambios ni tácticas) y el control no pasa a otro lado ni a la CPU
+  // Ser Leyenda: el control no pasa a otro lado ni a la CPU
   bool legend = Legend::MatchPending();
-  std::vector<Gui2Button*> order = { buttonResume };
-  if (legend) { buttonGamePlan->Hide(); buttonSubs->Hide(); }
-  else { order.push_back(buttonGamePlan); order.push_back(buttonSubs); }
+  std::vector<Gui2Button*> order = { buttonResume, buttonGamePlan };
   order.push_back(buttonReplay);
   order.push_back(buttonCameraSettings);
   if (!legend) {
@@ -115,11 +112,6 @@ void IngamePage::GoGamePlan() {
   CreatePage(e_PageID_MatchTactics, properties); // la vista simple de Final; la de GF (deslizadores) queda sin usar
 }
 
-void IngamePage::GoSubstitutions() {
-  Properties properties;
-  properties.Set("teamID", teamID);
-  CreatePage(e_PageID_MatchSubs, properties);
-}
 
 void IngamePage::GoControllerSelect() {
   Properties properties;
@@ -156,22 +148,22 @@ void IngamePage::ProcessWindowingEvent(WindowingEvent *event) {
 
 PreQuitPage::PreQuitPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   Gui2Root *root = windowManager->GetRoot();
-  Gui2Image *bg = new Gui2Image(windowManager, "image_prequit_bg", 30, 42.5, 40, 15);
-  bg->LoadImage("media/menu/backgrounds/black.png");
-  this->AddView(bg);
-  bg->Show();
-
-  Gui2Caption *restartCaption = new Gui2Caption(windowManager, "caption_prequit_info", 0, 0, 100, 3, Tr("¿seguro que quieres abandonar el partido?", "are you sure you want to forfeit?"));
-  Gui2Button *okButton = new Gui2Button(windowManager, "button_prequit_ok", 10, 0, 30, 3, Tr("Sí, abandonar", "OK, forfeit"));
-  Gui2Button *cancelButton = new Gui2Button(windowManager, "button_prequit_cancel", 10, 0, 30, 3, Tr("Seguir jugando", "Continue match"));
+  // como la pausa: panel, título dorado centrado y la pregunta debajo
+  float sx, sw;
+  UiStyle::ScreenSpan(windowManager, sx, sw);
+  UiStyle::Image(windowManager, this, "prequit_dim", sx, 0, sw, 100, "media/menu/ui/dim.png"); // el partido atenuado detrás, como en la pausa
+  UiStyle::Panel(windowManager, this, "prequit_panel", 31, 33, 38, 32);
+  UiStyle::Centered(windowManager, this, "prequit_title", 50, 36, 5, Tr("Abandonar partido", "Forfeit match"), 34, UiStyle::GOLD);
+  UiStyle::Centered(windowManager, this, "caption_prequit_info", 50, 42.5f, 2.4f, Tr("¿Seguro que querés abandonar el partido?", "Are you sure you want to forfeit?"), 34, UiStyle::MUTED);
+  Gui2Button *okButton = new Gui2Button(windowManager, "button_prequit_ok", 10, 0, 30, 4.2f, Tr("Sí, abandonar", "OK, forfeit"));
+  Gui2Button *cancelButton = new Gui2Button(windowManager, "button_prequit_cancel", 10, 0, 30, 4.2f, Tr("Seguir jugando", "Continue match"));
   okButton->sig_OnClick.connect(boost::bind(&PreQuitPage::GoMenu, this));
   cancelButton->sig_OnClick.connect(boost::bind(&PreQuitPage::GoBack, this));
 
-  Gui2Grid *grid = new Gui2Grid(windowManager, "grid_prequit", 30, 42.5, 40, 15);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "grid_prequit", 35, 47, 30, 15);
 
-  grid->AddView(restartCaption, 0, 0);
+  grid->AddView(cancelButton, 0, 0);
   grid->AddView(okButton, 1, 0);
-  grid->AddView(cancelButton, 2, 0);
 
   grid->UpdateLayout(0.5);
 

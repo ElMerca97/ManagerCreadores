@@ -78,11 +78,14 @@ class MatchTacticsPage : public Gui2Page {
 
   public:
     MatchTacticsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
+    virtual ~MatchTacticsPage();
     void Pick(int row, int option);
     void PickFormation(int index);
+    virtual void ProcessWindowingEvent(WindowingEvent *event); // flechas: al botón más cercano (también las pestañas)
 
   protected:
     int teamID;
+    std::vector<Gui2Button*> nav;
     std::vector< std::vector<Gui2Button*> > buttons;
     std::vector<Gui2Button*> formationButtons;
 };

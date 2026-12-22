@@ -69,7 +69,9 @@ class Ball {
     bool BallTouchesNet() { return ballTouchesNet; }
     Vector3 GetAveragePosition(unsigned int duration_ms) const;
 
-    void TriggerBallTouchSound(float gain);
+    // qué golpe suena (media/sounds/pelota_*.wav); a la altura de la cabeza siempre suena el cabezazo
+    enum Golpe { e_Golpe_Control, e_Golpe_Pase, e_Golpe_Centro, e_Golpe_Tiro, e_Golpe_Cabezazo, e_Golpe_Pique, e_Golpe_Count };
+    void TriggerBallTouchSound(float gain, Golpe golpe = e_Golpe_Control);
 
     void Process();
     void PreparePutBuffers(unsigned long snapshotTime_ms);
@@ -84,6 +86,7 @@ class Ball {
     boost::intrusive_ptr<Node> ballNode;
     boost::intrusive_ptr<Geometry> ball;
     boost::intrusive_ptr<Sound> sound;
+    boost::intrusive_ptr<Sound> golpes[e_Golpe_Count];
     boost::intrusive_ptr<Sound> goalpostsound;
 
     Vector3 momentum;

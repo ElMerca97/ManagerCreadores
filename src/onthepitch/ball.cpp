@@ -70,12 +70,26 @@ Ball::Ball(Match *match) : match(match) {
   goalpostsound->SetLoop(false);
   scene3D->AddObject(goalpostsound);
 
+  // un sonido por tipo de golpe; si falta el archivo suena el de siempre
+  const char *GOLPES[e_Golpe_Count] = { "control", "pase", "centro", "tiro", "cabezazo", "pique" };
+  for (int i = 0; i < e_Golpe_Count; i++) {
+    std::string file = std::string("media/sounds/pelota_") + GOLPES[i] + ".wav";
+    FILE *f = fopen(file.c_str(), "rb");
+    if (!f) { golpes[i] = sound; continue; }
+    fclose(f);
+    golpes[i] = boost::static_pointer_cast<Sound>(ObjectFactory::GetInstance().CreateObject(std::string("pelota_") + GOLPES[i], e_ObjectType_Sound));
+    scene3D->CreateSystemObjects(golpes[i]);
+    golpes[i]->SetSoundBuffer(ResourceManagerPool::GetInstance().GetManager<SoundBuffer>(e_ResourceType_SoundBuffer)->Fetch(file, true, true));
+    golpes[i]->SetLoop(false);
+    scene3D->AddObject(golpes[i]);
+  }
 
   CalculatePrediction();
 }
 
 Ball::~Ball() {
   match->GetDynamicNode()->DeleteNode(ballNode);
+  for (auto &g : golpes) { if (g && g != sound) scene3D->DeleteObject(g); g.reset(); }
   scene3D->DeleteObject(sound);
   scene3D->DeleteObject(goalpostsound);
   sound.reset();
@@ -182,14 +196,14 @@ BallSpatialInfo Ball::CalculatePrediction() {
 
     float momentumVelo = momentumPredict.GetLength();
     float momentumVeloDragged =
-        momentumVelo - drag * std::pow(momentumVelo, 2.0f) * timeStep;
+        momentumVelo - drag * momentumVelo * momentumVelo * timeStep; // x*x: pow en cada uno de los 300 pasos de la predicción
     if (drag_enabled) momentumPredict = momentumPredict.GetNormalized(0) * momentumVeloDragged;
 
 
     float ballBottom = nextPos.coords[2] - 0.11f;
     float grassInfluenceBias = clamp(1.0f - (ballBottom / grassHeight), 0.0f, 1.0f); // 0 == no friction, 1 == all friction
     // todo: seems to cause 'feedback' on multibump (1st bump: ball gets lots of rotation. second bump: rotation makes ball accelerate too much)
-    grassInfluenceBias = std::pow(
+    if (grassInfluenceBias > 0.0f && grassInfluenceBias < 1.0f) grassInfluenceBias = std::pow( // 0 y 1 quedan igual
         grassInfluenceBias, 0.7f);  // at half grass height, there's already a
                                     // bigger amount of friction than 50%
     //printf("%f\n", bias);
@@ -199,6 +213,12 @@ BallSpatialInfo Ball::CalculatePrediction() {
 
     if (nextPos.coords[2] < 0.11f) {
       if (momentumPredict.coords[2] < 0.0f) {
+        static unsigned long lastPique = 0; // la predicción se recalcula varias veces por paso (Touch, SetMomentum): un pique suena una vez
+        unsigned long now = match->GetActualTime_ms();
+        if (predictTime_ms <= 10 && momentumPredict.coords[2] < -2.5f && (now < lastPique || now - lastPique > 80)) { // pique en el césped (sólo el paso real, no la predicción)
+          lastPique = now;
+          TriggerBallTouchSound(std::pow(NormalizedClamp(-momentumPredict.coords[2], 2.5f, 15.0f), 0.8f) * 0.8f, e_Golpe_Pique);
+        }
         frictionFactor = NormalizedClamp(-momentumPredict.coords[2] - 0.5f, 0.0f, 12.0f); // when the ball is slammed into the ground, there's gonna be more friction. only set it here so it is only done once (on impact)
         momentumPredict.coords[2] = -momentumPredict.coords[2] * bounce;
         momentumPredict.coords[2] = std::max(momentumPredict.coords[2] - linearBounce, 0.0f); // linear bounce
@@ -218,7 +238,7 @@ BallSpatialInfo Ball::CalculatePrediction() {
       Vector3 xy = momentumPredict.Get2D();
       float velo = xy.GetLength();
 
-      float newVelo = velo - adaptedFriction * std::pow(velo, 2.0f) * timeStep;
+      float newVelo = velo - adaptedFriction * velo * velo * timeStep;
 
       // linear friction
       newVelo = clamp(newVelo - (linearFriction * grassInfluenceBias * timeStep), 0.0f, 100000.0f);
@@ -555,13 +575,16 @@ Vector3 Ball::GetAveragePosition(unsigned int duration_ms) const {
   return averageVec;
 }
 
-void Ball::TriggerBallTouchSound(float gain) {
-  Recorder::Event("toque", gain);
+void Ball::TriggerBallTouchSound(float gain, Golpe golpe) {
+  if (golpe != e_Golpe_Pique) Recorder::Event("toque", gain);
+  if (golpe != e_Golpe_Pique && positionBuffer.coords[2] > 1.45f) golpe = e_Golpe_Cabezazo; // a la altura de la cabeza
   float finalGain = gain * 0.6f * GetConfiguration()->GetReal("audio_volume", 0.5f);
+  if (golpe == e_Golpe_Tiro || golpe == e_Golpe_Centro) finalGain = std::max(finalGain, 0.35f * (float)GetConfiguration()->GetReal("audio_volume", 0.5f)); // aunque salga flojo, se oye
+  boost::intrusive_ptr<Sound> &s = golpes[golpe] ? golpes[golpe] : sound;
   if (finalGain > 0.01f) {
-    sound->SetPitch(0.9f + random(0.0f, 0.2f));
-    sound->SetGain(finalGain);
-    sound->Poke(e_SystemType_Audio);
+    s->SetPitch(0.94f + random(0.0f, 0.12f));
+    s->SetGain(std::min(finalGain, 1.0f));
+    s->Poke(e_SystemType_Audio);
   }
 }
 

@@ -13,6 +13,8 @@
 #include "../torneo.hpp"
 #include "../gameplan.hpp"
 #include "../matchbridge.hpp"
+#include "../uistyle.hpp"
+#include "phasemenu.hpp"
 
 namespace {
   float shownRating = 6.0f; // la nota que se muestra al final es la que se guarda (después del pitazo la cuenta seguía)
@@ -34,68 +36,47 @@ GameOverPage::GameOverPage(Gui2WindowManager *windowManager, const Gui2PageData 
   match->Pause(true);
   MatchBridge::WriteResult(); // modo partido: el resultado se guarda ya, aunque luego se cierre la ventana
 
-  Gui2Image *bg1 = new Gui2Image(windowManager, "image_gameover_bg", 10, 10, 80, 80);
-  this->AddView(bg1);
-  bg1->LoadImage("media/menu/backgrounds/black.png");
-  bg1->Show();
+  // como el entretiempo: marcador arriba, estadísticas a la derecha; a la izquierda seguir, goles y la nota de la leyenda
+  bool drill = Drill::Active() != Drill::None;
+  std::string clock = Tr("Final", "Full time");
+  { int hp, ap; if (Shootout::Result(hp, ap)) clock = Tr("Penales ", "Penalties ") + int_to_str(hp) + " - " + int_to_str(ap); }
+  if (drill) clock = Tr("Entrenamiento: ", "Training: ") + int_to_str(Drill::Score(match)) + Tr(" de ", " of ") + int_to_str(Drill::ATTEMPTS);
+  MatchSummary(windowManager, this, match, drill ? Tr("ENTRENAMIENTO", "TRAINING") : Tr("FINAL DEL PARTIDO", "FULL TIME"), clock, Tr("Estadísticas", "Statistics"));
 
-  std::string scoreStr = match->GetTeam(0)->GetTeamData()->GetName() + " " + int_to_str(match->GetMatchData()->GetGoalCount(0)) + " - " + int_to_str(match->GetMatchData()->GetGoalCount(1)) + " " + match->GetTeam(1)->GetTeamData()->GetName();
-  { int hp, ap; if (Shootout::Result(hp, ap)) scoreStr += Tr("  (penales ", "  (penalties ") + int_to_str(hp) + "-" + int_to_str(ap) + ")"; }
-  if (Drill::Active() != Drill::None) scoreStr = Tr("Entrenamiento: ", "Training: ") + int_to_str(Drill::Score(match)) + Tr(" de ", " of ") + int_to_str(Drill::ATTEMPTS);
-  Gui2Caption *header = new Gui2Caption(windowManager, "caption_gameover_header", 0, 15, 80, 4, scoreStr);
-  header->SetPosition(50 - header->GetTextWidthPercent() / 2, 15);
-  this->AddView(header);
-  header->Show();
-
-  if (Legend::MatchPending() && LegendPlayer(match)) { // Ser Leyenda: la nota de tu jugador
-    char buf[16];
-    shownRating = MatchRating(LegendPlayer(match));
-    snprintf(buf, sizeof(buf), "%.1f", shownRating);
-    Gui2Caption *note = new Gui2Caption(windowManager, "caption_gameover_legend", 0, 20, 80, 3, Tr("Tu nota: ", "Your rating: ") + std::string(buf));
-    note->SetPosition(50 - note->GetTextWidthPercent() / 2, 20);
-    note->SetColor(Vector3(240, 205, 114));
-    this->AddView(note);
-    note->Show();
-  }
-
-  buttonOkay = new Gui2Button(windowManager, "button_gameover_ok", 40, 82, 20, 3, Tr("Continuar", "Continue"));
+  UiStyle::Panel(windowManager, this, "gameover_panel", 8, 27, 30, 63);
+  buttonOkay = new Gui2Button(windowManager, "button_gameover_ok", 10, 30, 26, 4.2f, Tr("Continuar", "Continue"));
   this->AddView(buttonOkay);
   buttonOkay->Show();
   buttonOkay->sig_OnClick.connect(boost::bind(&GameOverPage::GoMainMenu, this));
 
-  float possession1 = match->GetMatchData()->GetPossessionTime_ms(0);
-  float possession2 = match->GetMatchData()->GetPossessionTime_ms(1);
-  int shots1 = match->GetMatchData()->GetShots(0);
-  int shots2 = match->GetMatchData()->GetShots(1);
-
-  Gui2Grid *grid = new Gui2Grid(windowManager, "grid_gameover_stats", 15, 25, 70, 50);
-
-  grid->AddView(new Gui2Caption(windowManager, "caption_possession_t1", 0, 0, 25, 3, int_to_str(round(possession1 / (possession1 + possession2) * 100)) + "%"), 0, 0);
-  grid->AddView(new Gui2Caption(windowManager, "caption_possession_header", 0, 0, 35, 3, Tr("posesión", "possession")), 0, 1);
-  grid->AddView(new Gui2Caption(windowManager, "caption_possession_t2", 0, 0, 10, 3, int_to_str(round(possession2 / (possession1 + possession2) * 100)) + "%"), 0, 2);
-
-  grid->AddView(new Gui2Caption(windowManager, "caption_shots_t1", 0, 0, 25, 3, int_to_str(shots1)), 1, 0);
-  grid->AddView(new Gui2Caption(windowManager, "caption_shots_header", 0, 0, 35, 3, Tr("tiros", "shots")), 1, 1);
-  grid->AddView(new Gui2Caption(windowManager, "caption_shots_t2", 0, 0, 10, 3, int_to_str(shots2)), 1, 2);
-
-  grid->UpdateLayout(0.5);
-
-  this->AddView(grid);
-  grid->Show();
-
-  // goleadores debajo de cada equipo, como en el resumen del FIFA/PES
-  const std::vector<std::string> &MatchGoalLog(int team); // onthepitch/match.cpp
-  if (Drill::Active() == Drill::None) for (int t = 0; t < 2; t++) {
-    const std::vector<std::string> &log = MatchGoalLog(t);
-    for (size_t i = 0; i < log.size() && i < 8; i++) {
-      Gui2Caption *c = new Gui2Caption(windowManager, "caption_gameover_goal" + int_to_str(t) + "_" + int_to_str(i), 0, 0, 34, 2.6, log[i]);
-      c->SetPosition(t == 0 ? 48 - c->GetTextWidthPercent() : 52, 50 + i * 3.4f);
-      c->SetColor(Vector3(220, 222, 228));
-      this->AddView(c);
-      c->Show();
-    }
+  float y = 38;
+  if (Legend::MatchPending() && LegendPlayer(match)) { // Ser Leyenda: la nota de tu jugador
+    char buf[16];
+    shownRating = MatchRating(LegendPlayer(match));
+    snprintf(buf, sizeof(buf), "%.1f", shownRating);
+    UiStyle::Text(windowManager, this, "caption_gameover_legend_l", 10, y, 2.2f, Tr("Tu nota", "Your rating"), UiStyle::MUTED);
+    UiStyle::Text(windowManager, this, "caption_gameover_legend", 10, y + 2.6f, 6, buf, UiStyle::GOLD);
+    y += 11;
   }
 
+  // goleadores de cada equipo, como en el resumen del FIFA/PES
+  const std::vector<std::string> &MatchGoalLog(int team); // onthepitch/match.cpp
+  if (!drill) {
+    UiStyle::Text(windowManager, this, "caption_gameover_goals", 10, y, 2.2f, Tr("Goles", "Goals"), UiStyle::MUTED);
+    y += 3.4f;
+    int lines = 0;
+    for (int t = 0; t < 2; t++) {
+      const std::vector<std::string> &log = MatchGoalLog(t);
+      for (size_t i = 0; i < log.size() && y < 86; i++, lines++, y += 3) {
+        Gui2Caption *c = UiStyle::Text(windowManager, this, "caption_gameover_goal" + int_to_str(t) + "_" + int_to_str(i), 10, y, 2.3f,
+                                       match->GetTeam(t)->GetTeamData()->GetShortName() + "  " + log[i], t == 0 ? UiStyle::GOLD : UiStyle::WHITE);
+        c->SetMaxWidth(26);
+      }
+    }
+    if (!lines) UiStyle::Text(windowManager, this, "caption_gameover_nogoals", 10, y, 2.3f, Tr("Sin goles", "No goals"));
+  }
+
+  UiStyle::Hints(windowManager, this, "gameover_help", Tr("Enter: continuar", "Enter: continue"));
 
   buttonOkay->SetFocus();
 

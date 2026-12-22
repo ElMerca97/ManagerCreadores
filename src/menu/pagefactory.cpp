@@ -103,6 +103,7 @@ namespace {
     if (id >= e_PageID_Career_Start && id <= e_PageID_Career_Stadium) section = Tr("Modo carrera", "Career mode");
     else if (id >= e_PageID_Legend_Start && id <= e_PageID_Legend_Table) section = Tr("Ser Leyenda", "Become a Legend");
     else if (id == e_PageID_Settings || (id >= e_PageID_Gameplay && id <= e_PageID_Audio) || id == e_PageID_Language || id == e_PageID_ControlsList) section = Tr("Ajustes", "Settings");
+    else if (id >= e_PageID_Editor && id <= e_PageID_EditorPlayer) section = Tr("Equipos", "Teams");
     if (section.empty()) return;
     bool band = false, hints = false, topText = false;
     for (Gui2View *c : page->GetChildren()) {

@@ -3,6 +3,7 @@
 #include "pagefactory.hpp"
 #include "playerpreview.hpp"
 #include "teamroles.hpp"
+#include "uistyle.hpp"
 
 #include <algorithm>
 #include <boost/filesystem.hpp>
@@ -123,16 +124,16 @@ void EditorPage::GoTeam() {
 EditorTeamPage::EditorTeamPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   teamID = pageData.properties->GetInt("teamID");
   auto team = Q("select name from teams where id = " + int_to_str(teamID));
-  Background(windowManager, this, 3, 4, 94, 92);
+  Background(windowManager, this, 3, 4, 94, 87.5f); // hasta la barra de ayudas
   Text(windowManager, this, "editor_team_title", 6, 6, 60, 4.5, team.empty() ? "" : team[0][0], GOLD);
   Text(windowManager, this, "editor_team_help", 6, 11, 80, 2.6, Tr("Elegí un jugador para editarlo, o «+ Nuevo» al final para agregar uno  ·  Esc para volver", "Pick a player to edit, or «+ New» at the end to add one  ·  Esc to go back"), MUTED);
 
-  Gui2Grid *grid = new Gui2Grid(windowManager, "editor_team_grid", 5, 15, 90, 80);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "editor_team_grid", 5, 15, 90, 76);
   auto players = Q("select id from players where team_id = " + int_to_str(teamID) + " order by formationorder");
   PlayerCard *first = 0;
   // hasta 17 jugadores, 6 cartas por fila; más (Garra Fútbol tiene 23), 8 por fila y más chicas (hasta 31 + «Nuevo»)
   size_t perRow = players.size() < 18 ? 6 : 8;
-  float cardH = perRow == 6 ? 23 : 17;
+  float cardH = perRow == 6 ? 21.5f : 16; // 3 filas de 6 o 4 de 8 sin pisar la barra de ayudas
   for (size_t i = 0; i < players.size(); i++) {
     PlayerCard *card = new PlayerCard(windowManager, "editor_card" + int_to_str(i), 0, 0, cardH, atoi(players[i][0].c_str()));
     card->sig_OnClick.connect(boost::bind(&EditorTeamPage::GoPlayer, this, _1));
@@ -193,21 +194,17 @@ EditorPlayerPage::EditorPlayerPage(Gui2WindowManager *windowManager, const Gui2P
   // carta a la izquierda, el jugador 3D al medio (sin panel delante: se dibuja en la escena 3D del menú) y la rejilla a la derecha;
   // en apariencia no va la carta: el jugador ocupa toda la izquierda
   const float cardH = 40, previewX0 = appearance ? 3 : 6 + PlayerCard::Width(windowManager, cardH) + 1, previewX1 = 47.5f;
-  if (!appearance) Background(windowManager, this, 3, 4, previewX0 - 3, 92);
-  Background(windowManager, this, previewX1, 4, 97 - previewX1, 92, "_r");
+  // debajo de la barra de título y arriba de la de ayudas, como las demás pantallas
+  if (!appearance) Background(windowManager, this, 3, 13, previewX0 - 3, 78.5f);
+  Background(windowManager, this, previewX1, 13, 97 - previewX1, 78.5f, "_r");
   int pw, ph;
   windowManager->GetCoordinates(previewX0, 10, previewX1 - previewX0, 83, previewRect[0], previewRect[1], pw, ph);
   previewRect[2] = previewRect[0] + pw;
   previewRect[3] = previewRect[1] + ph;
-  // con carta, la ayuda va abajo del panel angosto de la izquierda (arriba no entraba)
-  if (appearance) Text(windowManager, this, "editor_player_help", 6, 6, 80, 2.6, Tr("Los cambios se guardan al momento  ·  Esc para volver", "Changes are saved right away  ·  Esc to go back"), MUTED);
-  else {
-    Text(windowManager, this, "editor_player_help", 6, 87, previewX0 - 7, 2.4f, Tr("Los cambios se guardan al momento", "Changes are saved right away"), MUTED);
-    Text(windowManager, this, "editor_player_help2", 6, 90.5f, previewX0 - 7, 2.4f, Tr("Esc para volver", "Esc to go back"), MUTED);
-  }
+  UiStyle::Hints(windowManager, this, "editor_player_hints", Tr("Flechas: moverse  ·  Enter: elegir  ·  Los cambios se guardan al momento  ·  Esc: volver", "Arrows: move  ·  Enter: select  ·  Changes are saved right away  ·  Esc: back"));
   card = 0;
   if (!appearance) {
-    card = new PlayerCard(windowManager, "editor_player_card", 6, 14, cardH, playerID);
+    card = new PlayerCard(windowManager, "editor_player_card", 6, 16, cardH, playerID);
     card->SetActive(false);
     this->AddView(card);
     card->Show();
@@ -232,8 +229,8 @@ EditorPlayerPage::EditorPlayerPage(Gui2WindowManager *windowManager, const Gui2P
 
   if (appearance) {
     auto row = Q("select lastname from players where id = " + int_to_str(playerID));
-    Text(windowManager, this, "ep_app_title", 48.5, 11, 47, 3.2, Tr("Apariencia", "Appearance") + (row.empty() ? "" : "  ·  " + row[0][0]), GOLD);
-    Gui2Grid *grid = new Gui2Grid(windowManager, "editor_look_grid", 48.5, 17, 48, 76);
+    Text(windowManager, this, "ep_app_title", 48.5, 14, 47, 3.2, Tr("Apariencia", "Appearance") + (row.empty() ? "" : "  ·  " + row[0][0]), GOLD);
+    Gui2Grid *grid = new Gui2Grid(windowManager, "editor_look_grid", 48.5, 19, 48, 71);
     grid->SetWrapping(false, false);
     grid->AddView(new Gui2Caption(windowManager, "ep_view_l", 0, 0, 13, 2.7, Tr("Ver", "View")), 0, 0);
     const std::string views[2] = { Tr("Cara", "Face"), Tr("Cuerpo", "Body") };
@@ -264,8 +261,8 @@ EditorPlayerPage::EditorPlayerPage(Gui2WindowManager *windowManager, const Gui2P
 
   // columnas fijas (13 + 4 x 7) para que todo quede alineado: el nombre va en la primera columna
   auto row = Q("select lastname, nickname from players where id = " + int_to_str(playerID));
-  Text(windowManager, this, "ep_name_help", 48.5, 11, 47, 2.4, Tr("Nombre y apodo (el apodo sale en el cartel de gol): Enter u OK", "Name and nickname (shown when scoring): Enter or OK"), MUTED);
-  Gui2Grid *grid = new Gui2Grid(windowManager, "editor_player_grid", 48.5, 14, 48, 80);
+  Text(windowManager, this, "ep_name_help", 48.5, 14, 47, 2.4, Tr("Nombre y apodo (el apodo sale en el cartel de gol): Enter u OK", "Name and nickname (shown when scoring): Enter or OK"), MUTED);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "editor_player_grid", 48.5, 17, 48, 73);
   grid->SetWrapping(false, false); // al salir por arriba de Posición, ProcessWindowingEvent lleva al OK
   nameLine = new Gui2EditLine(windowManager, "ep_name", 0, 0, 13, 2.9, row.empty() ? "" : row[0][0]);
   nameLine->SetMaxLength(16);

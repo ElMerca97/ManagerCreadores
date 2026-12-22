@@ -11,6 +11,7 @@
 #include "uistyle.hpp"
 #include "torneo.hpp"
 #include "startmatch/loadingmatch.hpp"
+#include "startmatch/matchoptions.hpp"
 
 #include <algorithm>
 #include <sstream>
@@ -269,101 +270,137 @@ static void MobileHub(Gui2WindowManager *wm, CareerPage *page) {
 
 CareerPage::CareerPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   if (UiStyle::MOBILE) { MobileHub(windowManager, this); return; }
+  // como el Central del modo carrera del FC: barra de título, el club debajo y todo en mosaicos
+  Gui2WindowManager *wm = windowManager;
   int club = Career::ClubID();
-  Background(windowManager, this, 5, 6, 90, 88);
   Career::Matchday day = Career::Current();
-  Text(windowManager, this, "career_head", 8, 7.5, 84, 4, Career::TeamName(club) + "   ·   " + Tr("Temporada ", "Season ") + int_to_str(Career::Season()))->SetColor(HIGHLIGHT);
-  Text(windowManager, this, "career_sub", 8, 11.3, 84, 2.8, day.seasonOver ? Tr("Temporada terminada", "Season over") : Career::CompName(day.comp) + "  ·  " + Career::StageName(day.comp, day.stage, day.user.group));
+  UiStyle::Title(wm, this, "career_title", 8, 5, Tr("Modo carrera", "Career mode"));
+  UiStyle::CrestImage(wm, this, "career_crest", 5.6f, 13.1f, 4.4f, Logo(club));
+  Gui2Caption *head = UiStyle::Text(wm, this, "career_head", 8, 14, 2.8f, Career::TeamName(club), UiStyle::GOLD);
+  UiStyle::Text(wm, this, "career_sub", 8 + head->GetTextWidthPercent() + 1.5f, 14.3f, 2.3f, Tr("Temporada ", "Season ") + int_to_str(Career::Season()) + "   ·   " +
+                (day.seasonOver ? Tr("Temporada terminada", "Season over") : Career::CompName(day.comp) + "  ·  " + Career::StageName(day.comp, day.stage, day.user.group)), UiStyle::MUTED);
 
-  // botones
-  Gui2Grid *grid = new Gui2Grid(windowManager, "career_grid", 8, 15, 30, 76);
-  std::vector<Gui2Button*> b;
-  if (day.user.id >= 0) {
-    b.push_back(new Gui2Button(windowManager, "career_b_play", 0, 0, 30, 4, Tr("Jugar partido", "Play match")));
-    b.back()->sig_OnClick.connect(boost::bind(&CareerPage::Play, this, true));
-    b.push_back(new Gui2Button(windowManager, "career_b_watch", 0, 0, 30, 4, Tr("Dirigir desde el banco", "Manage from the bench")));
-    b.back()->sig_OnClick.connect(boost::bind(&CareerPage::Play, this, false));
-    b.push_back(new Gui2Button(windowManager, "career_b_sim", 0, 0, 30, 4, Tr("Simular resultado", "Simulate result")));
-    b.back()->sig_OnClick.connect(boost::bind(&CareerPage::Simulate, this));
+  const float top = 19.5f, rowH = 40, row2 = top + rowH + 1, row2H = 91.5f - row2;
+  // el partido de la fecha: el mosaico grande
+  bool match = day.user.id >= 0;
+  float aw = match ? 45 : 66;
+  Gui2Button *a = UiStyle::Tile(wm, this, "career_t_next", 4, top, aw, rowH, match ? Tr("Próximo partido", "Next match") + "  ·  " + Career::CompName(day.comp) :
+                                day.seasonOver ? Tr("Temporada terminada", "Season over") : Tr("Esta fecha no jugamos", "We don't play this round"));
+  nav.push_back(a);
+  if (match) {
+    for (int s = 0; s < 2; s++) {
+      int team = s == 0 ? day.user.home : day.user.away;
+      float cx = aw * (s == 0 ? 0.24f : 0.76f);
+      UiStyle::CrestImage(wm, a, "career_next_c" + int_to_str(s), cx, 6, 15, Logo(team));
+      UiStyle::Centered(wm, a, "career_next_n" + int_to_str(s), cx, 22.5f, 2.6f, Career::TeamName(team), aw * 0.44f, team == club ? UiStyle::GOLD : UiStyle::WHITE);
+    }
+    UiStyle::Centered(wm, a, "career_next_vs", aw * 0.5f, 11, 5, "VS", 8, UiStyle::GOLD);
+    UiStyle::Centered(wm, a, "career_next_stage", aw * 0.5f, 26.5f, 2.0f, Career::StageName(day.comp, day.stage, day.user.group), aw - 4, UiStyle::MUTED);
+    UiStyle::TileAction(wm, a, Tr("Jugar partido", "Play match"), 3.6f);
+    a->sig_OnClick.connect(boost::bind(&CareerPage::Play, this, true));
+    Gui2Button *b = UiStyle::Tile(wm, this, "career_t_watch", 50, top, 20, rowH * 0.5f - 0.5f, "");
+    UiStyle::Text(wm, b, "career_watch_t", 1.2f, 5.5f, 2.8f, Tr("Dirigir desde", "Manage from"));
+    UiStyle::Text(wm, b, "career_watch_t2", 1.2f, 8.8f, 2.8f, Tr("el banco", "the bench"));
+    UiStyle::Text(wm, b, "career_watch_d", 1.2f, 13.6f, 1.9f, Tr("Mirás y hacés los cambios", "Watch and make the changes"), UiStyle::MUTED)->SetMaxWidth(17.6f);
+    b->sig_OnClick.connect(boost::bind(&CareerPage::Play, this, false));
+    nav.push_back(b);
+    Gui2Button *c = UiStyle::Tile(wm, this, "career_t_sim", 50, top + rowH * 0.5f + 0.5f, 20, rowH * 0.5f - 0.5f, "");
+    UiStyle::Text(wm, c, "career_sim_t", 1.2f, 5.5f, 2.8f, Tr("Simular", "Simulate"));
+    UiStyle::Text(wm, c, "career_sim_t2", 1.2f, 8.8f, 2.8f, Tr("resultado", "result"));
+    UiStyle::Text(wm, c, "career_sim_d", 1.2f, 13.6f, 1.9f, Tr("Se juega al instante", "Played instantly"), UiStyle::MUTED)->SetMaxWidth(17.6f);
+    c->sig_OnClick.connect(boost::bind(&CareerPage::Simulate, this));
+    nav.push_back(c);
   } else if (!day.seasonOver) {
-    b.push_back(new Gui2Button(windowManager, "career_b_sim", 0, 0, 30, 4, Tr("Simular fecha (no jugamos)", "Simulate round (we don't play)")));
-    b.back()->sig_OnClick.connect(boost::bind(&CareerPage::Simulate, this));
+    UiStyle::Centered(wm, a, "career_next_why", aw * 0.5f, 15, 3.2f, Career::CompName(day.comp) + ": " + Career::StageName(day.comp, day.stage), aw - 4);
+    UiStyle::TileAction(wm, a, Tr("Simular fecha", "Simulate round"), 3.6f);
+    a->sig_OnClick.connect(boost::bind(&CareerPage::Simulate, this));
   } else {
-    b.push_back(new Gui2Button(windowManager, "career_b_season", 0, 0, 30, 4, Tr("Empezar la temporada ", "Start season ") + int_to_str(Career::Season() + 1)));
-    b.back()->sig_OnClick.connect(boost::bind(&CareerPage::NewSeason, this));
-  }
-  struct Link { const char *name, *es, *en; int page; };
-  const Link links[] = {
-    { "career_b_table", "Torneos y tablas", "Competitions", e_PageID_Career_Table },
-    { "career_b_squad", "Táctica y alineación", "Tactics and line-up", e_PageID_Career_Squad },
-    { "career_b_training", "Entrenamiento", "Training", e_PageID_Career_Training },
-    { "career_b_trophies", "Vitrina y premios", "Trophy room and awards", e_PageID_Career_Trophies },
-    { "career_b_stats", "Estadísticas del club", "Club statistics", e_PageID_Career_Stats },
-    { "career_b_stadium", "Estadio", "Stadium", e_PageID_Career_Stadium },
-    { "career_b_manager", "Mi manager", "My manager", e_PageID_Career_Manager },
-  };
-  for (const Link &l : links) {
-    b.push_back(new Gui2Button(windowManager, l.name, 0, 0, 30, 4, Tr(l.es, l.en)));
-    b.back()->sig_OnClick.connect(boost::bind(static_cast<void (Gui2Page::*)(int, void*)>(&Gui2Page::CreatePage), this, l.page, (void*)0));
-  }
-  b.push_back(new Gui2Button(windowManager, "career_b_menu", 0, 0, 30, 4, Tr("Guardar y salir al menú", "Save and exit to menu")));
-  b.back()->sig_OnClick.connect(boost::bind(&CareerPage::GoMainMenu, this));
-  for (size_t i = 0; i < b.size(); i++) grid->AddView(b[i], i, 0);
-  grid->UpdateLayout(0.5);
-  this->AddView(grid);
-  grid->Show();
-
-  // próximo partido
-  float x = 42;
-  if (day.user.id >= 0) {
-    Text(windowManager, this, "career_next_title", x, 15, 50, 3, Tr("Próximo partido", "Next match"));
-    Gui2Image *l1 = new Gui2Image(windowManager, "career_logo1", x, 19, 8, 10);
-    Gui2Image *l2 = new Gui2Image(windowManager, "career_logo2", x + 40, 19, 8, 10);
-    this->AddView(l1); this->AddView(l2);
-    l1->LoadLogo(Logo(day.user.home)); l2->LoadLogo(Logo(day.user.away));
-    l1->Show(); l2->Show();
-    // una línea por club: los nombres largos no caben en una sola
-    Text(windowManager, this, "career_next_home", x + 10, 19.5, 30, 3.2, Career::TeamName(day.user.home));
-    Text(windowManager, this, "career_next_vs", x + 10, 23, 30, 2.4, "vs")->SetColor(HIGHLIGHT);
-    Text(windowManager, this, "career_next_away", x + 10, 25.8, 30, 3.2, Career::TeamName(day.user.away));
-  } else if (!day.seasonOver) {
-    Text(windowManager, this, "career_next_title", x, 15, 50, 3, Tr("Esta fecha no jugamos", "We don't play this round"));
-    Text(windowManager, this, "career_next_why", x, 19, 50, 2.6, Career::CompName(day.comp) + ": " + Career::StageName(day.comp, day.stage));
-  } else {
-    std::vector<Career::Title> t = Career::Titles();
     std::string champ;
-    for (const Career::Title &title : t) if (title.season == Career::Season() && title.comp == Career::C_Definicion) champ = Career::TeamName(title.team);
-    Text(windowManager, this, "career_champion", x, 16, 50, 4, Career::CompName(Career::C_Definicion) + " " + int_to_str(Career::Season()) + ": " + champ)->SetColor(HIGHLIGHT);
+    for (const Career::Title &title : Career::Titles()) if (title.season == Career::Season() && title.comp == Career::C_Definicion) champ = Career::TeamName(title.team);
+    UiStyle::Centered(wm, a, "career_champ_l", aw * 0.5f, 9, 2.4f, Career::CompName(Career::C_Definicion) + " " + int_to_str(Career::Season()), aw - 4, UiStyle::MUTED);
+    UiStyle::Centered(wm, a, "career_champ", aw * 0.5f, 13.5f, 5, champ, aw - 4, UiStyle::GOLD);
+    UiStyle::TileAction(wm, a, Tr("Empezar la temporada ", "Start season ") + int_to_str(Career::Season() + 1), 3.6f);
+    a->sig_OnClick.connect(boost::bind(&CareerPage::NewSeason, this));
   }
 
-  // posición en el torneo largo que corre y en la Anual
+  auto link = [&](Gui2Button *t, int id) { t->sig_OnClick.connect(boost::bind(static_cast<void (Gui2Page::*)(int, void*)>(&Gui2Page::CreatePage), this, id, (void*)0)); nav.push_back(t); };
+
+  // la tabla del torneo largo que corre, alrededor del club
   int comp = day.seasonOver ? Career::C_Clausura : day.comp;
   if (comp != Career::C_Apertura && comp != Career::C_Clausura && comp != Career::C_Intermedio) comp = Career::Season() && !Career::CompFixtures(Career::C_Clausura).empty() && Career::CompFixtures(Career::C_Clausura)[0].played ? Career::C_Clausura : Career::C_Apertura;
   int group = 0;
   if (comp == Career::C_Intermedio) group = Career::TablePosition(comp, club, 1) ? 1 : 2;
   std::vector<Career::TableRow> table = Career::Table(comp, group);
-  for (size_t i = 0; i < table.size(); i++) {
-    if (table[i].team != club) continue;
-    std::string where = comp == Career::C_Intermedio ? Tr("Intermedio (grupo ", "Intermediate (group ") + std::string(group == 1 ? "A" : "B") + "): " : Career::CompName(comp) + ": ";
-    Text(windowManager, this, "career_pos", x, 31, 50, 2.8, where + (table[i].played ? int_to_str(i + 1) + Tr("º", "") : std::string("-")) + "  ·  " + int_to_str(table[i].points) + " pts  ·  " +
-         int_to_str(table[i].won) + Tr("G ", "W ") + int_to_str(table[i].drawn) + Tr("E ", "D ") + int_to_str(table[i].lost) + Tr("P", "L"));
+  const float tw = 25;
+  Gui2Button *d = UiStyle::Tile(wm, this, "career_t_table", 71, top, tw, rowH, comp == Career::C_Intermedio ? Tr("Intermedio ", "Intermediate ") + std::string(group == 1 ? "A" : "B") : Career::CompName(comp));
+  int mine = 0;
+  for (size_t i = 0; i < table.size(); i++) if (table[i].team == club) mine = i;
+  const int rows = 7;
+  int first = std::max(0, std::min<int>(mine - rows / 2, (int)table.size() - rows));
+  UiStyle::Text(wm, d, "career_tab_h", tw - 5, 4.6f, 1.8f, "PTS", UiStyle::MUTED);
+  for (int k = 0; k < rows && first + k < (int)table.size(); k++) {
+    const Career::TableRow &r = table[first + k];
+    Vector3 color = r.team == club ? UiStyle::GOLD : UiStyle::WHITE;
+    float ry = 7.6f + k * 3.6f;
+    UiStyle::Text(wm, d, "career_tab_n" + int_to_str(k), 1.2f, ry, 2.2f, int_to_str(first + k + 1) + ". " + r.name, color)->SetMaxWidth(tw - 8);
+    UiStyle::Text(wm, d, "career_tab_p" + int_to_str(k), tw - 5, ry, 2.2f, int_to_str(r.points), color);
   }
-  Text(windowManager, this, "career_pos_anual", x, 34.2, 50, 2.8, Tr("Tabla Anual: ", "Annual table: ") + (AnualPlayed(club) ? int_to_str(Career::TablePosition(Career::C_Anual, club)) + Tr("º", "") : std::string("-")));
+  UiStyle::TileAction(wm, d, Tr("Torneos y tablas", "Competitions"), 2.8f);
+  link(d, e_PageID_Career_Table);
 
-  // últimos resultados y noticia
-  Text(windowManager, this, "career_last_title", x, 39, 50, 3, Tr("Últimos resultados", "Latest results"));
+  // abajo: táctica, resultados, entrenamiento, vitrina y la columna de lo demás
+  Gui2Button *e = UiStyle::Tile(wm, this, "career_t_squad", 4, row2, 22, row2H, Tr("Táctica", "Tactics"));
+  UiStyle::Text(wm, e, "career_squad_f", 1.2f, 6.5f, 5.5f, Career::FormationName(Career::Formation(), Career::IsF11()));
+  UiStyle::Text(wm, e, "career_squad_s", 1.2f, 13.5f, 2.2f, StyleName(Career::Style()), UiStyle::MUTED)->SetMaxWidth(19.6f);
+  UiStyle::Text(wm, e, "career_squad_m", 1.2f, 16.6f, 2.0f, Career::IsF11() ? Tr("Fútbol 11", "11-a-side") : Tr("Fútbol 8", "8-a-side"), UiStyle::MUTED);
+  UiStyle::TileAction(wm, e, Tr("Táctica y alineación", "Tactics and line-up"), 2.8f);
+  link(e, e_PageID_Career_Squad);
+
+  Gui2Button *f = UiStyle::Tile(wm, this, "career_t_club", 27, row2, 22, row2H, Tr("Últimos resultados", "Latest results"));
   std::vector<Career::Fixture> last = Career::LastUserResults(5);
-  if (last.empty()) Text(windowManager, this, "career_last_none", x, 43, 50, 3, Tr("Todavía no se jugó ningún partido.", "No matches played yet."));
-  for (size_t i = 0; i < last.size(); i++)
-    Text(windowManager, this, "career_last_" + int_to_str(i), x, 43 + i * 3.6f, 50, 2.6, ShortComp(last[i].comp) + "  " + ResultLine(last[i]));
-  // la noticia, partida en renglones (los textos no se ajustan solos)
-  std::vector<std::string> lines = Wrap(Career::News(), 62);
-  for (size_t i = 0; i < lines.size() && i < 5; i++) Text(windowManager, this, "career_news" + int_to_str(i), x, 62 + i * 3.2f, 50, 2.5, lines[i]);
-  Text(windowManager, this, "career_setup", x, 82, 50, 2.6, Tr("Formación ", "Formation ") + Career::FormationName(Career::Formation(), Career::IsF11()) + "  ·  " + StyleName(Career::Style()));
-  Text(windowManager, this, "career_training", x, 85.5, 50, 2.6, day.user.id < 0 ? Tr("Entrenamiento: sin partido esta fecha", "Training: no match this round") :
-       Career::DrillAvailable() ? Tr("Entrenamiento de esta fecha: pendiente", "This round's training: pending") : Tr("Entrenamiento de esta fecha: hecho", "This round's training: done"));
+  if (last.empty()) UiStyle::Text(wm, f, "career_last_none", 1.2f, 6, 2.0f, Tr("Todavía sin partidos", "No matches yet"), UiStyle::MUTED);
+  for (size_t i = 0; i < last.size(); i++) {
+    const Career::Fixture &r = last[last.size() - 1 - i]; // de la más vieja a la última
+    int mineG = r.home == club ? r.homeGoals : r.awayGoals, theirs = r.home == club ? r.awayGoals : r.homeGoals;
+    bool won = mineG > theirs || (mineG == theirs && r.homePens >= 0 && (r.home == club ? r.homePens > r.awayPens : r.awayPens > r.homePens));
+    bool lost = mineG < theirs || (mineG == theirs && r.homePens >= 0 && !won);
+    UiStyle::Text(wm, f, "career_last_" + int_to_str(i), 1.2f + i * 4, 5.5f, 4, won ? Tr("G", "W") : lost ? Tr("P", "L") : Tr("E", "D"), won ? UiStyle::GOLD : lost ? UiStyle::MUTED : UiStyle::WHITE);
+  }
+  std::vector<std::string> news = Wrap(Career::News(), 34);
+  for (size_t i = 0; i < news.size() && i < 3; i++) UiStyle::Text(wm, f, "career_news" + int_to_str(i), 1.2f, 11.5f + i * 2.7f, 1.8f, news[i], UiStyle::MUTED)->SetMaxWidth(19.6f);
+  UiStyle::TileAction(wm, f, Tr("Estadísticas del club", "Club statistics"), 2.8f);
+  link(f, e_PageID_Career_Stats);
 
-  b.front()->SetFocus();
+  Gui2Button *g = UiStyle::Tile(wm, this, "career_t_training", 50, row2, 14.5f, row2H, Tr("Entrenamiento", "Training"));
+  bool pending = match && Career::DrillAvailable();
+  UiStyle::Text(wm, g, "career_tr_state", 1.2f, 7, 3.2f, !match ? Tr("Sin partido", "No match") : pending ? Tr("Pendiente", "Pending") : Tr("Hecho", "Done"),
+                pending ? UiStyle::GOLD : UiStyle::MUTED)->SetMaxWidth(12.1f);
+  UiStyle::Text(wm, g, "career_tr_d", 1.2f, 12, 1.8f, Tr("Uno por fecha", "One per round"), UiStyle::MUTED)->SetMaxWidth(12.1f);
+  UiStyle::TileAction(wm, g, Tr("Entrenar", "Train"), 2.8f);
+  link(g, e_PageID_Career_Training);
+
+  Gui2Button *h = UiStyle::Tile(wm, this, "career_t_trophies", 65.5f, row2, 14.5f, row2H, Tr("Vitrina", "Trophies"));
+  int titles = Career::Titles(club).size();
+  UiStyle::Text(wm, h, "career_tro_n", 1.2f, 5.5f, 7, int_to_str(titles), titles ? UiStyle::GOLD : UiStyle::WHITE);
+  UiStyle::Text(wm, h, "career_tro_d", 1.2f, 13, 1.9f, titles == 1 ? Tr("título", "title") : Tr("títulos", "titles"), UiStyle::MUTED);
+  UiStyle::TileAction(wm, h, Tr("Vitrina y premios", "Trophy room"), 2.8f);
+  link(h, e_PageID_Career_Trophies);
+
+  struct Mini { const char *name, *es, *en; int page; };
+  const Mini minis[] = {
+    { "career_t_stadium", "Estadio", "Stadium", e_PageID_Career_Stadium },
+    { "career_t_manager", "Mi manager", "My manager", e_PageID_Career_Manager },
+    { "career_t_menu", "Guardar y salir", "Save and exit", -1 },
+  };
+  float sh = (row2H - 2) / 3;
+  for (int i = 0; i < 3; i++) {
+    Gui2Button *t = UiStyle::Tile(wm, this, minis[i].name, 81, row2 + i * (sh + 1), 15, sh, "");
+    UiStyle::Text(wm, t, std::string(minis[i].name) + "_t", 1.2f, (sh - 2.6f) * 0.5f, 2.6f, Tr(minis[i].es, minis[i].en))->SetMaxWidth(12.6f);
+    if (minis[i].page >= 0) link(t, minis[i].page);
+    else { t->sig_OnClick.connect(boost::bind(&CareerPage::GoMainMenu, this)); nav.push_back(t); }
+  }
+
+  a->SetFocus();
   this->Show();
 }
 
@@ -372,10 +409,10 @@ void CareerPage::Play(bool control) {
   if (day.user.id < 0) return;
   Career::BeginUserMatch(day.user.id);
   nextMatchF11 = Career::IsF11(); // los entrenamientos y la visita a la cancha siguen en F8
-  StartCareerMatch(windowManager, this, day.user.home, day.user.away, control);
+  StartCareerMatch(windowManager, this, day.user.home, day.user.away, control, true);
 }
 
-void StartCareerMatch(Gui2WindowManager *windowManager, Gui2Page *page, int home, int away, bool control) {
+void StartCareerMatch(Gui2WindowManager *windowManager, Gui2Page *page, int home, int away, bool control, bool options) {
   GetMenuTask()->SetTeamIDs(int_to_str(home), int_to_str(away));
   // como el inicio rápido del juego: el teclado (o el primer mando, si hay) maneja al club del usuario
   const std::vector<IHIDevice*> &controllers = GetControllers();
@@ -390,6 +427,7 @@ void StartCareerMatch(Gui2WindowManager *windowManager, Gui2Page *page, int home
     sides.push_back(side);
   }
   GetMenuTask()->SetControllerSetup(sides);
+  if (options) { OpenMatchOptions(page, [] { Career::CancelUserMatch(); }); return; } // los partidos (no el entrenamiento ni la visita a la cancha)
   windowManager->GetPagePath()->Clear();
   page->CreatePage(e_PageID_LoadingMatch);
 }
@@ -414,6 +452,8 @@ void CareerPage::GoMainMenu() {
 
 void CareerPage::ProcessWindowingEvent(WindowingEvent *event) {
   if (event->IsEscape()) { GoMainMenu(); return; }
+  Vector3 d = event->GetDirection();
+  if (!nav.empty() && (d.coords[0] != 0 || d.coords[1] != 0)) { UiStyle::NavigateNearest(nav, d); return; } // mosaicos: al más cercano en esa dirección
   Gui2Page::ProcessWindowingEvent(event);
 }
 

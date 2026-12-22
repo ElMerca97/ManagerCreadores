@@ -93,8 +93,16 @@ bool _PassFiddlingEnabled() {
 
 void Humanoid::Process() {
 
-  _cache_AgilityFactor = GetConfiguration()->GetReal("gameplay_agilityfactor", _default_AgilityFactor);
-  _cache_AccelerationFactor = GetConfiguration()->GetReal("gameplay_accelerationfactor", _default_AccelerationFactor);
+  // la configuración se lee cada medio segundo de partido, no 2 búsquedas de texto por jugador en cada paso
+  static unsigned long configBucket = ~0ul;
+  static float agility = _default_AgilityFactor, acceleration = _default_AccelerationFactor;
+  if (match->GetActualTime_ms() / 500 != configBucket) {
+    configBucket = match->GetActualTime_ms() / 500;
+    agility = GetConfiguration()->GetReal("gameplay_agilityfactor", _default_AgilityFactor);
+    acceleration = GetConfiguration()->GetReal("gameplay_accelerationfactor", _default_AccelerationFactor);
+  }
+  _cache_AgilityFactor = agility;
+  _cache_AccelerationFactor = acceleration;
 
   // this might be the solution to long-term inbalance
   decayingPositionOffset *= 0.95f;
@@ -438,6 +446,7 @@ void Humanoid::Process() {
         if (player->GetDebug() && bumpyRideBias > 0.01f) printf("bumpyridebias (trap): %f\n", bumpyRideBias);
 
         match->GetBall()->Touch(touchVec);
+        match->GetBall()->TriggerBallTouchSound(std::pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f), Ball::e_Golpe_Control);
         match->GetBall()->SetRotation(xRot, yRot, 0, 0.5f * (1.0f - bumpyRideBias));
 
         team->SetLastTouchPlayer(CastPlayer(), GetTouchTypeForBodyPart(currentAnim->anim->GetVariable("touch_bodypart")));
@@ -456,6 +465,7 @@ void Humanoid::Process() {
         if (player->GetDebug() && bumpyRideBias > 0.01f) printf("bumpyridebias (ballcontrol): %f\n", bumpyRideBias);
 
         match->GetBall()->Touch(touchVec);
+        match->GetBall()->TriggerBallTouchSound(std::pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f), Ball::e_Golpe_Control);
         match->GetBall()->SetRotation(xRot, yRot, 0, 0.6f * (1.0f - bumpyRideBias)); // 1.0
 
         team->SetLastTouchPlayer(CastPlayer(), GetTouchTypeForBodyPart(currentAnim->anim->GetVariable("touch_bodypart")));
@@ -539,7 +549,7 @@ void Humanoid::Process() {
         if (player->GetDebug() && bumpyRideBias > 0.01f) printf("bumpyridebias (pass): %f\n", bumpyRideBias);
 
         match->GetBall()->Touch(touchVec);
-        match->GetBall()->TriggerBallTouchSound(std::pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f));
+        match->GetBall()->TriggerBallTouchSound(std::pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f), currentAnim->functionType == e_FunctionType_ShortPass && touchVec.coords[2] < 3.0f ? Ball::e_Golpe_Pase : Ball::e_Golpe_Centro);
 
         float forwardness = 3.5f;
         if (currentAnim->functionType == e_FunctionType_HighPass) forwardness = -1.3f;
@@ -588,7 +598,7 @@ void Humanoid::Process() {
 
         match->GetBall()->Touch(touchVec);
         match->GetBall()->SetRotation(xRot, yRot, zRot, 0.7f * (1.0f - bumpyRideBias));
-        match->GetBall()->TriggerBallTouchSound(pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f));
+        match->GetBall()->TriggerBallTouchSound(pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f), Ball::e_Golpe_Tiro);
 
         team->SetLastTouchPlayer(CastPlayer(), GetTouchTypeForBodyPart(currentAnim->anim->GetVariable("touch_bodypart")));
         match->GetMatchData()->AddShot(team->GetID());
@@ -605,6 +615,7 @@ void Humanoid::Process() {
         if (player->GetDebug() && bumpyRideBias > 0.01f) printf("bumpyridebias (interfere): %f\n", bumpyRideBias);
 
         match->GetBall()->Touch(touchVec);
+        match->GetBall()->TriggerBallTouchSound(std::pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f), Ball::e_Golpe_Control);
         match->GetBall()->SetRotation(xRot, yRot, 0.3f * (1.0f - bumpyRideBias));
         team->SetLastTouchPlayer(CastPlayer(), e_TouchType_Accidental); // it's not truly accidental, but the resulting direction somewhat is, so goalies may fetch these balls
       }
@@ -642,6 +653,7 @@ void Humanoid::Process() {
           if (Verbose() && bumpyRideBias > 0.01f) printf("bumpyridebias (deflect): %f\n", bumpyRideBias);
 
           match->GetBall()->Touch(touchVec);
+          match->GetBall()->TriggerBallTouchSound(std::pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f), Ball::e_Golpe_Control);
           match->GetBall()->SetRotation(0, 0, 0, 0.2f * (1.0f - bumpyRideBias));
         }
         team->SetLastTouchPlayer(CastPlayer(), e_TouchType_Accidental);
@@ -656,6 +668,7 @@ void Humanoid::Process() {
         if (player->GetDebug() && bumpyRideBias > 0.01f) printf("bumpyridebias (sliding): %f\n", bumpyRideBias);
 
         match->GetBall()->Touch(touchVec);
+        match->GetBall()->TriggerBallTouchSound(std::pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f), Ball::e_Golpe_Control);
 
         team->SetLastTouchPlayer(CastPlayer(), e_TouchType_Accidental);
       }

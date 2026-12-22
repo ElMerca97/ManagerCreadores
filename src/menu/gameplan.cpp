@@ -300,21 +300,6 @@ namespace {
     return tacticsState[team];
   }
 
-  Gui2Caption *AddCaption(Gui2WindowManager *wm, Gui2Page *page, const std::string &name, float x, float y, float h, const std::string &text, const Vector3 &color) {
-    Gui2Caption *caption = new Gui2Caption(wm, name, x, y, 60, h, text);
-    caption->SetColor(color);
-    page->AddView(caption);
-    caption->Show();
-    return caption;
-  }
-
-  void AddBackground(Gui2WindowManager *wm, Gui2Page *page, const std::string &name, float x = 10, float w = 80) {
-    Gui2Image *bg = new Gui2Image(wm, name, x, 10, w, 76);
-    bg->LoadImage("media/menu/backgrounds/black.png");
-    page->AddView(bg);
-    bg->Show();
-  }
-
   std::string RoleName(e_PlayerRole role) {
     if (role == e_PlayerRole_GK) return Tr("POR", "GK");
     if (role == e_PlayerRole_CB || role == e_PlayerRole_LB || role == e_PlayerRole_RB) return "DEF";
@@ -332,52 +317,105 @@ namespace {
 
 }
 
-MatchTacticsPage::MatchTacticsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
-  teamID = pageData.properties->GetInt("teamID", 0);
-  AddBackground(windowManager, this, "mtactics_bg", 3, 94);
-  AddCaption(windowManager, this, "mtactics_title", 6, 12, 4, Tr("Formación y tácticas", "Formation and tactics"), GOLD);
+// las dos pestañas ocupan toda la pantalla: el marcador de arriba les tapaba el título (onthepitch/match.cpp lo oculta)
+static int matchSubsOpen = 0;
 
-  Gui2Grid *grid = new Gui2Grid(windowManager, "mtactics_grid", 6, 18.5, 0, 0);
+namespace {
+  // "Táctica, formación y cambios": un solo botón en la pausa y el entretiempo, dos pestañas. Mismo marco que los demás
+  // menús: fondo atenuado, panel, título, pestañas arriba a la derecha y la barra de ayudas
+  void SwitchPlanTab(Gui2WindowManager *wm, Gui2Page *page, int teamID, int tab) {
+    Properties properties;
+    properties.Set("teamID", teamID);
+    wm->GetPagePath()->Pop(); // una pestaña reemplaza a la otra: Esc vuelve a la pausa
+    page->CreatePage(tab == 0 ? e_PageID_MatchTactics : e_PageID_MatchSubs, properties);
+  }
+
+  // izquierda / derecha en una pestaña van a la otra: lo "más cercano" a la derecha de la primera era un botón de abajo
+  bool PlanTabNav(const std::vector<Gui2Button*> &nav, const Vector3 &d) {
+    if (std::fabs(d.coords[0]) <= 0.5f) return false;
+    Gui2Button *a = 0, *b = 0;
+    for (Gui2Button *x : nav) { if (x->GetName() == "plan_tab0") a = x; if (x->GetName() == "plan_tab1") b = x; }
+    if (!a || !b) return false;
+    if (a->IsFocussed() && d.coords[0] > 0) { b->SetFocus(); return true; }
+    if (b->IsFocussed() && d.coords[0] < 0) { a->SetFocus(); return true; }
+    return false;
+  }
+
+  std::vector<Gui2Button*> PlanFrame(Gui2WindowManager *wm, Gui2Page *page, int teamID, int tab) {
+    float sx, sw;
+    UiStyle::ScreenSpan(wm, sx, sw);
+    UiStyle::Image(wm, page, "plan_dim", sx, 0, sw, 100, "media/menu/ui/dim.png");
+    UiStyle::Panel(wm, page, "plan_panel", 3, 4, 94, 87.5f);
+    UiStyle::Title(wm, page, "plan_title", 6, 5, Tr("Táctica, formación y cambios", "Tactics, formation and subs"));
+    UiStyle::Text(wm, page, "plan_team", 6, 12.8f, 2.2f, GetGameTask()->GetMatch()->GetTeam(teamID)->GetTeamData()->GetName(), UiStyle::MUTED)->SetMaxWidth(50);
+    std::vector<Gui2Button*> tabs;
+    const char *names[2][2] = { { "Formación y táctica", "Formation and tactics" }, { "Cambios", "Substitutions" } };
+    for (int t = 0; t < 2; t++) { // debajo de la barra del título: arriba a la derecha va el logo
+      Gui2Button *b = new Gui2Button(wm, "plan_tab" + int_to_str(t), 62 + t * 17.5f, 12.6f, 16.5f, 3.4f, Tr(names[t][0], names[t][1]));
+      b->SetToggleable(true);
+      b->SetToggled(t == tab);
+      if (t != tab) b->sig_OnClick.connect(boost::bind(&SwitchPlanTab, wm, page, teamID, t));
+      page->AddView(b);
+      b->Show();
+      tabs.push_back(b);
+    }
+    UiStyle::Hints(wm, page, "plan_help", Tr("Flechas: elegir  ·  Enter: aceptar  ·  Esc: volver", "Arrows: select  ·  Enter: confirm  ·  Esc: back"));
+    return tabs;
+  }
+}
+
+MatchTacticsPage::MatchTacticsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
+  matchSubsOpen++;
+  teamID = pageData.properties->GetInt("teamID", 0);
+  nav = PlanFrame(windowManager, this, teamID, 0);
+
+  // una fila por instrucción: el nombre a la izquierda y sus opciones en botones; primero la formación (como el plan de
+  // juego del PES). Lo elegido queda marcado y se aplica al momento
+  const float labelX = 6, x0 = 21.5f, bw = 14, step = 14.8f, y0 = 18.5f, rowStep = 6.6f, bh = 3.2f;
   Gui2Button *focus = 0;
-  // primero la formación (como el plan de juego del PES); la elegida queda marcada
   Match *match = GetGameTask()->GetMatch();
-  Gui2Caption *formationLabel = new Gui2Caption(windowManager, "mtactics_flabel", 0, 0, 15, 3, Tr("Formación", "Formation"));
-  formationLabel->SetColor(MUTED);
-  grid->AddView(formationLabel, 0, 0);
+  UiStyle::Text(windowManager, this, "mtactics_flabel", labelX, y0 + 0.4f, 2.4f, Tr("Formación", "Formation"), UiStyle::MUTED)->SetMaxWidth(x0 - labelX - 1);
   for (int i = 0; i < Career::FORMATION_COUNT; i++) {
-    Gui2Button *b = new Gui2Button(windowManager, "mtactics_f" + int_to_str(i), 0, 0, 14, 2.9, Career::FormationName(i, matchF11));
+    Gui2Button *b = new Gui2Button(windowManager, "mtactics_f" + int_to_str(i), x0 + i * step, y0, bw, bh, Career::FormationName(i, matchF11));
     b->SetToggleable(true);
     b->SetToggled(i == FormationShown(match));
     b->sig_OnClick.connect(boost::bind(&MatchTacticsPage::PickFormation, this, i));
-    grid->AddView(b, 0, i + 1);
+    this->AddView(b);
+    b->Show();
     formationButtons.push_back(b);
+    nav.push_back(b);
     if (!focus || b->IsToggled()) focus = b;
   }
   MatchBridge::Tactics &state = TacticsOf(teamID);
   const std::vector<TacticRow> &rows = TacticRows();
   buttons.resize(rows.size());
   for (unsigned int r = 0; r < rows.size(); r++) {
-    Gui2Caption *label = new Gui2Caption(windowManager, "mtactics_label" + int_to_str(r), 0, 0, 15, 3, Tr(rows[r].es, rows[r].en));
-    label->SetColor(MUTED);
-    grid->AddView(label, r + 1, 0);
+    float y = y0 + (r + 1) * rowStep;
+    UiStyle::Text(windowManager, this, "mtactics_label" + int_to_str(r), labelX, y + 0.4f, 2.4f, Tr(rows[r].es, rows[r].en), UiStyle::MUTED)->SetMaxWidth(x0 - labelX - 1);
     for (unsigned int o = 0; o < rows[r].options.size(); o++) {
       const TacticOption &option = rows[r].options[o];
-      Gui2Button *b = new Gui2Button(windowManager, "mtactics_b" + int_to_str(r) + "_" + int_to_str(o), 0, 0, 14, 2.9, Tr(option.es, option.en));
+      Gui2Button *b = new Gui2Button(windowManager, "mtactics_b" + int_to_str(r) + "_" + int_to_str(o), x0 + o * step, y, bw, bh, Tr(option.es, option.en));
       b->SetToggleable(true);
       b->SetToggled(state[rows[r].key] == option.value);
       b->sig_OnClick.connect(boost::bind(&MatchTacticsPage::Pick, this, r, o));
-      grid->AddView(b, r + 1, o + 1);
+      this->AddView(b);
+      b->Show();
       buttons[r].push_back(b);
+      nav.push_back(b);
     }
   }
-  grid->UpdateLayout(0.5, 0.5, 1.2, 1.2);
-  this->AddView(grid);
-  grid->Show();
-
-  AddCaption(windowManager, this, "mtactics_hint", 8, 80, 2.5, Tr("Se aplican al momento  ·  ESC para volver", "Applied right away  ·  ESC to go back"), MUTED);
+  UiStyle::Text(windowManager, this, "mtactics_hint", labelX, y0 + (rows.size() + 1) * rowStep + 1, 2.2f, Tr("Se aplican al momento.", "Applied right away."), UiStyle::MUTED);
 
   if (focus) focus->SetFocus();
   this->Show();
+}
+
+MatchTacticsPage::~MatchTacticsPage() { matchSubsOpen--; }
+
+void MatchTacticsPage::ProcessWindowingEvent(WindowingEvent *event) {
+  Vector3 d = event->GetDirection();
+  if (d.coords[0] == 0 && d.coords[1] == 0) { Gui2Page::ProcessWindowingEvent(event); return; }
+  if (!PlanTabNav(nav, d)) UiStyle::NavigateNearest(nav, d);
 }
 
 namespace {
@@ -435,8 +473,6 @@ bool MatchSwapPositions(int teamID, Player *a, Player *b) {
   return done;
 }
 
-// la pantalla de cambios ocupa toda la pantalla: el marcador de arriba le tapaba el título (onthepitch/match.cpp lo oculta)
-static int matchSubsOpen = 0;
 
 MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData), selectedOut(-1) {
   matchSubsOpen++;
@@ -450,21 +486,18 @@ MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageDat
 
   // como la plantilla de la carrera: cancha vertical (arco propio abajo) con las cartas de los que juegan en su puesto,
   // con energía y nota debajo; los suplentes a la derecha. Se elige una carta de la cancha y después la del que entra
-  Gui2Image *bg = new Gui2Image(windowManager, "msubs_bg", 3, 4, 94, 92);
-  bg->LoadImage("media/menu/backgrounds/black.png");
-  this->AddView(bg);
-  bg->Show();
-  const float px = 5, py = 6, pw = 56, ph = 88, h = matchF11 ? 12.5f : 16, rx = 64, rw = 31;
+  std::vector<Gui2Button*> tabs = PlanFrame(windowManager, this, teamID, 1);
+  const float px = 5, py = 16, pw = 56, ph = 74, h = matchF11 ? 11.5f : 14.5f, rx = 64, rw = 31;
   Gui2Image *pitch = new Gui2Image(windowManager, "msubs_pitch", px, py, pw, ph);
   pitch->LoadImage("media/menu/cards/pitch.png");
   this->AddView(pitch);
   pitch->Show();
 
-  UiStyle::Text(windowManager, this, "msubs_title", rx, 5.5f, 4.2f, Tr("Cambios", "Substitutions") + "   " + Tr("(quedan ", "(") + int_to_str(left) + Tr(")", " left)"), GOLD)->SetMaxWidth(rw);
-  hint = UiStyle::Text(windowManager, this, "msubs_hint", rx, 11, 2.2f, left > 0 ? Tr("Elegí uno de la cancha y después un suplente (cambio) u otro de la cancha (cambian de puesto)  ·  Esc: volver", "Pick a player on the pitch, then a substitute (sub) or another player on the pitch (swap positions)  ·  Esc: back")
-                                                                           : Tr("Sin cambios: elegí dos de la cancha para que cambien de puesto  ·  Esc: volver", "No subs left: pick two on the pitch to swap positions  ·  Esc: back"), MUTED);
+  UiStyle::Text(windowManager, this, "msubs_title", rx, 17.5f, 3.2f, Tr("Quedan ", "") + int_to_str(left) + Tr(" cambios", " subs left"), UiStyle::GOLD)->SetMaxWidth(rw);
+  hint = UiStyle::Text(windowManager, this, "msubs_hint", rx, 21.5f, 2.2f, left > 0 ? Tr("Elegí uno de la cancha y después un suplente (cambio) u otro de la cancha (cambian de puesto)", "Pick a player on the pitch, then a substitute (sub) or another player on the pitch (swap positions)")
+                                                                           : Tr("Sin cambios: elegí dos de la cancha para que cambien de puesto", "No subs left: pick two on the pitch to swap positions"), UiStyle::MUTED);
   hint->SetMaxWidth(rw);
-  UiStyle::Text(windowManager, this, "msubs_legend", rx, 14, 2.0f, Tr("Debajo de cada carta: energía y nota del partido", "Under each card: energy and match rating"), MUTED)->SetMaxWidth(rw);
+  UiStyle::Text(windowManager, this, "msubs_legend", rx, 24.5f, 2.0f, Tr("Debajo de cada carta: energía y nota del partido", "Under each card: energy and match rating"), MUTED)->SetMaxWidth(rw);
 
   const float cw = PlayerCard::Width(windowManager, h), infoH = 2.1f;
   // GF: x -1 arco propio .. 1 rival, y +1 izquierda
@@ -506,9 +539,9 @@ MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageDat
   }
 
   // suplentes en 2 columnas (3 si son más de 8); las cartas se achican para caber
-  const float benchY = 18;
+  const float benchY = 28;
   int benchCols = bench.size() > 8 ? 3 : 2, benchRows = std::max(1, (int(bench.size()) + benchCols - 1) / benchCols);
-  float bh = std::min(std::min(h, (95 - benchY) / benchRows / 1.04f - 0.5f), ((rw + 1) / benchCols - 1) / (PlayerCard::Width(windowManager, 1) * 1.06f));
+  float bh = std::min(std::min(h, (90 - benchY) / benchRows / 1.04f - 0.5f), ((rw + 1) / benchCols - 1) / (PlayerCard::Width(windowManager, 1) * 1.06f));
   for (unsigned int i = 0; i < bench.size(); i++) {
     float x = rx + (i % benchCols) * (PlayerCard::Width(windowManager, bh) * 1.06f + 1.0f), y = benchY + (i / benchCols) * (bh * 1.04f + 0.5f);
     PlayerCard *card = new PlayerCard(windowManager, "msubs_in" + int_to_str(i), x, y, bh, bench[i]->GetPlayerData()->GetDatabaseID());
@@ -520,6 +553,7 @@ MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageDat
   }
   if (bench.empty()) UiStyle::Text(windowManager, this, "msubs_nobench", rx, benchY, 2.6f, Tr("Sin suplentes.", "No substitutes."), MUTED);
 
+  nav.insert(nav.end(), tabs.begin(), tabs.end());
   int focus = pageData.properties->GetInt("focus", 0);
   if (!outCards.empty()) outCards[focus >= 0 && focus < (int)outCards.size() ? focus : 0]->SetFocus(); else this->SetFocus();
   this->Show();
@@ -528,7 +562,7 @@ MatchSubsPage::MatchSubsPage(Gui2WindowManager *windowManager, const Gui2PageDat
 void MatchSubsPage::ProcessWindowingEvent(WindowingEvent *event) {
   Vector3 d = event->GetDirection();
   if (d.coords[0] == 0 && d.coords[1] == 0) { Gui2Page::ProcessWindowingEvent(event); return; }
-  UiStyle::NavigateNearest(nav, d);
+  if (!PlanTabNav(nav, d)) UiStyle::NavigateNearest(nav, d);
 }
 
 void MatchSubsPage::PickOut(int index) {

@@ -114,6 +114,7 @@ CROWD = mat("publico", TEX["publico"], "media/textures/stadium/publico_hd_normal
 AD = mat("publicidad", "media/textures/stadium/ad_placeholder.jpg", shine=0.1, strength=0.2)
 TRACK = mat("piso", "media/textures/stadium/greenish_floor.png")
 GROUND = mat("suelo", TEX["suelo"])
+EXT = mat("exterior", REL + "/exterior.png")   # tools/blender/texturas_uruguay.ps1
 # De texturas_creadores.ps1:
 TRAPOS = [mat(n, REL + "/%s.png" % n) for n in ("trapo_escudo", "trapo_maldonado", "trapo_creadores", "trapo_vamos")]
 FLAG = mat("bandera", REL + "/bandera.png")
@@ -131,7 +132,7 @@ TREE = mat("arbol", TEX["arbol"])
 SAND = mat("arena", TEX["arena"])
 SEA = mat("mar", TEX["mar"], shine=0.6, strength=0.6)
 METAL = mat("metal", TEX["metal"], shine=0.4, strength=0.3)
-MATS = [BLUE, YELLOW, CONCRETE, DARK, GLASS, LAMP, CROWD, AD, TRACK, GROUND, *TRAPOS, FLAG, *TEAM.values(), *CROWD_SIDE, SIGN, CREST, *FACADES,
+MATS = [BLUE, YELLOW, CONCRETE, DARK, EXT, GLASS, LAMP, CROWD, AD, TRACK, GROUND, *TRAPOS, FLAG, *TEAM.values(), *CROWD_SIDE, SIGN, CREST, *FACADES,
         ROOF, SIDEWALK, TREE, SAND, SEA, METAL]
 
 
@@ -223,7 +224,7 @@ def tier_profile(start, height, rows, depth, rise, bottom=None):
         pts.append((d, h, BLUE))           # contrahuella azul
         h += rise
     pts.append((d, h, DARK))               # muro trasero
-    pts.append((d + 0.4, h + 1.8, DARK))
+    pts.append((d + 0.4, h + 1.8, EXT))    # fachada de afuera (pilares y aberturas)
     pts.append((d + 0.4, bottom, DARK))    # parte de abajo (vuelo, techo del túnel) o suelo
     return pts
 

@@ -40,6 +40,7 @@ class LegendPage : public Gui2Page {
     virtual void ProcessWindowingEvent(WindowingEvent *event);
   protected:
     void Reload();
+    std::vector<Gui2Button*> nav; // los mosaicos
 };
 
 class LegendTablePage : public Gui2Page {

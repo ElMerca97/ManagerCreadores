@@ -18,6 +18,9 @@
 
 using namespace blunted;
 
+// marcador arriba y estadísticas enfrentadas a la derecha (entretiempo y final del partido)
+void MatchSummary(Gui2WindowManager *wm, Gui2Page *page, Match *match, const std::string &title, const std::string &clock, const std::string &statsTitle);
+
 class MatchPhasePage : public Gui2Page {
 
   public:
@@ -25,7 +28,6 @@ class MatchPhasePage : public Gui2Page {
     virtual ~MatchPhasePage();
 
     void GoGamePlan(int teamID);
-    void GoSubstitutions(int teamID);
     void GoReplay();
     void GoCamera();
     void GoSettings();

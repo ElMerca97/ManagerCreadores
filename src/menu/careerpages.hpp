@@ -38,6 +38,8 @@ class CareerPage : public Gui2Page {
     void NewSeason();
     void GoMainMenu();
     virtual void ProcessWindowingEvent(WindowingEvent *event);
+  protected:
+    std::vector<Gui2Button*> nav; // los mosaicos
 };
 
 // tabla de posiciones completa (también la usa Ser Leyenda); highlightTeam sale resaltado
@@ -96,6 +98,6 @@ class CareerTrainingPage : public Gui2Page {
 };
 
 // partido de la carrera (o entrenamiento): el teclado maneja al club del usuario si control
-void StartCareerMatch(Gui2WindowManager *windowManager, Gui2Page *page, int home, int away, bool control);
+void StartCareerMatch(Gui2WindowManager *windowManager, Gui2Page *page, int home, int away, bool control, bool options = false); // options: pasa por las opciones del partido
 
 #endif

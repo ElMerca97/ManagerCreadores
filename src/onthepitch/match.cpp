@@ -8,6 +8,7 @@
 #include "../main.hpp"
 
 #include "proceduralpitch.hpp"
+#include "systems/graphics/graphics_system.hpp" // blobShadows
 
 #include "scene/objectfactory.hpp"
 #include "utils/splitgeometry.hpp"
@@ -1195,8 +1196,9 @@ void Match::Get() {
 
 // CREADORES_PERF=1: en qué se va el paso de la simulación, en el log cada 1000 pasos
 namespace {
-  const char *perfNames[] = { "ticks", "arbitro", "pelota", "imagen", "equipos", "oficiales", "resto" };
-  double perfMs[7] = {}, perfMark = 0;
+  const char *perfNames[] = { "ticks", "arbitro", "pelota", "imagen", "equipos", "oficiales", "posesion", "colisiones", "publico", "resto" };
+  const int PERF_N = 10;
+  double perfMs[PERF_N] = {}, perfMark = 0;
   int perfSteps = 0;
   bool perfOn = getenv("CREADORES_PERF") != 0;
   void PerfMark(int part) {
@@ -1211,10 +1213,14 @@ void Match::Process() {
   PerfMark(-1);
   struct PerfEnd { ~PerfEnd() {
     if (!perfOn) return;
-    PerfMark(6);
+    PerfMark(PERF_N - 1);
     if (++perfSteps < 1000) return;
     std::string r;
-    for (int i = 0; i < 7; i++) { r += std::string(perfNames[i]) + " " + real_to_str(perfMs[i] / perfSteps) + "  "; perfMs[i] = 0; }
+    for (int i = 0; i < PERF_N; i++) { r += std::string(perfNames[i]) + " " + real_to_str(perfMs[i] / perfSteps) + "  "; perfMs[i] = 0; }
+    extern double creadoresPerfPlayer[5]; // player/player.cpp
+    r += "| jugadores: ia " + real_to_str(creadoresPerfPlayer[0] / perfSteps) + "  tactica " + real_to_str(creadoresPerfPlayer[1] / perfSteps) + "  cuerpo " + real_to_str(creadoresPerfPlayer[2] / perfSteps) +
+         "  (elegir animacion " + real_to_str(creadoresPerfPlayer[3] / perfSteps) + " ms, " + real_to_str(creadoresPerfPlayer[4] / perfSteps) + " busquedas)";
+    for (int i = 0; i < 5; i++) creadoresPerfPlayer[i] = 0;
     perfSteps = 0;
     Log(e_Notice, "Match", "perf", r);
   } } perfEnd;
@@ -1289,8 +1295,8 @@ void Match::Process() {
     officials->Process();
     PerfMark(5);
 
-    teams[0]->UpdatePossessionStats();
-    teams[1]->UpdatePossessionStats();
+    teams[0]->UpdatePossessionStats(true);
+    teams[1]->UpdatePossessionStats(true);
     CalculateBestPossessionTeamID();
 
     if (GetBallRetainer() == 0) {
@@ -1314,7 +1320,9 @@ void Match::Process() {
     //if (GetDebugMode() == e_DebugMode_Tactical)
     //GetLargeDebugCircle()->SetPosition(designatedPossessionPlayer->GetPosition());
 
+    PerfMark(6);
     CheckHumanoidCollisions(); // todo: should not read geoms during process
+    PerfMark(7);
 
 
     // crowd excitement
@@ -1345,6 +1353,7 @@ void Match::Process() {
     }
 
 
+    PerfMark(8);
     // time
 
     if (IsInPlay() && !IsInSetPiece()) matchTime_ms += 10 * (1.0f / matchDurationFactor);
@@ -1704,6 +1713,20 @@ void Match::Put() {
     teams[0]->Put();
     teams[1]->Put();
     officials->Put();
+
+    { // sombras de contacto (sólo se usan sin mapa de sombras): posición dibujada de cada jugador y de la pelota
+      int n = 0;
+      std::vector<PlayerBase*> all;
+      for (int t = 0; t < 2; t++) { std::vector<Player*> ps; teams[t]->GetActivePlayers(ps); all.insert(all.end(), ps.begin(), ps.end()); }
+      officials->GetPlayers(all);
+      for (unsigned int i = 0; i < all.size() && n < 39; i++) {
+        Vector3 p = all[i]->GetHumanoidNode()->GetDerivedPosition();
+        float *d = &blunted::blobShadows.data[n++ * 3]; d[0] = p.coords[0]; d[1] = p.coords[1]; d[2] = 1.8f;
+      }
+      Vector3 b = ball->GetBallGeom()->GetDerivedPosition();
+      float *d = &blunted::blobShadows.data[n++ * 3]; d[0] = b.coords[0]; d[1] = b.coords[1]; d[2] = -std::max(b.coords[2] - 0.11f, 0.0f); // negativa = pelota (altura sobre el césped)
+      blunted::blobShadows.count = n;
+    }
     Ceremony::Put(this);
 
   } else { // pause

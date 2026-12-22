@@ -4,6 +4,7 @@
 
 #include "cameramenu.hpp"
 #include "../lang.hpp"
+#include "uistyle.hpp"
 
 #include "../main.hpp"
 
@@ -24,15 +25,15 @@ CameraPage::CameraPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
 
   sliderZoom = sliderHeight = sliderFOV = sliderAngleFactor = 0;
 
-  Gui2Caption *title = new Gui2Caption(windowManager, "caption_camera", 30, 18, 40, 4, Tr("Cámara", "Camera"));
-  this->AddView(title);
-  title->Show();
+  // como la pausa: panel con el título dorado centrado
+  UiStyle::Panel(windowManager, this, "camera_panel", 28, 10, 44, 80);
+  UiStyle::Centered(windowManager, this, "caption_camera", 50, 13, 5, Tr("Cámara", "Camera"), 40, UiStyle::GOLD);
 
   const char *names[10][2] = { { "FC Tele retransmisión", "FC Tele Broadcast" }, { "FC Cooperativa", "FC Co-op" }, { "FC Dinámica", "FC Dynamic" },
                                { "FC De fondo a fondo", "FC End to End" }, { "FC Pro (jugador)", "FC Pro" },
                                { "PES Ancha", "PES Wide" }, { "PES Larga", "PES Long" }, { "PES Dinámica ancha", "PES Dynamic Wide" },
                                { "PES Vista de aficionado", "PES Fan View" }, { "PES TV en directo", "PES Live Broadcast" } };
-  Gui2Grid *grid = new Gui2Grid(windowManager, "camgrid", 30, 24, 40, 48);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "camgrid", 30, 21, 40, 56);
   Gui2Button *first = 0;
   for (int i = 0; i < 10; i++) {
     Gui2Button *button = new Gui2Button(windowManager, "button_cam" + int_to_str(i), 0, 0, 40, 4.2, "F" + int_to_str(i + 1) + "   " + Tr(names[i][0], names[i][1]));
@@ -44,11 +45,7 @@ CameraPage::CameraPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   this->AddView(grid);
   grid->Show();
 
-  Gui2Caption *hint = new Gui2Caption(windowManager, "caption_camera_hint", 0, 82, 80, 2.5, Tr("+ / -  o rueda: zoom   ·   Retroceso: restablecer", "+ / -  or wheel: zoom   ·   Backspace: reset"));
-  hint->SetColor(Vector3(154, 161, 174));
-  hint->SetPosition(50 - hint->GetTextWidthPercent() * 0.5f, 82);
-  this->AddView(hint);
-  hint->Show();
+  UiStyle::Centered(windowManager, this, "caption_camera_hint", 50, 82, 2.3f, Tr("+ / -  o rueda: zoom   ·   Retroceso: restablecer", "+ / -  or wheel: zoom   ·   Backspace: reset"), 40, UiStyle::MUTED);
 
   first->SetFocus();
 

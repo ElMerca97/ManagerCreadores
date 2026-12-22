@@ -73,7 +73,7 @@ try {
   // 2. final de la Liga: la CPU juega en los dos equipos; "penales" termina la prórroga
   fs.copyFileSync(path.join(__dirname, "torneo_final.sqlite"), path.join(SAVES, "torneo.sqlite"));
   log = run("final_liga", [...MENU, "key Right", "wait 300", "key Right", "wait 600", "key Return", "wait 3000", shot("liga_hub"),
-    "key Return", "wait 45000", "key Return", "wait 3000", "key Return", "wait 20000", "penales", "wait 15000", shot("liga_tanda"),
+    "key Return", "wait 45000", "key Return", "wait 2500", shot("liga_opciones"), "key Return", "wait 3000", "key Return", "wait 20000", "penales", "wait 15000", shot("liga_tanda"),
     "wait 100000", shot("liga_ceremonia"), "wait 60000", shot("liga_resumen"), "key Return", "wait 5000", shot("liga_campeon"), "quit"],
     { CREADORES_TORNEO_CPU: "1" }, 330);
   const f = fixture(path.join(SAVES, "torneo.sqlite"));

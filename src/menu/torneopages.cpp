@@ -6,6 +6,7 @@
 #include "menutask.hpp"
 #include "widgets/playercard.hpp"
 #include "startmatch/loadingmatch.hpp"
+#include "startmatch/matchoptions.hpp"
 #include "../main.hpp"
 #include "../lang.hpp"
 #include "utils/gui2/widgets/grid.hpp"
@@ -88,6 +89,8 @@ namespace {
 TorneoStartPage::TorneoStartPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   if (Career::IsActive()) Career::Close(); // una partida a la vez
   if (Legend::IsActive()) Legend::Close();
+  UiStyle::Title(windowManager, this, "torneostart_top", 8, 5, Tr("Liga", "League")); // como el inicio de Carrera y Leyenda
+  UiStyle::Hints(windowManager, this, "torneostart_help", Tr("Flechas: moverse  ·  Enter: elegir  ·  Esc: volver", "Arrows: move  ·  Enter: select  ·  Esc: back"));
   UiStyle::Panel(windowManager, this, "torneostart_bg", 25, 25, 50, 46);
   UiStyle::Title(windowManager, this, "torneostart_title", 28, 28, Tr("Liga", "League"));
   UiStyle::Text(windowManager, this, "torneostart_sub", 28, 34, 2.4, Tr("Armá un torneo, sorteo y final con copa", "Set up a tournament: draw, final and trophy"), UiStyle::MUTED);
@@ -252,8 +255,9 @@ TorneoCreatePage::TorneoCreatePage(Gui2WindowManager *windowManager, const Gui2P
   if (selectedOwn >= (int)squad.size()) selectedOwn = -1;
   const bool choosing = selectedOwn >= 0;
 
-  UiStyle::Panel(windowManager, this, "torneocreate_bg", 3, 4, 94, 92);
-  const float px = 5, py = 6, pw = 56, ph = 88, h = f11 ? 14 : 18, rx = 64, rw = 31;
+  UiStyle::Panel(windowManager, this, "torneocreate_bg", 3, 4, 94, 87.5f); // termina antes de la barra de ayudas
+  UiStyle::Hints(windowManager, this, "torneocreate_hints", Tr("Flechas: moverse  ·  Enter: elegir  ·  Esc: volver", "Arrows: move  ·  Enter: select  ·  Esc: back"));
+  const float px = 5, py = 6, pw = 56, ph = 84, h = f11 ? 14 : 18, rx = 64, rw = 31;
   UiStyle::Image(windowManager, this, "torneocreate_pitch", px, py, pw, ph, "media/menu/cards/pitch.png");
 
   UiStyle::Text(windowManager, this, "torneocreate_title", rx, 5.5f, 4.2f, Tr("Crea tu equipo", "Build your team"), UiStyle::WHITE)->SetMaxWidth(rw);
@@ -279,7 +283,7 @@ TorneoCreatePage::TorneoCreatePage(Gui2WindowManager *windowManager, const Gui2P
   const float cw = PlayerCard::Width(windowManager, h) * 1.06f, ch = h * 1.04f, listY = 30.5f;
   int benchCount = std::max(0, int(squad.size()) - int(starters)), benchCols = benchCount > 8 ? 3 : 2, benchRows = std::max(1, (benchCount + benchCols - 1) / benchCols);
   const float perHeight = PlayerCard::Width(windowManager, 1) * 1.06f; // ancho de la carta por cada % de alto
-  float bh = std::min({ h, (95 - listY) / benchRows / 1.04f - 0.5f, ((rw + 1) / benchCols - 1) / perHeight });
+  float bh = std::min({ h, (90 - listY) / benchRows / 1.04f - 0.5f, ((rw + 1) / benchCols - 1) / perHeight });
   for (size_t i = 0; i < squad.size(); i++) {
     float x, y, cardH = h;
     if (i == 0) { x = px + pw / 2 - cw / 2; y = py + ph - ch - 0.3f; }
@@ -314,7 +318,7 @@ TorneoCreatePage::TorneoCreatePage(Gui2WindowManager *windowManager, const Gui2P
     legendPage = std::max(0, std::min(legendPage, pages - 1));
     UiStyle::Text(windowManager, this, "torneocreate_legl", rx, 27.4f, 2.2f, Tr("Leyendas", "Legends") + "  ·  " + int_to_str(legendPage + 1) + " / " + int_to_str(pages), UiStyle::GOLD);
     const int rows = (LEGENDS_PER_PAGE + LEGEND_COLS - 1) / LEGEND_COLS;
-    float lh = std::min((89.5f - listY) / rows / 1.04f - 0.6f, ((rw + 1) / LEGEND_COLS - 1) / perHeight), lw = PlayerCard::Width(windowManager, lh) * 1.06f;
+    float lh = std::min((86.5f - listY) / rows / 1.04f - 0.6f, ((rw + 1) / LEGEND_COLS - 1) / perHeight), lw = PlayerCard::Width(windowManager, lh) * 1.06f;
     for (int k = 0; k < LEGENDS_PER_PAGE; k++) {
       int i = legendPage * LEGENDS_PER_PAGE + k;
       if (i >= (int)legends.size()) break;
@@ -327,7 +331,8 @@ TorneoCreatePage::TorneoCreatePage(Gui2WindowManager *windowManager, const Gui2P
       nav.push_back(card);
     }
     for (int d = 0; d < 2; d++) {
-      Gui2Button *b = new Gui2Button(windowManager, d == 0 ? "torneocreate_prev" : "torneocreate_next", rx + d * 15.8f, 91, 15.2f, 3.2f, d == 0 ? Tr("< Anteriores", "< Previous") : Tr("Siguientes >", "Next >"));
+      Gui2Button *b = new Gui2Button(windowManager, d == 0 ? "torneocreate_prev" : "torneocreate_next", rx + d * 15.8f, 87.2f, 15.2f, 3.2f, // arriba de la barra de ayudas
+                                      d == 0 ? Tr("< Anteriores", "< Previous") : Tr("Siguientes >", "Next >"));
       b->sig_OnClick.connect(boost::bind(&TorneoCreatePage::ChangePage, this, d == 0 ? -1 : 1));
       if ((d == 0 && legendPage == 0) || (d == 1 && legendPage >= pages - 1)) b->SetActive(false);
       this->AddView(b);
@@ -457,91 +462,102 @@ void TorneoDrawPage::ProcessWindowingEvent(WindowingEvent *event) {
 // ---------- centro del torneo ----------
 
 TorneoPage::TorneoPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
+  // como el Central del FC: barra de título, la copa debajo y todo en mosaicos
+  Gui2WindowManager *wm = windowManager;
   Torneo::Setup setup = Torneo::GetSetup();
-  UiStyle::Panel(windowManager, this, "torneo_bg", 2, 3, 96, 94);
-  // la copa a la izquierda
-  float ch = 40, cw = ch * (2.0f / 3.0f) / windowManager->GetAspectRatio();
-  UiStyle::Image(windowManager, this, "torneo_cup", 4 + (26 - cw) * 0.5f, 6, cw, ch, Torneo::CupImage(setup.cup));
-  Gui2Caption *cupName = UiStyle::Text(windowManager, this, "torneo_cupname", 4, 47, 3.2, Torneo::CupName(setup.cup), UiStyle::GOLD);
-  cupName->SetPosition(4 + (26 - cupName->GetTextWidthPercent()) * 0.5f, 47);
-  std::string info = int_to_str(setup.teams) + Tr(" equipos · ", " teams · ") + (setup.format == Torneo::F_Groups ? Tr("grupos y eliminación", "groups and knockout") : Tr("eliminación directa", "knockout")) +
-                     (setup.f11 ? Tr(" · F11", " · 11-a-side") : Tr(" · F8", " · 8-a-side"));
-  Gui2Caption *infoCap = UiStyle::Text(windowManager, this, "torneo_info", 4, 51, 2.0, info, UiStyle::MUTED);
-  infoCap->SetMaxWidth(26);
+  UiStyle::Title(wm, this, "torneo_title", 8, 5, Tr("Liga", "League"));
+  UiStyle::Hints(wm, this, "torneo_help", Tr("Flechas: moverse  ·  Enter: elegir  ·  Esc: menú principal", "Arrows: move  ·  Enter: select  ·  Esc: main menu"));
+  std::string info = int_to_str(setup.teams) + Tr(" equipos  ·  ", " teams  ·  ") + (setup.format == Torneo::F_Groups ? Tr("grupos y eliminación", "groups and knockout") : Tr("eliminación directa", "knockout")) +
+                     (setup.f11 ? Tr("  ·  fútbol 11", "  ·  11-a-side") : Tr("  ·  fútbol 8", "  ·  8-a-side"));
+  Gui2Caption *head = UiStyle::Text(wm, this, "torneo_head", 4, 14, 2.8f, Torneo::CupName(setup.cup), UiStyle::GOLD);
+  UiStyle::Text(wm, this, "torneo_info", 4 + head->GetTextWidthPercent() + 1.5f, 14.3f, 2.3f, info, UiStyle::MUTED);
+
+  const float top = 19.5f, rowH = 40, row2 = top + rowH + 1, row2H = 91.5f - row2;
+  // izquierda: la copa y quién juega (sólo se mira; los mosaicos que no van en nav nunca toman el foco)
+  Gui2Button *cupTile = UiStyle::Tile(wm, this, "torneo_t_cup", 4, top, 26, 91.5f - top, Tr("La copa", "The trophy"));
+  float ch = 34, cw = ch * (2.0f / 3.0f) / wm->GetAspectRatio();
+  UiStyle::Image(wm, cupTile, "torneo_cup", (26 - cw) * 0.5f, 5, cw, ch, Torneo::CupImage(setup.cup));
+  UiStyle::Centered(wm, cupTile, "torneo_cupname", 13, 40.5f, 3, Torneo::CupName(setup.cup), 23.6f, UiStyle::GOLD);
   for (int h = 0; h < setup.humans; h++) {
     int team = Torneo::HumanTeam(h);
     if (team < 0) continue;
-    Crest(windowManager, this, "torneo_hc" + int_to_str(h), team, 4, 56 + h * 5, 4);
-    UiStyle::Text(windowManager, this, "torneo_h" + int_to_str(h), 8, 56.7f + h * 5, 2.3, HumanName(h) + ": " + Torneo::TeamName(team) +
-                  (Torneo::ControllerOf(h) < 0 ? Tr(" (sin mando)", " (no gamepad)") : ""))->SetMaxWidth(22);
+    Crest(wm, cupTile, "torneo_hc" + int_to_str(h), team, 1.2f, 47 + h * 5, 4);
+    UiStyle::Text(wm, cupTile, "torneo_h" + int_to_str(h), 5.6f, 47.7f + h * 5, 2.1f, HumanName(h) + ": " + Torneo::TeamName(team) +
+                  (Torneo::ControllerOf(h) < 0 ? Tr(" (sin mando)", " (no gamepad)") : ""))->SetMaxWidth(19);
   }
 
-  // en el medio: lo último que pasó y el próximo partido
-  float mx = 33, mw = 33;
-  Gui2Caption *news = UiStyle::Text(windowManager, this, "torneo_news", mx, 6, 2.3, Torneo::News(), UiStyle::WHITE);
-  news->SetMaxWidth(mw);
-  Gui2Grid *grid = new Gui2Grid(windowManager, "torneo_grid", mx, 50, mw, 40);
-  std::vector<Gui2Button*> buttons;
+  // en el medio: el próximo partido o el campeón (el mosaico grande)
+  const float mw = 40;
+  struct Act { std::string text; void (TorneoPage::*fn)(); };
+  std::vector<Act> acts;
   Torneo::Fixture next;
+  Gui2Button *a = 0;
   if (Torneo::GetState() == Torneo::S_Finished) {
     int champ = Torneo::Champion();
-    UiStyle::Text(windowManager, this, "torneo_champ_l", mx, 14, 2.6, Tr("Campeón", "Champion"), UiStyle::GOLD);
-    Crest(windowManager, this, "torneo_champ_c", champ, mx, 18, 14);
-    UiStyle::Text(windowManager, this, "torneo_champ_n", mx + 13, 22, 4, Torneo::TeamName(champ))->SetMaxWidth(mw - 13);
-    AddButton(windowManager, grid, buttons, "torneo_b_champ", Tr("Ver al campeón", "See the champion"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::ShowChampion, this));
-    AddButton(windowManager, grid, buttons, "torneo_b_new", Tr("Nuevo torneo", "New tournament"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::NewTorneo, this));
+    a = UiStyle::Tile(wm, this, "torneo_t_main", 31, top, mw, rowH, Tr("Campeón", "Champion"));
+    Crest(wm, a, "torneo_champ_c", champ, mw * 0.5f - 8 / wm->GetAspectRatio(), 6, 16);
+    UiStyle::Centered(wm, a, "torneo_champ_n", mw * 0.5f, 24, 3.4f, Torneo::TeamName(champ), mw - 4, UiStyle::GOLD);
+    UiStyle::TileAction(wm, a, Tr("Ver al campeón", "See the champion"), 3.6f);
+    a->sig_OnClick.connect(boost::bind(&TorneoPage::ShowChampion, this));
+    acts.push_back({ Tr("Nuevo torneo", "New tournament"), &TorneoPage::NewTorneo });
   } else if (Torneo::NextFixture(next)) {
     bool human = Torneo::IsHumanFixture(next), final = next.stage == 2;
-    UiStyle::Text(windowManager, this, "torneo_next_l", mx, 14, 2.6, (human ? Tr("Tu próximo partido  ·  ", "Your next match  ·  ") : Tr("Próximo partido  ·  ", "Next match  ·  ")) +
-                  Torneo::StageName(next.stage, next.round), UiStyle::GOLD)->SetMaxWidth(mw);
+    a = UiStyle::Tile(wm, this, "torneo_t_main", 31, top, mw, rowH, (human ? Tr("Tu próximo partido", "Your next match") : Tr("Próximo partido", "Next match")) + "  ·  " + Torneo::StageName(next.stage, next.round));
     for (int s = 0; s < 2; s++) {
       int team = s == 0 ? next.home : next.away, h = Torneo::HumanOfTeam(team);
-      float x = s == 0 ? mx : mx + mw - 12;
-      Crest(windowManager, this, "torneo_next_c" + int_to_str(s), team, x + (12 - 10 / windowManager->GetAspectRatio()) * 0.5f, 19, 10);
-      Gui2Caption *n = UiStyle::Text(windowManager, this, "torneo_next_n" + int_to_str(s), x, 30.5f, 2.4, Torneo::TeamName(team));
-      n->SetMaxWidth(12);
-      if (h >= 0) UiStyle::Text(windowManager, this, "torneo_next_h" + int_to_str(s), x, 33.5f, 2.0, HumanName(h), UiStyle::GOLD);
+      float cx = mw * (s == 0 ? 0.24f : 0.76f);
+      Crest(wm, a, "torneo_next_c" + int_to_str(s), team, cx - 7 / wm->GetAspectRatio(), 6, 14);
+      UiStyle::Centered(wm, a, "torneo_next_n" + int_to_str(s), cx, 21.5f, 2.5f, Torneo::TeamName(team), mw * 0.44f, h >= 0 ? UiStyle::GOLD : UiStyle::WHITE);
+      if (h >= 0) UiStyle::Centered(wm, a, "torneo_next_h" + int_to_str(s), cx, 24.8f, 1.9f, HumanName(h), mw * 0.44f, UiStyle::MUTED);
     }
-    UiStyle::Text(windowManager, this, "torneo_next_vs", mx + mw * 0.5f - 2.5f, 22, 5, "VS", UiStyle::GOLD);
-    if (human || final) AddButton(windowManager, grid, buttons, "torneo_b_play", human ? Tr("Jugar el partido", "Play the match") : Tr("Ver la final", "Watch the final"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::Play, this));
-    AddButton(windowManager, grid, buttons, "torneo_b_sim", final ? Tr("Simular la final", "Simulate the final") : Tr("Simular este partido", "Simulate this match"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::Simulate, this));
-    if (!human && !final) AddButton(windowManager, grid, buttons, "torneo_b_until", Tr("Simular hasta el próximo de un jugador", "Simulate to the next player match"), mw)->sig_OnClick.connect(boost::bind(&TorneoPage::SimulateUntil, this));
-    if (human || final) { // antes de jugarlo: con qué pelota y qué árbitro (la vista previa va a la derecha)
-      looks.Create(windowManager, this, "torneo_looks", mw - 4, 4);
-      grid->AddView(looks.ball, buttons.size(), 0);
-      grid->AddView(looks.referee, buttons.size() + 1, 0);
+    UiStyle::Centered(wm, a, "torneo_next_vs", mw * 0.5f, 10.5f, 5, "VS", 8, UiStyle::GOLD);
+    if (human || final) {
+      UiStyle::TileAction(wm, a, human ? Tr("Jugar el partido", "Play the match") : Tr("Ver la final", "Watch the final"), 3.6f);
+      a->sig_OnClick.connect(boost::bind(&TorneoPage::Play, this));
+      acts.push_back({ final ? Tr("Simular la final", "Simulate the final") : Tr("Simular este partido", "Simulate this match"), &TorneoPage::Simulate });
+    } else {
+      UiStyle::TileAction(wm, a, Tr("Simular este partido", "Simulate this match"), 3.6f);
+      a->sig_OnClick.connect(boost::bind(&TorneoPage::Simulate, this));
+      acts.push_back({ Tr("Simular hasta el próximo de un jugador", "Simulate to the next player match"), &TorneoPage::SimulateUntil });
     }
   }
-  int skip = looks.ball ? 2 : 0;
-  AddButton(windowManager, grid, buttons, "torneo_b_tables", Torneo::GroupCount() ? Tr("Grupos y llave", "Groups and bracket") : Tr("Llave", "Bracket"), mw, skip)->sig_OnClick.connect(boost::bind(&TorneoPage::Tables, this));
-  AddButton(windowManager, grid, buttons, "torneo_b_menu", Tr("Menú principal (se guarda)", "Main menu (saved)"), mw, skip)->sig_OnClick.connect(boost::bind(&TorneoPage::GoMainMenu, this));
-  grid->UpdateLayout(0.6);
-  this->AddView(grid);
-  grid->Show();
-  if (looks.ball) {
-    looks.Place(windowManager, mx + mw - 3.4f);
-    looks.ball->sig_OnChange.connect(boost::bind(&TorneoPage::UpdateLooks, this));
-    looks.referee->sig_OnChange.connect(boost::bind(&TorneoPage::UpdateLooks, this));
+  acts.push_back({ Torneo::GroupCount() ? Tr("Grupos y llave", "Groups and bracket") : Tr("Llave", "Bracket"), &TorneoPage::Tables });
+  acts.push_back({ Tr("Menú principal (se guarda)", "Main menu (saved)"), &TorneoPage::GoMainMenu });
+  if (a) nav.push_back(a);
+
+  // derecha: las demás acciones, una debajo de la otra
+  float ah = (rowH - 3) / 4;
+  for (size_t i = 0; i < acts.size(); i++) {
+    Gui2Button *t = UiStyle::Tile(wm, this, "torneo_t_act" + int_to_str(i), 72, top + i * (ah + 1), 24, ah, "");
+    UiStyle::Text(wm, t, "torneo_act_t" + int_to_str(i), 1.2f, (ah - 2.4f) * 0.5f, 2.4f, acts[i].text)->SetMaxWidth(21.6f);
+    t->sig_OnClick.connect(boost::bind(acts[i].fn, this));
+    nav.push_back(t);
   }
 
-  // a la derecha: los partidos de la fecha o ronda en curso
-  float rx = 69, rw = 27;
+  // abajo: los partidos de la fecha o ronda en curso, en dos columnas
   Torneo::Fixture cur;
   bool have = Torneo::NextFixture(cur);
   std::vector<Torneo::Fixture> all = Torneo::Fixtures(), round;
   int stage = have ? cur.stage : all.empty() ? 2 : all.back().stage, rnd = have ? cur.round : all.empty() ? 1 : all.back().round;
   for (const Torneo::Fixture &f : all) if (f.stage == stage && f.round == rnd) round.push_back(f);
-  UiStyle::Text(windowManager, this, "torneo_round_l", rx, 6, 2.6, Torneo::StageName(stage, rnd), UiStyle::GOLD)->SetMaxWidth(rw);
-  float rowH = std::min(5.0f, 84.0f / std::max<size_t>(1, round.size()));
+  const float bw = 65;
+  Gui2Button *b = UiStyle::Tile(wm, this, "torneo_t_round", 31, row2, bw, row2H, Torneo::StageName(stage, rnd));
+  b->sig_OnClick.connect(boost::bind(&TorneoPage::Tables, this)); // abajo del partido: la llave completa
+  nav.push_back(b);
+  size_t perCol = std::max<size_t>(1, (round.size() + 1) / 2);
+  float rowStep = std::min(4.0f, (row2H - 7) / perCol);
   for (size_t i = 0; i < round.size(); i++) {
     const Torneo::Fixture &f = round[i];
     std::string score = f.Played() ? int_to_str(f.hg) + " - " + int_to_str(f.ag) + (f.hp >= 0 ? " (" + int_to_str(f.hp) + "-" + int_to_str(f.ap) + ")" : "") : "vs";
     bool mine = Torneo::IsHumanFixture(f);
-    Gui2Caption *c = UiStyle::Text(windowManager, this, "torneo_r" + int_to_str(i), rx, 10.5f + i * rowH, std::min(2.3f, rowH * 0.55f),
-                                   Torneo::TeamName(f.home) + "  " + score + "  " + Torneo::TeamName(f.away), mine ? UiStyle::GOLD : f.Played() ? UiStyle::WHITE : UiStyle::MUTED);
-    c->SetMaxWidth(rw);
+    float x = 1.2f + (i / perCol) * (bw * 0.5f), y = 5.5f + (i % perCol) * rowStep;
+    UiStyle::Text(wm, b, "torneo_r" + int_to_str(i), x, y, std::min(2.3f, rowStep * 0.6f), Torneo::TeamName(f.home) + "  " + score + "  " + Torneo::TeamName(f.away),
+                  mine ? UiStyle::GOLD : f.Played() ? UiStyle::WHITE : UiStyle::MUTED)->SetMaxWidth(bw * 0.5f - 2);
   }
-  buttons[0]->SetFocus();
+  std::string news = Torneo::News();
+  if (!news.empty()) UiStyle::Text(wm, b, "torneo_news", 1.2f, row2H - 4, 1.9f, news, UiStyle::MUTED)->SetMaxWidth(bw - 2.4f);
+
+  nav.front()->SetFocus();
   this->Show();
 }
 
@@ -566,8 +582,7 @@ void StartTorneoMatch(Gui2WindowManager *windowManager, Gui2Page *page, int fixt
   GetMenuTask()->SetControllerSetup(sides);
   nextMatchF11 = Torneo::GetSetup().f11;
   Torneo::BeginMatch(fixtureID);
-  windowManager->GetPagePath()->Clear();
-  page->CreatePage(e_PageID_LoadingMatch);
+  OpenMatchOptions(page, [] { Torneo::CancelMatch(); }); // estadio, pelota, árbitro y camisetas antes de empezar
 }
 
 void TorneoPage::Play() {
@@ -600,14 +615,17 @@ void TorneoPage::GoMainMenu() {
 
 void TorneoPage::ProcessWindowingEvent(WindowingEvent *event) {
   if (event->IsEscape()) { GoMainMenu(); return; }
+  Vector3 d = event->GetDirection();
+  if (!nav.empty() && (d.coords[0] != 0 || d.coords[1] != 0)) { UiStyle::NavigateNearest(nav, d); return; } // mosaicos: al más cercano en esa dirección
   Gui2Page::ProcessWindowingEvent(event);
 }
 
 // ---------- grupos y llave ----------
 
 TorneoTablePage::TorneoTablePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
-  UiStyle::Panel(windowManager, this, "torneotable_bg", 2, 3, 96, 94);
-  UiStyle::Title(windowManager, this, "torneotable_title", 4, 5, (Torneo::GroupCount() ? Tr("Grupos y llave", "Groups and bracket") : Tr("Llave", "Bracket")) + Tr("   (Esc para volver)", "   (Esc to go back)"));
+  UiStyle::Panel(windowManager, this, "torneotable_bg", 2, 3, 96, 88);
+  UiStyle::Title(windowManager, this, "torneotable_title", 4, 5, Torneo::GroupCount() ? Tr("Grupos y llave", "Groups and bracket") : Tr("Llave", "Bracket"));
+  UiStyle::Hints(windowManager, this, "torneotable_help", Tr("Esc: volver", "Esc: back"));
   int groups = Torneo::GroupCount();
   float y = 12;
   if (groups > 0) {
@@ -641,16 +659,21 @@ TorneoTablePage::TorneoTablePage(Gui2WindowManager *windowManager, const Gui2Pag
       float x = 4 + s * (colW + 1);
       UiStyle::Text(windowManager, this, "torneotable_k" + int_to_str(s), x, y, 2.4, Torneo::StageName(stages[s]), UiStyle::GOLD)->SetMaxWidth(colW);
       auto list = Torneo::Fixtures(stages[s]);
-      float rh = std::min(2.6f, (94 - y - 4) / std::max<size_t>(1, list.size() * 2));
+      // cada partido en su recuadro, centrado entre los dos de la ronda anterior: queda la forma de la llave
+      const float y0 = y + 4, y1 = 89.5f, slot = (y1 - y0) / std::max<size_t>(1, list.size()), bh = std::min(9.0f, slot - 1.2f), th = std::min(2.6f, bh * 0.34f);
       for (size_t i = 0; i < list.size(); i++) {
         const Torneo::Fixture &f = list[i];
-        float ry = y + 3.5f + i * rh * 2;
+        float by = y0 + slot * (i + 0.5f) - bh * 0.5f;
+        std::string id = int_to_str(s) + "_" + int_to_str(i);
+        UiStyle::Image(windowManager, this, "torneotable_box" + id, x, by, colW, bh, "media/menu/ui/inset.png");
         int w = f.Winner();
         for (int side = 0; side < 2; side++) {
           int team = side == 0 ? f.home : f.away;
-          std::string goals = f.Played() ? "  " + int_to_str(side == 0 ? f.hg : f.ag) + (f.hp >= 0 ? " (" + int_to_str(side == 0 ? f.hp : f.ap) + ")" : "") : "";
+          std::string goals = f.Played() ? int_to_str(side == 0 ? f.hg : f.ag) + (f.hp >= 0 ? " (" + int_to_str(side == 0 ? f.hp : f.ap) + ")" : "") : "";
           Vector3 color = Torneo::HumanOfTeam(team) >= 0 ? UiStyle::GOLD : w < 0 || w == team ? UiStyle::WHITE : UiStyle::MUTED;
-          UiStyle::Text(windowManager, this, "torneotable_m" + int_to_str(s) + "_" + int_to_str(i) + "_" + int_to_str(side), x, ry + side * rh * 0.9f, rh * 0.8f, Torneo::TeamName(team) + goals, color)->SetMaxWidth(colW);
+          float ty = by + bh * 0.5f + (side == 0 ? -th - 0.4f : 0.4f);
+          UiStyle::Text(windowManager, this, "torneotable_m" + id + "_" + int_to_str(side), x + 1, ty, th, Torneo::TeamName(team), color)->SetMaxWidth(colW - 9);
+          if (!goals.empty()) UiStyle::Text(windowManager, this, "torneotable_g" + id + "_" + int_to_str(side), x + colW - 7.5f, ty, th, goals, color);
         }
       }
     }

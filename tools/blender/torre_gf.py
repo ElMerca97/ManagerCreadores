@@ -94,7 +94,8 @@ HINCHADA = "media/objects/stadiums/hinchada"
 TEAM = {k: mat(k, HINCHADA + "/%s.png" % k) for k in ("trapo_local", "trapo_visita", "bandera_local", "bandera_visita")}
 CROWD_SIDE = [mat("publico_" + k, HINCHADA + "/publico_%s.png" % k, "media/textures/stadium/publico_hd_normal.png", shine=0.18, strength=0.02)
               for k in ("local", "visita")]
-MATS = [CELESTE, NAVY, WHITE, FOSA, CONCRETE, DARK, GLASS, LAMP, CROWD, AD, TRACK, PAVED, PARK, ROAD, ROOF, TREE, TRUNK,
+EXT = mat("exterior", REL + "/exterior.png")   # tools/blender/texturas_uruguay.ps1
+MATS = [CELESTE, NAVY, WHITE, FOSA, CONCRETE, DARK, EXT, GLASS, LAMP, CROWD, AD, TRACK, PAVED, PARK, ROAD, ROOF, TREE, TRUNK,
         METAL, TOWER, FLAG, SIGN, *TRAPOS, *FACADES, *TEAM.values(), *CROWD_SIDE]
 SEAT = mat("butaca_celeste", solid("butaca_celeste", "4aa8dc", "seat"), shine=0.25, strength=0.15)
 MATS.append(SEAT)
@@ -191,7 +192,7 @@ def tier_profile(start, height, rows, depth, rise, bottom=None, front=CONCRETE):
         pts.append((d, h, m))
         h += rise
     pts.append((d, h, CONCRETE))
-    pts.append((d + 0.4, h + 1.4, CONCRETE))
+    pts.append((d + 0.4, h + 1.4, EXT))    # fachada de afuera (pilares y aberturas)
     pts.append((d + 0.4, bottom, CONCRETE))
     return pts
 

@@ -77,11 +77,9 @@ void SettingsPage::GoLanguage() {
 
 GameplayPage::GameplayPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
 
-  Gui2Caption *title = new Gui2Caption(windowManager, "caption_settings_gameplay", 20, 5, 60, 3, Tr("Ajustes de jugabilidad", "Gameplay tweakage"));
-  this->AddView(title);
-  title->Show();
+  UiStyle::Title(windowManager, this, "caption_settings_gameplay", 8, 5, Tr("Jugabilidad", "Gameplay"));
 
-  Gui2Frame *frame = new Gui2Frame(windowManager, "frame_settings_gameplay", 20, 10, 60, 80);
+  Gui2Frame *frame = new Gui2Frame(windowManager, "frame_settings_gameplay", 20, 14, 60, 77);
 
   slider_ShortPass_AutoDirection = new Gui2Slider(windowManager, "slider_shortpass_autodirection", 0, 0, 34, 5.5f, Tr("pase corto - ayuda de dirección", "short pass - direction assist"));
   slider_ShortPass_AutoDirection->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_ShortPass_AutoDirection);
@@ -118,7 +116,7 @@ GameplayPage::GameplayPage(Gui2WindowManager *windowManager, const Gui2PageData 
   slider_Quantization->AddHelperValue(Vector3(120, 220, 190), "factory setting", _default_QuantizedDirectionBias);
   slider_Quantization->SetValue(GetConfiguration()->GetReal("gameplay_quantizeddirectionbias", _default_QuantizedDirectionBias));
 
-  Gui2Grid *grid = new Gui2Grid(windowManager, "grid_settings_gameplay", 0, 0, 60, 80);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "grid_settings_gameplay", 0, 0, 60, 77);
 
   grid->AddView(slider_ShortPass_AutoDirection);
   grid->AddView(slider_ShortPass_AutoPower);

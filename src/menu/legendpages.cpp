@@ -6,6 +6,7 @@
 #include "pagefactory.hpp"
 #include "menutask.hpp"
 #include "uistyle.hpp"
+#include "startmatch/matchoptions.hpp"
 #include "widgets/playercard.hpp"
 #include "../main.hpp"
 #include "../lang.hpp"
@@ -14,6 +15,7 @@
 #include "base/utils.hpp"
 
 #include <sstream>
+#include <functional>
 
 namespace {
 
@@ -144,85 +146,109 @@ void LegendNewPage::Create() {
 LegendPage::LegendPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
   // abierta sin pasar por "Continuar" (la base del juego no tiene la tabla leyenda: cerraba el juego con un error fatal)
   if (!Legend::IsActive() && Legend::SaveExists()) Legend::Open();
+  // como el Central del FC: barra de título, el jugador debajo y todo en mosaicos
+  Gui2WindowManager *wm = windowManager;
   Legend::Info info = Legend::Get();
-  UiStyle::Panel(windowManager, this, "legend_bg", 3, 4, 94, 92);
-  UiStyle::Title(windowManager, this, "legend_title", 6, 6, Tr("Ser Leyenda", "Become a Legend"));
-
-  PlayerCard *card = new PlayerCard(windowManager, "legend_card", 6, 14, 34, Legend::PlayerID());
-  this->AddView(card);
-  card->Show();
-
-  float x = 36;
+  UiStyle::Title(wm, this, "legend_title", 8, 5, Tr("Ser Leyenda", "Become a Legend"));
   std::string name = info.firstName.empty() ? info.lastName : info.firstName + " " + info.lastName;
-  UiStyle::Text(windowManager, this, "legend_name", x, 14, 5, name);
-  UiStyle::Text(windowManager, this, "legend_role", x, 20.5, 2.6, RoleName(info.role) + "  ·  " + int_to_str(info.age) + Tr(" años", " years") + "  ·  " +
+  Gui2Caption *head = UiStyle::Text(wm, this, "legend_name", 4, 14, 2.8f, name, UiStyle::GOLD);
+  UiStyle::Text(wm, this, "legend_role", 4 + head->GetTextWidthPercent() + 1.5f, 14.3f, 2.3f, RoleName(info.role) + "   ·   " + int_to_str(info.age) + Tr(" años", " years") + "   ·   " +
                 Tr("Media ", "Overall ") + int_to_str(int(info.stat * 100 + 0.5f)), UiStyle::MUTED);
 
-  std::string status, detail;
-  if (info.state == Legend::FreeAgent) status = Tr("Agente libre", "Free agent");
-  else if (info.state == Legend::Trial) {
-    status = Tr("A prueba en ", "On trial at ") + Legend::TeamName(info.club);
-    detail = Tr("Partidos de prueba: ", "Trial matches: ") + int_to_str(info.trialPlayed) + "/" + int_to_str(Legend::TRIAL_MATCHES) +
-             (info.trialPlayed > 0 ? Tr("   ·   nota media ", "   ·   average ") + OneDecimal(info.trialAverage) : "") +
-             Tr("   ·   para firmar: ", "   ·   to sign: ") + OneDecimal(Legend::SIGN_RATING);
-  } else if (info.state == Legend::Offer) status = Tr("Oferta de contrato de ", "Contract offer from ") + Legend::TeamName(info.club);
-  Legend::Next next;
+  const float top = 19.5f, rowH = 40, row2 = top + rowH + 1, row2H = 91.5f - row2;
+  // izquierda: la carta (sólo se mira, no se elige)
+  Gui2Button *cardTile = UiStyle::Tile(wm, this, "legend_t_card", 4, top, 26, 91.5f - top, Tr("Mi jugador", "My player"));
+  // los mosaicos que sólo muestran no van en nav: nunca toman el foco
+  float ch = 42, cw = PlayerCard::Width(wm, ch);
+  PlayerCard *card = new PlayerCard(wm, "legend_card", 4 + (26 - cw) * 0.5f, top + 5, ch, Legend::PlayerID());
+  this->AddView(card);
+  card->Show();
   if (info.state == Legend::Signed) {
-    next = Legend::NextMatch();
+    UiStyle::Text(wm, cardTile, "legend_trust", 1.2f, 51, 2.3f, Tr("Confianza del DT: ", "Coach's trust: ") + int_to_str(info.trust) + "/100", info.trust >= Legend::STARTER_TRUST ? UiStyle::GOLD : UiStyle::WHITE)->SetMaxWidth(23.6f);
+    UiStyle::Text(wm, cardTile, "legend_trust2", 1.2f, 54.6f, 1.9f, Tr("Titular desde ", "Starter from ") + int_to_str(Legend::STARTER_TRUST), UiStyle::MUTED);
+  }
+  UiStyle::Text(wm, cardTile, "legend_help", 1.2f, 63.5f, 1.8f, Tr("En los partidos manejás", "In matches you control"), UiStyle::MUTED)->SetMaxWidth(23.6f);
+  UiStyle::Text(wm, cardTile, "legend_help2", 1.2f, 66.2f, 1.8f, Tr("sólo a tu jugador.", "only your player."), UiStyle::MUTED)->SetMaxWidth(23.6f);
+
+  // en el medio: lo que toca ahora (el mosaico grande)
+  Legend::Next next;
+  if (info.state == Legend::Signed) next = Legend::NextMatch();
+  const float mw = 40;
+  std::string label = info.state == Legend::FreeAgent ? Tr("Agente libre", "Free agent") : info.state == Legend::Trial ? Tr("A prueba", "On trial") :
+                      info.state == Legend::Offer ? Tr("Oferta de contrato", "Contract offer") : next.seasonOver ? Tr("Temporada terminada", "Season over") :
+                      Tr("Próximo partido", "Next match") + "  ·  " + Tr("Fecha ", "Round ") + int_to_str(next.round) + "/" + int_to_str(next.rounds);
+  Gui2Button *a = UiStyle::Tile(wm, this, "legend_t_main", 31, top, mw, rowH, label);
+  nav.push_back(a);
+  if (info.state == Legend::Signed && !next.seasonOver) {
+    int home = next.home ? info.club : next.rival, away = next.home ? next.rival : info.club;
+    for (int s = 0; s < 2; s++) {
+      int team = s == 0 ? home : away;
+      float cx = mw * (s == 0 ? 0.24f : 0.76f);
+      UiStyle::CrestImage(wm, a, "legend_next_c" + int_to_str(s), cx, 6, 14, Logo(team));
+      UiStyle::Centered(wm, a, "legend_next_n" + int_to_str(s), cx, 21.5f, 2.5f, Legend::TeamName(team), mw * 0.44f, team == info.club ? UiStyle::GOLD : UiStyle::WHITE);
+    }
+    UiStyle::Centered(wm, a, "legend_next_vs", mw * 0.5f, 10.5f, 5, "VS", 8, UiStyle::GOLD);
+    UiStyle::Centered(wm, a, "legend_next_role", mw * 0.5f, 26, 2.2f, next.starter ? Tr("Sos titular", "You start") : Tr("Arrancás en el banco", "You start on the bench"), mw - 4, next.starter ? UiStyle::GOLD : UiStyle::MUTED);
+    UiStyle::TileAction(wm, a, next.starter ? Tr("Jugar el partido", "Play the match") : Tr("Simular la fecha", "Simulate the round"), 3.6f);
+    if (next.starter) a->sig_OnClick.connect(boost::bind(&LegendPage::Play, this));
+    else a->sig_OnClick.connect(boost::bind(&LegendPage::Simulate, this));
+  } else {
+    if (info.club >= 0) UiStyle::CrestImage(wm, a, "legend_club", mw * 0.5f, 6, 14, Logo(info.club));
+    std::string what = info.state == Legend::FreeAgent ? Tr("Sin club", "No club") : info.club >= 0 ? Legend::TeamName(info.club) : "";
+    UiStyle::Centered(wm, a, "legend_main_club", mw * 0.5f, info.club >= 0 ? 21.5f : 14, 3, what, mw - 4, UiStyle::GOLD);
+    if (info.state == Legend::Trial)
+      UiStyle::Centered(wm, a, "legend_main_d", mw * 0.5f, 26, 2.0f, Tr("Para firmar: nota media ", "To sign: average ") + OneDecimal(Legend::SIGN_RATING), mw - 4, UiStyle::MUTED);
+    std::string act = info.state == Legend::FreeAgent ? Tr("Esperar el llamado de un club", "Wait for a club to call") :
+                      info.state == Legend::Trial ? Tr("Jugar partido de prueba ", "Play trial match ") + int_to_str(info.trialPlayed + 1) + "/" + int_to_str(Legend::TRIAL_MATCHES) :
+                      info.state == Legend::Offer ? Tr("Firmar contrato", "Sign contract") : Tr("Empezar la temporada ", "Start season ") + int_to_str(info.season + 1);
+    UiStyle::TileAction(wm, a, act, 3.6f);
+    if (info.state == Legend::FreeAgent) a->sig_OnClick.connect(boost::bind(&LegendPage::CallTrial, this));
+    else if (info.state == Legend::Trial) a->sig_OnClick.connect(boost::bind(&LegendPage::Play, this));
+    else if (info.state == Legend::Offer) a->sig_OnClick.connect(boost::bind(&LegendPage::Sign, this));
+    else a->sig_OnClick.connect(boost::bind(&LegendPage::NewSeason, this));
+  }
+
+  // derecha: las demás acciones, una debajo de la otra
+  struct Act { std::string text; std::function<void()> fn; };
+  std::vector<Act> acts;
+  if (info.state == Legend::Signed && !next.seasonOver && next.starter) acts.push_back({ Tr("Simular el partido", "Simulate the match"), boost::bind(&LegendPage::Simulate, this) });
+  if (info.state == Legend::Offer) acts.push_back({ Tr("Rechazar la oferta", "Turn it down"), boost::bind(&LegendPage::Reject, this) });
+  if (info.state == Legend::Signed) acts.push_back({ Tr("Tabla de posiciones", "League table"), boost::bind(&LegendPage::ShowTable, this) });
+  acts.push_back({ Tr("Guardar y salir", "Save and exit"), boost::bind(&LegendPage::GoMainMenu, this) });
+  float ah = (rowH - 2) / 3;
+  for (size_t i = 0; i < acts.size(); i++) {
+    Gui2Button *t = UiStyle::Tile(wm, this, "legend_t_act" + int_to_str(i), 72, top + i * (ah + 1), 24, ah, "");
+    UiStyle::Text(wm, t, "legend_act_t" + int_to_str(i), 1.2f, (ah - 2.7f) * 0.5f, 2.7f, acts[i].text)->SetMaxWidth(21.6f);
+    std::function<void()> fn = acts[i].fn;
+    t->sig_OnClick.connect([fn](Gui2Button*) { fn(); });
+    nav.push_back(t);
+  }
+
+  // abajo: los números (como los recuadros de estadísticas del FC) y las noticias
+  Gui2Button *e = UiStyle::Tile(wm, this, "legend_t_stats", 31, row2, mw, row2H, info.state == Legend::Signed ? Tr("Temporada ", "Season ") + int_to_str(info.season) : Tr("Partidos de prueba", "Trial matches"));
+  std::vector<std::pair<std::string, std::string>> nums;
+  if (info.state == Legend::Signed) {
     Legend::SeasonStats st = Legend::Stats(info.season);
-    status = Tr("Jugador de ", "Player of ") + Legend::TeamName(info.club);
-    detail = Tr("Temporada ", "Season ") + int_to_str(info.season) + "   ·   " + Tr("PJ ", "Apps ") + int_to_str(st.matches) + " (" + int_to_str(st.starts) +
-             Tr(" de titular)", " starts)") + Tr("   ·   goles ", "   ·   goals ") + int_to_str(st.goals) +
-             (st.matches > 0 ? Tr("   ·   nota media ", "   ·   average ") + OneDecimal(st.average) : "");
+    nums = { { int_to_str(st.matches), Tr("Partidos", "Apps") }, { int_to_str(st.starts), Tr("Titular", "Starts") }, { int_to_str(st.goals), Tr("Goles", "Goals") },
+             { st.matches > 0 ? OneDecimal(st.average) : "-", Tr("Nota", "Rating") } };
+  } else {
+    nums = { { int_to_str(info.trialPlayed) + "/" + int_to_str(Legend::TRIAL_MATCHES), Tr("Jugados", "Played") }, { info.trialPlayed > 0 ? OneDecimal(info.trialAverage) : "-", Tr("Nota media", "Average") },
+             { OneDecimal(Legend::SIGN_RATING), Tr("Para firmar", "To sign") } };
   }
-  if (info.club >= 0) {
-    Gui2Image *logo = new Gui2Image(windowManager, "legend_logo", x, 25.5, 6, 7.5);
-    this->AddView(logo);
-    logo->LoadLogo(Logo(info.club));
-    logo->Show();
-  }
-  float sx = info.club >= 0 ? x + 7.5f : x;
-  UiStyle::Text(windowManager, this, "legend_status", sx, 26.5, 3.4, status, UiStyle::GOLD);
-  if (!detail.empty()) UiStyle::Text(windowManager, this, "legend_detail", sx, 30.6, 2.3, detail, UiStyle::MUTED);
-
-  std::vector<std::string> lines = Wrap(Legend::News(), 64);
-  for (size_t i = 0; i < lines.size() && i < 4; i++) UiStyle::Text(windowManager, this, "legend_news" + int_to_str(i), x, 37 + i * 3.2f, 2.6, lines[i]);
-
-  if (info.state == Legend::Signed) { // la próxima fecha y lo que piensa el DT
-    std::string line = next.seasonOver ? Tr("Temporada terminada.", "Season over.")
-      : Tr("Fecha ", "Round ") + int_to_str(next.round) + "/" + int_to_str(next.rounds) + ": " + (next.home ? Tr("vs. ", "vs. ") : Tr("en cancha de ", "at ")) + Legend::TeamName(next.rival) +
-        "   ·   " + (next.starter ? Tr("Titular", "Starting") : Tr("Suplente", "On the bench"));
-    UiStyle::Text(windowManager, this, "legend_next", x, 50, 2.8, line, next.starter || next.seasonOver ? UiStyle::GOLD : UiStyle::MUTED);
-    UiStyle::Text(windowManager, this, "legend_trust", 6, 72, 2.4, Tr("Confianza del DT: ", "Coach's trust: ") + int_to_str(info.trust) + "/100", UiStyle::MUTED);
-    UiStyle::Text(windowManager, this, "legend_trust2", 6, 75.5, 2.1, Tr("Titular desde ", "Starter from ") + int_to_str(Legend::STARTER_TRUST), UiStyle::MUTED);
-  }
-
-  Gui2Grid *grid = new Gui2Grid(windowManager, "legend_grid", x, 54, 44, 34);
-  std::vector<Gui2Button*> buttons;
-  if (info.state == Legend::FreeAgent)
-    AddButton(windowManager, grid, buttons, "legend_wait", Tr("Esperar el llamado de un club", "Wait for a club to call"))->sig_OnClick.connect(boost::bind(&LegendPage::CallTrial, this));
-  else if (info.state == Legend::Trial)
-    AddButton(windowManager, grid, buttons, "legend_play", Tr("Jugar partido de prueba ", "Play trial match ") + int_to_str(info.trialPlayed + 1) + "/" + int_to_str(Legend::TRIAL_MATCHES))->sig_OnClick.connect(boost::bind(&LegendPage::Play, this));
-  else if (info.state == Legend::Offer) {
-    AddButton(windowManager, grid, buttons, "legend_sign", Tr("Firmar contrato", "Sign contract"))->sig_OnClick.connect(boost::bind(&LegendPage::Sign, this));
-    AddButton(windowManager, grid, buttons, "legend_reject", Tr("Rechazar", "Turn down"))->sig_OnClick.connect(boost::bind(&LegendPage::Reject, this));
-  } else if (next.seasonOver)
-    AddButton(windowManager, grid, buttons, "legend_season", Tr("Empezar la temporada ", "Start season ") + int_to_str(info.season + 1))->sig_OnClick.connect(boost::bind(&LegendPage::NewSeason, this));
-  else {
-    if (next.starter) AddButton(windowManager, grid, buttons, "legend_play", Tr("Jugar el partido", "Play the match"))->sig_OnClick.connect(boost::bind(&LegendPage::Play, this));
-    AddButton(windowManager, grid, buttons, "legend_sim", next.starter ? Tr("Simular el partido", "Simulate the match") : Tr("Simular la fecha (suplente)", "Simulate the round (bench)"))
-      ->sig_OnClick.connect(boost::bind(&LegendPage::Simulate, this));
+  float colW = (mw - 2.4f) / nums.size();
+  for (size_t i = 0; i < nums.size(); i++) {
+    float cx = 1.2f + colW * (i + 0.5f);
+    UiStyle::Centered(wm, e, "legend_num" + int_to_str(i), cx, 8, 7, nums[i].first, colW - 1, i == 0 ? UiStyle::GOLD : UiStyle::WHITE);
+    UiStyle::Centered(wm, e, "legend_numl" + int_to_str(i), cx, 17, 2.0f, nums[i].second, colW - 1, UiStyle::MUTED);
   }
   if (info.state == Legend::Signed)
-    AddButton(windowManager, grid, buttons, "legend_table", Tr("Tabla de posiciones", "League table"))->sig_OnClick.connect(boost::bind(&LegendPage::ShowTable, this));
-  AddButton(windowManager, grid, buttons, "legend_menu", Tr("Guardar y salir al menú", "Save and exit to menu"))->sig_OnClick.connect(boost::bind(&LegendPage::GoMainMenu, this));
-  grid->UpdateLayout(0.5);
-  this->AddView(grid);
-  grid->Show();
-  if (info.state == Legend::Signed)
-    UiStyle::Text(windowManager, this, "legend_soon", x, 86.8f, 2.2, Tr("Próximamente: crecimiento, retiro, traspasos y la Selección.", "Coming soon: growth, retirement, transfers and the national team."), UiStyle::MUTED);
-  UiStyle::Text(windowManager, this, "legend_help", 6, 89.6f, 2.1, Tr("En los partidos manejás sólo a tu jugador.", "In matches you control only your player."), UiStyle::MUTED);
-  buttons[0]->SetFocus();
+    UiStyle::Text(wm, e, "legend_soon", 1.2f, row2H - 4, 1.8f, Tr("Próximamente: crecimiento, retiro, traspasos y la Selección.", "Coming soon: growth, retirement, transfers and the national team."), UiStyle::MUTED)->SetMaxWidth(mw - 2.4f);
+
+  Gui2Button *f = UiStyle::Tile(wm, this, "legend_t_news", 72, row2, 24, row2H, Tr("Noticias", "News"));
+  std::vector<std::string> lines = Wrap(Legend::News(), 36);
+  for (size_t i = 0; i < lines.size() && i < 8; i++) UiStyle::Text(wm, f, "legend_news" + int_to_str(i), 1.2f, 5 + i * 2.8f, 1.9f, lines[i])->SetMaxWidth(21.6f);
+
+  a->SetFocus();
   this->Show();
 }
 
@@ -255,8 +281,7 @@ void LegendPage::Play() {
     sides.push_back(side);
   }
   GetMenuTask()->SetControllerSetup(sides);
-  windowManager->GetPagePath()->Clear();
-  CreatePage(e_PageID_LoadingMatch);
+  OpenMatchOptions(this, [] { Legend::CancelMatch(); }); // estadio, pelota, árbitro y camisetas antes de empezar
 }
 
 void LegendPage::GoMainMenu() {
@@ -279,5 +304,7 @@ LegendTablePage::LegendTablePage(Gui2WindowManager *windowManager, const Gui2Pag
 
 void LegendPage::ProcessWindowingEvent(WindowingEvent *event) {
   if (event->IsEscape()) { GoMainMenu(); return; }
+  Vector3 d = event->GetDirection();
+  if (!nav.empty() && (d.coords[0] != 0 || d.coords[1] != 0)) { UiStyle::NavigateNearest(nav, d); return; } // mosaicos: al más cercano en esa dirección
   Gui2Page::ProcessWindowingEvent(event);
 }

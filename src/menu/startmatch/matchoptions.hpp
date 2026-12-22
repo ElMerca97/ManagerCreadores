@@ -15,6 +15,8 @@
 #include "utils/gui2/widgets/choice.hpp"
 #include "utils/gui2/widgets/iconselector.hpp"
 
+#include <functional>
+
 using namespace blunted;
 
 // pelota y árbitro del partido (tools/creadores/balones.js), con su vista previa al lado: en las opciones del partido
@@ -29,6 +31,10 @@ struct MatchLooks {
   void Update(); // muestra la vista previa elegida y guarda
 };
 
+// Liga, Carrera y Leyenda pasan por las mismas opciones antes del partido, con los equipos y la modalidad que ya puso el
+// modo (y en la carrera, su estadio). cancel deshace lo que el modo dejó pendiente si se vuelve con Esc
+void OpenMatchOptions(Gui2Page *from, std::function<void()> cancel);
+
 class MatchOptionsPage : public Gui2Page {
 
   public:
@@ -36,6 +42,7 @@ class MatchOptionsPage : public Gui2Page {
     virtual ~MatchOptionsPage();
 
     void GoLoadingMatchPage();
+    virtual void ProcessWindowingEvent(WindowingEvent *event);
 
     Gui2Button *buttonStart;
 
@@ -50,6 +57,9 @@ class MatchOptionsPage : public Gui2Page {
     Gui2Image *kitImage[2][2] = { { 0, 0 }, { 0, 0 } }; // [lado][camiseta 1 o 2]
     std::vector<Gui2Image*> stadiumImg;
     Gui2Caption *stadiumName = 0, *stadiumInfo = 0, *ballName = 0, *refName = 0;
+    bool fixed = false; // viene de un modo (OpenMatchOptions)
+    std::string fixedStadium; // el de la carrera, que no se elige
+    std::function<void()> cancel;
 
 };
 

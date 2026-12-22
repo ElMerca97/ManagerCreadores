@@ -26,6 +26,14 @@ namespace UiStyle {
   blunted::Gui2Image *Image(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &file);
   blunted::Gui2Image *Panel(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float w, float h);
   blunted::Gui2Caption *Text(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float h, const std::string &text, const blunted::Vector3 &color = WHITE);
+  // texto centrado en cx; si no entra en maxW, la letra se achica
+  blunted::Gui2Caption *Centered(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float cx, float y, float h, const std::string &text, float maxW, const blunted::Vector3 &color = WHITE);
+  // mosaico del Central del FC: botón grande, rótulo dorado arriba a la izquierda; lo de adentro se agrega como hijo (coordenadas del mosaico)
+  blunted::Gui2Button *Tile(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &label);
+  // la acción del mosaico, abajo a la izquierda y grande
+  blunted::Gui2Caption *TileAction(blunted::Gui2WindowManager *wm, blunted::Gui2Button *tile, const std::string &text, float h = 3.2f);
+  // escudo de alto h centrado en cx (file vacío o inexistente: nada)
+  blunted::Gui2Image *CrestImage(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float cx, float y, float h, const std::string &file);
   // arriba de la pantalla (y <= 8) va en la barra de título de lado a lado, con el logo a la derecha
   blunted::Gui2Caption *Title(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, const std::string &text);
   // la interfaz ocupa el centro de la ventana: x y ancho (en % de la interfaz) de toda la ventana, para fondos y barras
