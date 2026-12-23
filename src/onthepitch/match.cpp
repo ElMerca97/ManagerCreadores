@@ -697,6 +697,13 @@ void Match::UpdateControllerSetup() {
     for (Player *p : teams[t]->GetAllPlayers()) if (p->GetPlayerData()->GetDatabaseID() == legendID) teams[t]->SetLockedPlayer(p->GetID());
     for (HumanGamer *h : teams[t]->GetHumanGamers()) if (h->GetSelectedPlayerID() != -1) h->SetSelectedPlayerID(h->GetSelectedPlayerID());
   }
+  // prueba: CREADORES_LEYENDA=1 deja al humano del local fijo en su delantero en un partido rápido (como Ser Leyenda)
+  if (legendID < 0 && getenv("CREADORES_LEYENDA") && !teams[0]->GetHumanGamers().empty()) {
+    std::vector<Player*> ps;
+    teams[0]->GetActivePlayers(ps);
+    for (Player *p : ps) if (p->GetFormationEntry().role == e_PlayerRole_CF) { teams[0]->SetLockedPlayer(p->GetID()); break; }
+    for (HumanGamer *h : teams[0]->GetHumanGamers()) if (h->GetSelectedPlayerID() != -1) h->SetSelectedPlayerID(h->GetSelectedPlayerID());
+  }
 }
 
 void Match::SpamMessage(const std::string &msg, int time_ms) {

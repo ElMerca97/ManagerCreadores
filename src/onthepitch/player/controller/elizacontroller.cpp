@@ -824,6 +824,18 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
   std::vector<PlayerImage> opponentPlayerImages;
   _mentalImage->GetTeamPlayerImages(abs(team->GetID() - 1), -1, opponentPlayerImages);
 
+  // Ser Leyenda: tu jugador le pidió la pelota (o que patee) a este compañero: se hace eso (humancontroller)
+  bool pateaPedido = false;
+  if (team->GetLockedPlayer() >= 0 && team->GetLockedPlayer() != player->GetID()) {
+    e_FunctionType pedido = team->GetPassRequest(match->GetActualTime_ms(), player->GetID());
+    Player *leyenda = team->GetPlayer(team->GetLockedPlayer());
+    if (pedido == e_FunctionType_Shot) pateaPedido = true;
+    else if (pedido != e_FunctionType_None && leyenda && leyenda->IsActive()) {
+      _AddPass(commandQueue, leyenda, pedido);
+      AI_GetBestDribbleMovement(match, player->GetID(), _mentalImage, rawInputDirection, rawInputVelocityFloat, team->GetTeamData()->GetTactics());
+      return;
+    }
+  }
 
   // DECIDE WHAT TO DO
 
@@ -932,7 +944,7 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
 
   // panic
   float mindSet = AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role);
-  if (mindSet < 0.25f) {
+  if (mindSet < 0.25f && !pateaPedido) {
     float panicProneness = 1.0f - mindSet * 2.0f;
     float goalCloseness = 1.0f - NormalizedClamp((CastPlayer()->GetPosition() - Vector3(pitchHalfW * CastPlayer()->GetTeam()->GetSide(), 0, 0)).GetLength(), 2.0f, 16.0f);//8.0f, 32.0f);
     if (CastPlayer()->GetDynamicFormationEntry().role != e_PlayerRole_GK) {
@@ -960,7 +972,7 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
     if (bestMateRating.player && Verbose()) printf("destrabe: pase tras %d ms quieto\n", CastPlayer()->GetPossessionDuration_ms());
   }
 
-  if (bestMateRating.player != 0) {
+  if (bestMateRating.player != 0 && !pateaPedido) {
     _AddPass(commandQueue, bestMateRating.player, bestMateRating.passType);
   }
 
@@ -974,7 +986,7 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
   float idealShotPosFactor = 1.0f - NormalizedClamp((Vector3((pitchHalfW - 7.0f) * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), 0.0f, shootZone < 0.25f ? 24.0f : 16.0f);
   idealShotPosFactor = curve(idealShotPosFactor, 1.0f);
   if (shootZone > 0.75f && !inBox) idealShotPosFactor = 0;
-  if (idealShotPosFactor > 0.1f) {
+  if (idealShotPosFactor > 0.1f || pateaPedido) {
     // a un palo, por dentro (antes ±3,5 m: en F8, con el arco de 3,3 m de medio ancho, eso era afuera); al medio solo si es lo único libre
     float aimY = goalHalfWidth * 0.7f;
     float odds1 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(), -aimY, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
@@ -988,7 +1000,7 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
     odds = std::pow(odds, 0.5f);
     if (Verbose()) printf("ODDS: %f\n", odds);
 
-    if (odds + random(0.0f, 0.5f) > shotThreshold) {
+    if (pateaPedido || odds + random(0.0f, 0.5f) > shotThreshold) {
       PlayerCommand command;
       command.desiredFunctionType = e_FunctionType_Shot;
       command.useDesiredMovement = false;

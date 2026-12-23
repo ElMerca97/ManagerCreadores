@@ -12,6 +12,7 @@
 #include "managers/usereventmanager.hpp"
 
 #include "../../../main.hpp"
+#include "../../../lang.hpp"
 
 HumanController::HumanController(Match *match, IHIDevice *hid) : PlayerController(match), hid(hid) {
   Reset();
@@ -438,7 +439,25 @@ void HumanController::Process() {
 
   // action?
 
-  if (actionMode == 0 && (!match->IsInSetPiece() || team->GetController()->GetPieceTaker() == player)) {
+  // Ser Leyenda, como en el FIFA: sin la pelota y con un compañero que la tiene, los botones le piden la jugada
+  // (pase = a los pies, al hueco = filtrado, alto = centro, tiro = que patee). La hace la CPU del compañero (elizacontroller)
+  Player *carrier = match->GetDesignatedPossessionPlayer();
+  bool pidiendo = actionMode == 0 && team->GetLockedPlayer() == player->GetID() && carrier && carrier != player && carrier->GetTeam() == team && match->IsInPlay() && !match->IsInSetPiece();
+  if (pidiendo) {
+    e_FunctionType pedido = e_FunctionType_None; std::string grito;
+    auto apreto = [&](e_ButtonFunction b) { return hid->GetButton(b) && !hid->GetPreviousButtonState(b); };
+    if (apreto(e_ButtonFunction_ShortPass)) { pedido = e_FunctionType_ShortPass; grito = Tr("¡Pasala!", "Pass it!"); }
+    if (apreto(e_ButtonFunction_LongPass)) { pedido = e_FunctionType_LongPass; grito = Tr("¡Al hueco!", "Through ball!"); }
+    if (apreto(e_ButtonFunction_HighPass)) { pedido = e_FunctionType_HighPass; grito = Tr("¡Tirá el centro!", "Cross it!"); }
+    if (apreto(e_ButtonFunction_Shot)) { pedido = e_FunctionType_Shot; grito = Tr("¡Patea!", "Shoot!"); }
+    if (pedido != e_FunctionType_None) {
+      team->SetPassRequest(pedido, match->GetActualTime_ms(), carrier->GetID());
+      match->SpamMessage(CastPlayer()->GetPlayerData()->GetLastName() + ": " + grito, 1200);
+      Log(e_Notice, "HumanController", "pedido", "pase pedido: " + int_to_str(pedido));
+    }
+  }
+
+  if (actionMode == 0 && !pidiendo && (!match->IsInSetPiece() || team->GetController()->GetPieceTaker() == player)) {
 
     // todo: clean this up
 

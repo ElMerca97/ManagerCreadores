@@ -191,7 +191,7 @@ namespace {
   // "piloto <ms>" (videos de muestra): maneja al jugador del teclado del local con las mismas teclas que una persona.
   // Sin la pelota va a buscarla; con la pelota corre al arco rival, de vez en cuando hace una elástica y cerca del área
   // tira. Los goles salen jugando, nada se mueve a mano
-  struct Pilot { unsigned long until = 0, next = 0, shotUntil = 0, skillAt = 0, menuSince = 0; std::vector<SDL_Keycode> held; } pilot;
+  struct Pilot { unsigned long until = 0, next = 0, shotUntil = 0, skillAt = 0, menuSince = 0, pedidoAt = 0, pedidoNext = 0, salio = 0; int pedidoIdx = 0, pedido = 0, pedidos[8] = {}, cumplidos[8] = {}; std::vector<SDL_Keycode> held; } pilot;
   SDL_Keycode PilotKey(int function, int fallback) { return (SDL_Keycode)GetConfiguration()->GetInt(("input_keyboard_" + int_to_str(function)).c_str(), fallback); }
   void PilotHold(const std::vector<SDL_Keycode> &want) {
     for (SDL_Keycode k : pilot.held) if (std::find(want.begin(), want.end(), k) == want.end()) ScriptKey(k, false);
@@ -225,6 +225,33 @@ namespace {
     Vector3 goal(m->GetTeam(1)->GetSide() * pitchHalfW, 0, 0);
     bool hasBall = p->HasPossession() && (ball - pos).GetLength() < 2.0f;
     Vector3 target = hasBall ? goal : ball;
+    // Ser Leyenda: con la pelota en un compañero, se desmarca hacia el arco y le pide la jugada (pase, filtrado, centro, que patee);
+    // anota si el compañero la hizo (prueba del pedido de pase, humancontroller + elizacontroller)
+    Player *carrier = m->GetDesignatedPossessionPlayer();
+    bool mateHasIt = carrier && carrier != p && carrier->GetTeam() == team;
+    int pedirTecla = 0;
+    if (team->GetLockedPlayer() == p->GetID()) {
+      if (pilot.pedidoAt) {
+        Vector3 bm = m->GetBall()->GetMovement();
+        if (!pilot.salio && !mateHasIt) pilot.salio = now; // el compañero ya le pegó (o se la sacaron)
+        bool hecho = pilot.pedido == e_ButtonFunction_Shot ? bm.GetLength() > 12.0f && bm.coords[0] * goal.coords[0] > 0 && !mateHasIt : carrier == p;
+        if (hecho || now - pilot.pedidoAt > 4000) {
+          pilot.cumplidos[pilot.pedido] += hecho ? 1 : 0;
+          Log(e_Notice, "piloto", "pedido", std::string(hecho ? "cumplido " : "sin respuesta ") + int_to_str(pilot.pedido) + " en " + int_to_str(now - pilot.pedidoAt) + " ms (salió " + (pilot.salio ? int_to_str(pilot.salio - pilot.pedidoAt) : std::string("nunca")) + ", a " + int_to_str((int)(m->GetBall()->Predict(0).Get2D() - pos).GetLength()) + " m) · pase " + int_to_str(pilot.cumplidos[6]) + "/" + int_to_str(pilot.pedidos[6]) + " filtrado " + int_to_str(pilot.cumplidos[4]) + "/" + int_to_str(pilot.pedidos[4]) + " centro " + int_to_str(pilot.cumplidos[5]) + "/" + int_to_str(pilot.pedidos[5]) + " tiro " + int_to_str(pilot.cumplidos[7]) + "/" + int_to_str(pilot.pedidos[7]));
+          pilot.pedidoAt = 0;
+        }
+      }
+      if (mateHasIt) {
+        target = Vector3(goal.coords[0] * 0.75f, pos.coords[1] * 0.5f, 0);
+        if (!pilot.pedidoAt && now > pilot.pedidoNext && carrier->HasPossession()) {
+          const int orden[4] = { e_ButtonFunction_ShortPass, e_ButtonFunction_LongPass, e_ButtonFunction_HighPass, e_ButtonFunction_Shot };
+          const SDL_Keycode def[4] = { SDLK_s, SDLK_w, SDLK_d, SDLK_a };
+          int i = pilot.pedidoIdx++ % 4;
+          pilot.pedido = orden[i]; pilot.pedidos[pilot.pedido]++; pilot.pedidoAt = now; pilot.pedidoNext = now + 4000; pilot.salio = 0;
+          pedirTecla = PilotKey(orden[i], def[i]);
+        }
+      }
+    }
     Vector3 d = target - pos;
     float len = std::max(0.01f, (float)d.GetLength());
     std::vector<SDL_Keycode> keys;
@@ -244,6 +271,7 @@ namespace {
       pilot.skillAt = now + 4500;
     } else if (!hasBall && m->GetBall()->GetMovement().GetLength() < 0.3f) { if ((now / 400) % 2 == 0) keys.push_back(PilotKey(6, SDLK_s)); } // pelota quieta (el saque del medio espera el pase del que saca)
     else if (len > 6.0f) keys.push_back(PilotKey(14, SDLK_e)); // correr
+    if (pedirTecla) keys.push_back(pedirTecla);
     PilotHold(keys);
   }
 

@@ -37,6 +37,10 @@ class Team {
     // Ser Leyenda: el humano maneja siempre a este jugador (id del partido); -1 libre
     void SetLockedPlayer(int playerID) { lockedPlayerID = playerID; }
     int GetLockedPlayer() const { return lockedPlayerID; }
+    // Ser Leyenda: tu jugador le pide la pelota al compañero que la tiene (e_FunctionType: ShortPass, LongPass = filtrado,
+    // HighPass = centro, Shot = que patee). Vale 2,5 s; el compañero la usa una vez
+    void SetPassRequest(e_FunctionType type, unsigned long ms, int carrierID) { passRequestType = type; passRequest_ms = ms; passRequestCarrier = carrierID; }
+    e_FunctionType GetPassRequest(unsigned long now, int carrierID) const { return carrierID == passRequestCarrier && now - passRequest_ms < 2500 ? passRequestType : e_FunctionType_None; }
     PlayerData *GetPlayerData(int playerID);
     FormationEntry GetFormationEntry(int playerID);
     void SetFormationEntry(int playerID, FormationEntry entry);
@@ -98,6 +102,9 @@ class Team {
 
   protected:
     int lockedPlayerID = -1;
+    e_FunctionType passRequestType = e_FunctionType_None;
+    unsigned long passRequest_ms = 0;
+    int passRequestCarrier = -1;
     int id;
     Match *match;
     TeamData *teamData;

@@ -499,7 +499,7 @@ namespace Intro {
     unsigned long t = Elapsed();
     TickFireworks(t);
     if (manga) manga->SetPosition(Vector3(0, 4.5f * clamp((t - (float)WALKOUT_END) / 3000.0f, 0.0f, 1.0f), 0), false); // se mete en el túnel
-    ShowFanBanner(fans.empty() ? -1 : t < FANS_HOME_END ? 0 : t < FANS_END ? 1 : -1);
+    ShowFanBanner(fans.empty() || Cinematic::Active() ? -1 : t < FANS_HOME_END ? 0 : t < FANS_END ? 1 : -1); // en las tomas de cine, sin carteles
     if (t >= WALKOUT_END && t < HOME_END) ShowBoard(0);
     else if (t >= HOME_END && t < END) ShowBoard(1);
     if (t >= END) Finish();
