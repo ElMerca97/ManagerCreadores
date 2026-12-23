@@ -37,6 +37,11 @@ struct Foul {
   bool hasBeenProcessed;
 };
 
+// los 4 árbitros, uno al azar por partido y nunca el mismo dos seguidos (cada uno con su piel y su pelo, officials.cpp):
+// 0 normal, 1 toda falta es roja directa, 2 toda falta es amarilla (sin doble amarilla), 3 no cobra nada
+int ChooseRefereeStyle();
+int RefereeStyle();
+
 class Referee {
 
   public:

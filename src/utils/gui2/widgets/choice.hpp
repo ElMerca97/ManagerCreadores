@@ -25,6 +25,7 @@ namespace blunted {
       void SetIndex(int newIndex);
       int GetIndex() const { return index; }
       int GetCount() const { return options.size(); }
+      void ClearOptions() { options.clear(); index = 0; }
 
       boost::signals2::signal<void(Gui2Choice*)> sig_OnChange;
 

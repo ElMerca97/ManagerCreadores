@@ -40,7 +40,7 @@ GameOverPage::GameOverPage(Gui2WindowManager *windowManager, const Gui2PageData 
   bool drill = Drill::Active() != Drill::None;
   std::string clock = Tr("Final", "Full time");
   { int hp, ap; if (Shootout::Result(hp, ap)) clock = Tr("Penales ", "Penalties ") + int_to_str(hp) + " - " + int_to_str(ap); }
-  if (drill) clock = Tr("Entrenamiento: ", "Training: ") + int_to_str(Drill::Score(match)) + Tr(" de ", " of ") + int_to_str(Drill::ATTEMPTS);
+  if (drill) clock = Tr("Entrenamiento: ", "Training: ") + int_to_str(Drill::Score(match)) + Tr(" de ", " of ") + int_to_str(Drill::Attempts());
   MatchSummary(windowManager, this, match, drill ? Tr("ENTRENAMIENTO", "TRAINING") : Tr("FINAL DEL PARTIDO", "FULL TIME"), clock, Tr("Estadísticas", "Statistics"));
 
   UiStyle::Panel(windowManager, this, "gameover_panel", 8, 27, 30, 63);
@@ -100,7 +100,7 @@ void GameOverPage::GoRematch() {
 
 void GameOverPage::GoMainMenu() {
   // modo carrera: el resultado cuenta para la liga (el equipo 0 es siempre el local)
-  if (Drill::Active() != Drill::None) Career::FinishDrill(Drill::Score(match));
+  if (Drill::Active() != Drill::None) { if (Legend::Training()) Legend::FinishTraining(Drill::Score(match)); else if (Career::IsActive()) Career::FinishDrill(Drill::Score(match)); else Drill::Stop(); }
   if (Legend::MatchPending()) {
     int goals = 0, side = 0;
     Player *legend = LegendPlayer(match, &side);

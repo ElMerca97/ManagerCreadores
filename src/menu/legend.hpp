@@ -36,7 +36,10 @@ namespace Legend {
   void Open();  // carga la partida como base del juego
   void Close(); // vuelve a la base normal
   void New(const std::string &firstName, const std::string &lastName, const std::string &role, int age, int skin,
-           const std::string &hairstyle, const std::string &haircolor, float height);
+           const std::string &hairstyle, const std::string &haircolor, float height, bool f11 = false);
+  bool IsF11();                  // la leyenda juega en fútbol 11 (si no, fútbol 8)
+
+  void NewExisting(int playerID, bool f11); // con un jugador de la base: ya firmado en su club, sin prueba
 
   Info Get();
   std::string News();            // lo último que pasó, para la pantalla de la leyenda
@@ -54,7 +57,18 @@ namespace Legend {
   SeasonStats Stats(int season); // 0: toda la carrera
   void Reject();                 // rechazarla: otra vez agente libre
   int PlayerID();                // id en la base del jugador de la leyenda
-  int LockedPlayerID();          // el mismo, sólo mientras se juega su partido (el control queda fijo en él); si no, -1
+  int LockedPlayerID();
+
+  // entrenamiento: hasta TRAININGS minijuegos entre partido y partido (onthepitch/drill.cpp); level 0-2 (más difícil, más puntos)
+  const int TRAININGS = 5;
+  enum TrainStat { T_Attack, T_Movement, T_Stamina, T_Defense, T_Count };
+  int TrainingsLeft();
+  bool CanTrain();               // tenés club y te quedan sesiones
+  int TrainStatOf(int drillKind);
+  std::string TrainStatName(int stat);
+  void BeginTraining(int drillKind, int level); // descuenta la sesión al empezar (abandonar no la devuelve)
+  bool Training();
+  void FinishTraining(int score);          // el mismo, sólo mientras se juega su partido (el control queda fijo en él); si no, -1
 }
 
 #endif

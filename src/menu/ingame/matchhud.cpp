@@ -12,8 +12,16 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
+#include <boost/thread/mutex.hpp>
+#include "managers/environmentmanager.hpp"
 
 namespace {
+  struct SubInfo { int team; std::string outNumber, outName, inNumber, inName; };
+  std::deque<SubInfo> subQueue;
+  boost::mutex subMutex;
+  const unsigned long SUB_IN = 350, SUB_HOLD = 3600, SUB_OUT = 350;
+
   // la tecla que el jugador tiene puesta (Ajustes > Controles > Teclado): la ayuda decía "D" aunque el tiro es la A
   std::string KeyName(e_ButtonFunction f) {
     std::string n = SDL_GetKeyName((SDL_Keycode)GetConfiguration()->GetInt(("input_keyboard_" + int_to_str(f)).c_str(), (SDL_Keycode)defaultKeyIDs[f]));
@@ -66,6 +74,7 @@ Gui2MatchHud::Gui2MatchHud(Gui2WindowManager *windowManager, Match *match) : Gui
     name[t] = new Gui2Caption(windowManager, id + "_name", boxX[t] + logoW + 8.0f, boxY + 2.1f, boxW - logoW - 9, 2.8f, "");
     name[t]->SetColor(text);
     name[t]->SetOutlineColor(outline);
+    name[t]->SetMaxWidth(boxW - logoW - 9.5f); // nombres largos (Guillermo Mercadal): se achica, no se sale del cuadro
     AddView(name[t]);
     name[t]->Show();
 
@@ -128,20 +137,89 @@ Gui2MatchHud::Gui2MatchHud(Gui2WindowManager *windowManager, Match *match) : Gui
   spinBall->Hide();
   spinDot->Hide();
   for (int t = 0; t < 2; t++) for (int c = 0; c < 3; c++) stamina[t][c]->Hide();
+
+  // cuadro del cambio (arriba a la izquierda, debajo del marcador)
+  {
+    const float cx = boxX[0], cy = 14, cw = 30, ch = 12.6f, aw = 3.4f / windowManager->GetAspectRatio();
+    auto part = [&](Gui2View *v) { AddView(v); float px, py; v->GetPosition(px, py); subParts.push_back(std::make_pair(v, Vector3(px, py, 0))); v->Hide(); };
+    Gui2Image *bg = new Gui2Image(windowManager, "game_hud_sub_bg", cx, cy, cw, ch);
+    bg->LoadImage("media/menu/scoreboard_bg.png");
+    part(bg);
+    Gui2Caption *title = new Gui2Caption(windowManager, "game_hud_sub_title", cx + 1.2f, cy + 0.7f, cw - 8, 2.4f, Tr("CAMBIO", "SUBSTITUTION"));
+    title->SetColor(gold);
+    title->SetOutlineColor(outline);
+    part(title);
+    for (int t = 0; t < 2; t++) {
+      subLogo[t] = new Gui2Image(windowManager, "game_hud_sub_logo" + int_to_str(t), cx + cw - 1.0f - 3.2f / windowManager->GetAspectRatio(), cy + 0.5f, 3.2f / windowManager->GetAspectRatio(), 3.2f);
+      subLogo[t]->LoadLogo(match->GetTeam(t)->GetTeamData()->GetLogoUrl(), 1.0f);
+      part(subLogo[t]);
+    }
+    for (int r = 0; r < 2; r++) { // 0 sale, 1 entra
+      float ry = cy + 4.3f + r * 4.1f;
+      Gui2Image *arrow = new Gui2Image(windowManager, "game_hud_sub_arrow" + int_to_str(r), cx + 1.2f, ry, aw, 3.4f);
+      arrow->LoadImage(r == 0 ? "media/menu/ui/flecha_sale.png" : "media/menu/ui/flecha_entra.png");
+      part(arrow);
+      subNum[r] = new Gui2Caption(windowManager, "game_hud_sub_num" + int_to_str(r), cx + 2.4f + aw, ry + 0.2f, 5, 3.0f, "");
+      subNum[r]->SetColor(gold);
+      subNum[r]->SetOutlineColor(outline);
+      part(subNum[r]);
+      subName[r] = new Gui2Caption(windowManager, "game_hud_sub_name" + int_to_str(r), cx + 7.6f + aw, ry + 0.5f, cw - 9.0f - aw, 2.6f, "");
+      subName[r]->SetColor(text);
+      subName[r]->SetOutlineColor(outline);
+      subName[r]->SetMaxWidth(cw - 9.0f - aw);
+      part(subName[r]);
+    }
+    subStart = 0;
+  }
+}
+
+void MatchHudQueueSub(int team, const std::string &outNumber, const std::string &outName, const std::string &inNumber, const std::string &inName) {
+  boost::mutex::scoped_lock lock(subMutex);
+  subQueue.push_back(SubInfo{ team, outNumber, outName, inNumber, inName });
+}
+
+void Gui2MatchHud::PutSubCard() {
+  unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
+  if (!subStart) {
+    if (match->GetPause()) return; // se ve al volver al partido
+    SubInfo s;
+    {
+      boost::mutex::scoped_lock lock(subMutex);
+      if (subQueue.empty()) return;
+      s = subQueue.front();
+      subQueue.pop_front();
+    }
+    subNum[0]->SetCaption(s.outNumber); subName[0]->SetCaption(s.outName);
+    subNum[1]->SetCaption(s.inNumber); subName[1]->SetCaption(s.inName);
+    for (auto &p : subParts) p.first->Show();
+    subLogo[1 - (s.team & 1)]->Hide();
+    subStart = now;
+  }
+  unsigned long t = now - subStart;
+  if (t >= SUB_IN + SUB_HOLD + SUB_OUT) { for (auto &p : subParts) p.first->Hide(); subStart = 0; return; }
+  // entra deslizándose desde la izquierda, se queda y se va por donde vino
+  float u = t < SUB_IN ? t / (float)SUB_IN : t < SUB_IN + SUB_HOLD ? 1.0f : 1.0f - (t - SUB_IN - SUB_HOLD) / (float)SUB_OUT;
+  float e = 1.0f - std::pow(1.0f - clamp(u, 0.0f, 1.0f), 3.0f);
+  float dx = -(36.0f + std::max(0.0f, -boxX[0])) * (1.0f - e);
+  for (auto &p : subParts) p.first->SetPosition(p.second.coords[0] + dx, p.second.coords[1]);
 }
 
 // modo efecto (Aim::SpinView): la pelota con el punto de golpe al costado de la barra; arriba de todo, qué hacen las flechas
 void Gui2MatchHud::PutSpin(int team) {
-  bool on = Aim::SpinView();
+  bool on = Aim::SpinView(), editing = Aim::EditingSpin();
   float dx = -Aim::Curve(), dy = Aim::Topspin(); // pegarle a la derecha curva a la izquierda
-  int state = on ? 1 + int(std::round((dx + 1) * 20)) * 100 + int(std::round((dy + 1) * 20)) : 0;
+  int state = on ? 1 + int(std::round((dx + 1) * 20)) * 100 + int(std::round((dy + 1) * 20)) + (editing ? 100000 : 0) : 0;
   if (state == spinShown) return;
-  bool modeChanged = spinShown < 0 || (spinShown > 0) != on;
+  bool modeChanged = spinShown < 0 || (spinShown >= 100000) != editing;
   spinShown = state;
   if (modeChanged) {
-    aimHelp->SetCaption(on ? Tr("MODO EFECTO  ·  Flechas: dónde le pegás (costados: efecto, arriba: cae, abajo: flota)  ·  Mantené " + ShotKey() + ": potencia  ·  R: apuntar",
-                                "SPIN MODE  ·  Arrows: contact point (sides: curve, top: dip, bottom: float)  ·  Hold " + ShotKey() + ": power  ·  R: aim")
-                           : Tr("Flechas: apuntar  ·  Mantené " + ShotKey() + ": potencia (y flechas: efecto)  ·  " + DribbleKey() + " + " + ShotKey() + ": rosca  ·  R: modo efecto", "Arrows: aim  ·  Hold " + ShotKey() + ": power (arrows: curve)  ·  " + DribbleKey() + " + " + ShotKey() + ": finesse  ·  R: spin mode"));
+    // la ayuda nombra los controles de quien patea: teclado o mando (con dos jugadores pueden ser distintos)
+    bool pad = false;
+    for (HumanGamer *gamer : match->GetTeam(team)->GetHumanGamers()) pad |= gamer->GetHIDevice()->GetDeviceType() == e_HIDeviceType_Gamepad;
+    std::string power = Aim::Ground() ? Tr("Mantené un pase o tiro: comba", "Hold pass/shot: loft") : Tr("Mantené ", "Hold ") + (pad ? std::string("B") : ShotKey()) + Tr(": potencia", ": power");
+    if (pad) aimHelp->SetCaption(Tr("Stick izq.: apuntar  ·  Stick der.: efecto (costados: curva, arriba: cae, abajo: flota)  ·  ", "Left stick: aim  ·  Right stick: spin (sides: curve, top: dip, bottom: float)  ·  ") + power);
+    else if (editing) aimHelp->SetCaption(Tr("EFECTO  ·  Flechas: dónde le pegás (costados: curva, arriba: cae, abajo: flota)  ·  R: apuntar  ·  ", "SPIN  ·  Arrows: contact point (sides: curve, top: dip, bottom: float)  ·  R: aim  ·  ") + power);
+    else aimHelp->SetCaption(Tr("Flechas: apuntar la línea  ·  R: efecto  ·  ", "Arrows: aim the line  ·  R: spin  ·  ") + power);
     aimHelp->SetPosition(team == 0 ? boxX[0] : boxX[1] + boxW - aimHelp->GetTextWidthPercent(), barY - 3.0f);
   }
   if (!on) { spinBall->Hide(); spinDot->Hide(); return; }
@@ -155,6 +233,7 @@ void Gui2MatchHud::PutSpin(int team) {
 }
 
 void Gui2MatchHud::Put() {
+  PutSubCard();
   for (int t = 0; t < 2; t++) {
     Player *p = Controlled(match->GetTeam(t));
     if (p == shown[t]) continue;
@@ -201,14 +280,8 @@ void Gui2MatchHud::Put() {
     zoneOver->SetPosition(boxX[team] + 0.4f + (boxW - 0.8f) * 0.85f, barY + barH);
     zoneGood->Show();
     zoneOver->Show();
-    freeKickShown = Aim::FreeKick();
-    // la ayuda nombra los controles de quien patea: teclado o mando (con dos jugadores pueden ser distintos)
-    bool pad = false;
-    for (HumanGamer *gamer : match->GetTeam(team)->GetHumanGamers()) pad |= gamer->GetHIDevice()->GetDeviceType() == e_HIDeviceType_Gamepad;
-    if (pad) aimHelp->SetCaption(Aim::Ground() ? Tr("Stick: mover el círculo  ·  Mantené un pase o tiro: comba (y stick: efecto)", "Stick: move the circle  ·  Hold pass/shot: loft (stick: curve)")
-                        : freeKickShown ? Tr("Stick: apuntar  ·  Mantené B: potencia (y stick: efecto)  ·  RT + B: rosca  ·  Back: modo efecto", "Stick: aim  ·  Hold B: power (stick: curve)  ·  RT + B: finesse  ·  Back: spin mode") : Tr("Stick: apuntar  ·  Mantené B: potencia", "Stick: aim  ·  Hold B: power"));
-    else aimHelp->SetCaption(Aim::Ground() ? Tr("Flechas: mover el círculo  ·  Mantené un pase o tiro: comba (y flechas: efecto)", "Arrows: move the circle  ·  Hold pass/shot: loft (arrows: curve)")
-                        : freeKickShown ? Tr("Flechas: apuntar  ·  Mantené " + ShotKey() + ": potencia (y flechas: efecto)  ·  " + DribbleKey() + " + " + ShotKey() + ": rosca  ·  R: modo efecto", "Arrows: aim  ·  Hold " + ShotKey() + ": power (arrows: curve)  ·  " + DribbleKey() + " + " + ShotKey() + ": finesse  ·  R: spin mode") : Tr("Flechas: apuntar  ·  Mantené " + ShotKey() + ": potencia", "Arrows: aim  ·  Hold " + ShotKey() + ": power"));
+    freeKickShown = aiming; // el efecto se ve en todas: penales, tiros libres y córners
+    spinShown = -1; // PutSpin pone la ayuda de los controles
     curveShown = -9;
     aimHelp->SetPosition(team == 0 ? boxX[0] : boxX[1] + boxW - aimHelp->GetTextWidthPercent(), barY - 3.0f);
     barBack->Show();

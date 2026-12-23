@@ -6,11 +6,16 @@
 #include "utils/gui2/view.hpp"
 #include "utils/gui2/widgets/caption.hpp"
 #include "utils/gui2/widgets/image.hpp"
+#include <vector>
+#include <string>
 
 using namespace blunted;
 
 class Match;
 class Player;
+
+// lo llama MatchSubstitute (menu/gameplan.cpp) en cada cambio; se muestra al volver al partido, uno detrás del otro
+void MatchHudQueueSub(int team, const std::string &outNumber, const std::string &outName, const std::string &inNumber, const std::string &inName);
 
 class Gui2MatchHud : public Gui2View {
 
@@ -20,6 +25,7 @@ class Gui2MatchHud : public Gui2View {
 
   protected:
     void PutSpin(int team);
+    void PutSubCard(); // cuadro del cambio, como el FIFA
 
   protected:
     Match *match;
@@ -35,6 +41,11 @@ class Gui2MatchHud : public Gui2View {
     bool freeKickShown;
     int barPercent; // último ancho dibujado (redimensionar la imagen cuesta)
     int barTeam;
+    // cuadro del cambio: sale (flecha roja arriba) / entra (flecha verde abajo), con dorsal y nombre
+    std::vector<std::pair<Gui2View*, Vector3> > subParts; // cada parte y su posición en reposo (se desliza desde la izquierda)
+    Gui2Caption *subNum[2], *subName[2];
+    Gui2Image *subLogo[2];
+    unsigned long subStart; // 0: no se muestra
 };
 
 #endif

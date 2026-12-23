@@ -10,6 +10,7 @@
 #include "../../AIsupport/AIfunctions.hpp"
 #include "../../aim.hpp"
 #include "managers/usereventmanager.hpp"
+#include "hid/gamepad.hpp"
 
 #include "../../../main.hpp"
 #include "../../../lang.hpp"
@@ -609,9 +610,14 @@ void HumanController::Process() {
   if (aimInput.GetLength() < analogStickDeadzone) aimInput = Vector3(0);
   float aimPower = actionButton == e_ButtonFunction_Shot || Aim::Ground() ? GetCharge() : 0.0f; // córners y tiros libres lejanos: cualquier pase o tiro
   Aim::Update(match, CastPlayer(), aimInput, aimPower);
+  if (hid->GetDeviceType() == e_HIDeviceType_Gamepad) { // stick derecho: el punto de golpe (efecto), como el FC
+    int pad = static_cast<HIDGamepad*>(hid)->GetGamepadID();
+    Vector3 stick(UserEventManager::GetInstance().GetJoystickAxis(pad, 3, true), -UserEventManager::GetInstance().GetJoystickAxis(pad, 4, true), 0);
+    if (stick.GetLength() > 0.25f) Aim::Spin(CastPlayer(), stick);
+  }
   // modo efecto (punto de golpe y línea del recorrido): R en el teclado, Back en el mando; se alterna al apretar
   bool spinKey = hid->GetDeviceType() == e_HIDeviceType_Keyboard ? UserEventManager::GetInstance().GetKeyboardState(SDLK_r) : hid->GetButton(e_ButtonFunction_Select);
-  if (spinKey && !spinViewKey && Aim::For(CastPlayer()) && Aim::FreeKick() && !Aim::Ground()) Aim::ToggleSpinView();
+  if (spinKey && !spinViewKey && Aim::For(CastPlayer())) Aim::ToggleSpinView();
   spinViewKey = spinKey;
 
 }

@@ -3,6 +3,8 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "gameplan.hpp"
+#include "legend.hpp"
+#include "ingame/matchhud.hpp"
 #include "../lang.hpp"
 
 #include "../main.hpp"
@@ -442,6 +444,7 @@ void MatchTacticsPage::Pick(int row, int option) {
 
 bool MatchSubstitute(int teamID, Player *out, Player *in) {
   if (MatchBridge::SubstitutionsLeft(teamID) <= 0) return false;
+  if (Legend::MatchPending()) return false; // Ser Leyenda: los cambios los hace el DT (la CPU), no vos
   // el que entra crea su modelo 3D: que el hilo de gráficos no lo dibuje a medio hacer (mismo orden de candados que StartMatch)
   boost::shared_ptr<GameTask> game = GetGameTask();
   GetGraphicsSystem()->getPhaseMutex.lock();
@@ -454,7 +457,11 @@ bool MatchSubstitute(int teamID, Player *out, Player *in) {
   GetGraphicsSystem()->getPhaseMutex.unlock();
   if (!done) return false;
   subbedOff.insert(out);
-  game->GetMatch()->SpamMessage(Tr("Cambio: entra ", "Substitution: ") + in->GetPlayerData()->GetLastName() + Tr(", sale ", " on, ") + out->GetPlayerData()->GetLastName() + Tr("", " off"), 3000);
+  { // cuadro del cambio, como el FIFA (menu/ingame/matchhud.cpp)
+    Team *team = game->GetMatch()->GetTeam(teamID);
+    auto full = [](Player *p) { std::string f = p->GetPlayerData()->GetFirstName(), l = p->GetPlayerData()->GetLastName(); return f.empty() || f == l ? l : f + " " + l; };
+    MatchHudQueueSub(teamID, team->GetShirtNumberText(out), full(out), team->GetShirtNumberText(in), full(in));
+  }
   return true;
 }
 
@@ -469,7 +476,7 @@ bool MatchSwapPositions(int teamID, Player *a, Player *b) {
   game->matchPutBufferMutex.unlock();
   game->matchLifetimeMutex.unlock();
   GetGraphicsSystem()->getPhaseMutex.unlock();
-  if (done) game->GetMatch()->SpamMessage(a->GetPlayerData()->GetLastName() + Tr(" y ", " and ") + b->GetPlayerData()->GetLastName() + Tr(" cambian de puesto", " swap positions"), 3000);
+  // sin cartel: el panel ya muestra el cambio de puesto
   return done;
 }
 
@@ -859,7 +866,7 @@ void BenchPanel::PickFormation(int index) {
   ApplyFormation(match->GetTeam(teamID), index);
   FormationShown(match) = index;
   for (unsigned int i = 0; i < formationButtons.size(); i++) formationButtons[i]->SetToggled((int)i == index);
-  match->SpamMessage(Tr("Nueva formación: ", "New formation: ") + Career::FormationName(index, matchF11), 2500);
+  // sin cartel: el panel ya muestra la formación
 }
 
 void BenchPanel::PickOut(int index) {

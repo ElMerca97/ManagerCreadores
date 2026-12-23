@@ -237,6 +237,11 @@ namespace PlayerPreview {
     visible = false;
   }
 
+  bool IsVisible() {
+    std::lock_guard<std::mutex> lock(mutex);
+    return visible;
+  }
+
   bool Process(boost::intrusive_ptr<Camera> camera, boost::intrusive_ptr<Node> container) {
     Look look;
     bool show;

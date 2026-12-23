@@ -12,6 +12,7 @@
 #include "utils/database.hpp"
 #include "base/utils.hpp"
 #include "base/log.hpp"
+#include "../onthepitch/drill.hpp"
 
 using namespace blunted;
 
@@ -22,6 +23,8 @@ namespace Legend {
     const char *BASE_FILE = "databases/default/database.sqlite";
     bool active = false;
     int pendingRival = -1;
+    bool training = false;
+    int trainingLevel = 0;
     std::mt19937 rng(std::random_device{}());
 
     std::vector<std::vector<std::string>> Q(const std::string &sql) {
@@ -188,8 +191,7 @@ namespace Legend {
     pendingRival = -1;
   }
 
-  void New(const std::string &firstName, const std::string &lastName, const std::string &role, int age, int skin,
-           const std::string &hairstyle, const std::string &haircolor, float height) {
+  static void CreateSave(bool f11) {
     Close();
     boost::filesystem::create_directories("saves");
     boost::filesystem::copy_file(BASE_FILE, SAVE_FILE, boost::filesystem::copy_options::overwrite_existing);
@@ -197,9 +199,23 @@ namespace Legend {
     Q("create table leyenda (player_id INTEGER, state INTEGER, club INTEGER, trial_played INTEGER, trial_sum REAL,"
       " matches INTEGER, goals INTEGER, rating_sum REAL, last_rating REAL, news TEXT, season INTEGER, trust REAL);"
       "create table leyenda_pruebas (club INTEGER);"
+      "create table leyenda_formato (f11 INTEGER);"
       "create table leyenda_partidos (club INTEGER, rival INTEGER, gf INTEGER, ga INTEGER, rating REAL, goals INTEGER, trial INTEGER,"
       " season INTEGER, round INTEGER, started INTEGER, sim INTEGER);"
       "create table leyenda_fixtures (season INTEGER, round INTEGER, home INTEGER, away INTEGER, hg INTEGER, ag INTEGER);");
+    Q("insert into leyenda_formato values (" + S(f11 ? 1 : 0) + ");");
+  }
+
+  void NewExisting(int playerID, bool f11) {
+    CreateSave(f11); // la copia de la base mantiene los ids: el elegido en el menú es el mismo jugador
+    int club = QInt("select team_id from players where id = " + S(playerID), -1);
+    Q("insert into leyenda values (" + S(playerID) + ", " + S(Offer) + ", " + S(club) + ", 0, 0, 0, 0, 0, 0, '', 0, 55);");
+    Sign();
+  }
+
+  void New(const std::string &firstName, const std::string &lastName, const std::string &role, int age, int skin,
+           const std::string &hairstyle, const std::string &haircolor, float height, bool f11) {
+    CreateSave(f11);
     // perfil (cómo juega) de un jugador del mismo puesto, con la media de un pibe que recién empieza
     int tpl = QInt("select id from players where role like " + Quote(role + "%") + " order by abs(base_stat - 0.62) limit 1", 1);
     Q("insert into players (team_id, nationalteam_id, firstname, lastname, role, age, base_stat, profile_xml, skincolor, hairstyle, haircolor, height, weight,"
@@ -211,8 +227,84 @@ namespace Legend {
       Quote(Tr("Sos agente libre. Esperá el llamado de algún club para probarte.", "You're a free agent. Wait for a club to call you for a trial.")) + ", 0, 55);");
   }
 
+  // las partidas de antes no tienen la tabla: fútbol 8
+  bool IsF11() { return QInt("select count(*) from sqlite_master where name = 'leyenda_formato'") && QInt("select f11 from leyenda_formato") == 1; }
+
   int PlayerID() { return QInt("select player_id from leyenda", -1); }
-  int LockedPlayerID() { return active && pendingRival >= 0 ? PlayerID() : -1; }
+  int LockedPlayerID() { return active && (pendingRival >= 0 || training) ? PlayerID() : -1; }
+
+  // ---------- entrenamiento ----------
+
+  namespace {
+    void TrainTable() { Q("create table if not exists leyenda_entreno (quedan INTEGER);"); if (QInt("select count(*) from leyenda_entreno") == 0) Q("insert into leyenda_entreno values (" + S(TRAININGS) + ");"); }
+    void RefillTrainings() { TrainTable(); Q("update leyenda_entreno set quedan = " + S(TRAININGS) + ";"); } // jugaste (o se simuló) un partido
+
+    // perfil de GF: <clave>valor</clave>; suma delta a la clave (si falta, la agrega desde 0.5)
+    std::string AdjustProfile(std::string xml, const std::string &key, float delta) {
+      std::string open = "<" + key + ">", close = "</" + key + ">";
+      size_t a = xml.find(open), b = a == std::string::npos ? a : xml.find(close, a);
+      float v = 0.5f;
+      if (b != std::string::npos) v = (float)atof(xml.substr(a + open.size(), b - a - open.size()).c_str());
+      v = std::min(0.95f, std::max(0.05f, v + delta));
+      char buf[16]; snprintf(buf, sizeof(buf), "%.6f", v);
+      if (b == std::string::npos) return xml + open + buf + close + "\n";
+      return xml.substr(0, a + open.size()) + buf + xml.substr(b);
+    }
+  }
+
+  int TrainingsLeft() { if (!active) return 0; TrainTable(); return QInt("select quedan from leyenda_entreno", TRAININGS); }
+  bool CanTrain() { return active && Club() >= 0 && TrainingsLeft() > 0; }
+  bool Training() { return active && training; }
+
+  int TrainStatOf(int k) {
+    switch (k) {
+      case Drill::Penalties: case Drill::FreeKicks: case Drill::AttackCorners: return T_Attack;
+      case Drill::Counter: case Drill::WingPlay: case Drill::QuickFinish: return T_Movement;
+      case Drill::BackAndForth: case Drill::HighPress: case Drill::Marathon: return T_Stamina;
+      default: return T_Defense;
+    }
+  }
+
+  std::string TrainStatName(int stat) {
+    const char *n[T_Count][2] = { { "Ataque", "Attack" }, { "Movimiento", "Movement" }, { "Resistencia", "Stamina" }, { "Defensa", "Defense" } };
+    return stat >= 0 && stat < T_Count ? Tr(n[stat][0], n[stat][1]) : "";
+  }
+
+  void BeginTraining(int kind, int level) {
+    if (!CanTrain()) return;
+    Q("update leyenda_entreno set quedan = quedan - 1;");
+    training = true;
+    trainingLevel = std::max(0, std::min(2, level));
+    Drill::Start((Drill::Kind)kind, trainingLevel);
+    Drill::SetTaker(PlayerID());
+  }
+
+  void FinishTraining(int score) {
+    int kind = Drill::Active();
+    Drill::Stop();
+    if (!training || kind < 0) { training = false; return; }
+    training = false;
+    int stat = TrainStatOf(kind), points = score * (trainingLevel + 1); // fácil x1, normal x2, difícil x3
+    const std::vector<std::vector<const char*>> KEYS = {
+      { "technical_shot", "technical_header", "technical_volley", "physical_shotpower" },
+      { "physical_acceleration", "physical_velocity", "technical_dribble", "physical_agility" },
+      { "physical_stamina", "mental_workrate", "mental_resilience", "physical_balance" },
+      { "technical_standingtackle", "technical_slidingtackle", "mental_defensivepositioning", "physical_reaction" } };
+    std::string id = S(PlayerID());
+    if (points > 0) {
+      auto row = Q("select profile_xml from players where id = " + id);
+      if (!row.empty()) {
+        std::string xml = row[0][0];
+        for (const char *k : KEYS[stat]) xml = AdjustProfile(xml, k, points * 0.004f);
+        Q("update players set profile_xml = " + Quote(xml) + ", base_stat = min(0.95, base_stat + " + F(points * 0.0006f) + ") where id = " + id + ";");
+      }
+    }
+    const char *levels[3][2] = { { "fácil", "easy" }, { "normal", "normal" }, { "difícil", "hard" } };
+    SetNews(Tr("Entrenamiento: ", "Training: ") + Tr(Drill::Name(kind), Drill::Name(kind, true)) + " (" + Tr(levels[trainingLevel][0], levels[trainingLevel][1]) + "): " +
+            S(score) + Tr(" de ", " of ") + S(Drill::Attempts()) + ". " +
+            (points > 0 ? "+" + S(points) + Tr(" puntos de ", " points of ") + TrainStatName(stat) + "." : Tr("Esta vez no sumaste.", "No progress this time.")) +
+            Tr(" Te quedan ", " Sessions left: ") + S(TrainingsLeft()) + Tr(" sesiones antes del partido.", "."));
+  }
 
   std::string TeamName(int teamID) {
     auto rows = Q("select name from teams where id = " + S(teamID));
@@ -264,10 +356,11 @@ namespace Legend {
   }
 
   bool MatchPending() { return active && pendingRival >= 0; }
-  void CancelMatch() { pendingRival = -1; }
+  void CancelMatch() { pendingRival = -1; if (training) { training = false; Drill::Stop(); } }
 
   void FinishMatch(int goalsFor, int goalsAgainst, float rating, int goals) {
     if (!MatchPending()) return;
+    RefillTrainings();
     Info info = Get();
     bool trial = info.state == Trial;
     if (!trial) { pendingRival = -1; RecordClubMatch(goalsFor, goalsAgainst, true, false, true, rating, goals); return; }
@@ -319,6 +412,7 @@ namespace Legend {
   void SimulateMatch() {
     Next next = NextMatch();
     if (next.seasonOver || next.rival < 0) return;
+    RefillTrainings();
     int club = Club(), hg, ag;
     QuickResult(next.home ? club : next.rival, next.home ? next.rival : club, hg, ag);
     int gf = next.home ? hg : ag, ga = next.home ? ag : hg;

@@ -17,9 +17,11 @@
 using namespace blunted;
 
 Vector3 CreadoresCameraEye(); // match.cpp
+extern bool creadoresAimSpin; // managers/usereventmanager.cpp
 
 namespace Aim {
 
+  namespace { Vector3 GroundVelocity(const Vector3 &ballPos, const Vector3 &aim, float charge, int how, radian &zRot); } // más abajo
   void DrawPath(const Vector3 &ballPos); // más abajo: la línea del recorrido del modo efecto
 
   namespace {
@@ -57,15 +59,10 @@ namespace Aim {
 
     void Show() {
       if (!ring || !groundRing) return;
-      Vector3 at = Shown();
-      groundRing->SetPosition(taker && ground ? Vector3(at.coords[0], at.coords[1], 0.03f) : HIDDEN, false);
-      ring->SetPosition(taker && !ground ? at : HIDDEN, false);
-      if (ground) return;
-      Vector3 toCamera = (CreadoresCameraEye() - at).Get2D();
-      if (!taker || toCamera.GetLength() < 0.1f) return;
-      Quaternion yaw; // el aro mira por su eje x: se lo gira hacia la cámara
-      yaw.SetAngleAxis(std::atan2(toCamera.coords[1], toCamera.coords[0]), Vector3(0, 0, 1));
-      ring->SetRotation(yaw, false);
+      creadoresAimSpin = taker != 0;
+      // como el tiro libre del FC26: sin aro ni círculo, apunta la línea del recorrido (DrawPath)
+      groundRing->SetPosition(HIDDEN, false);
+      ring->SetPosition(HIDDEN, false);
     }
 
     void HideDots(int from = 0) { for (int i = from; i < (int)dots.size(); i++) dots[i]->SetPosition(HIDDEN, false); }
@@ -194,7 +191,8 @@ namespace Aim {
     if (up.GetDotProduct(upish) < 0) up = -up;
     const float dt = 0.01f;
     if (ground) {
-      if (newPower > 0) curve = clamp(curve + input.coords[0] * 1.4f * dt, -1.0f, 1.0f);
+      if (spinView) curve = clamp(curve - input.coords[0] * 1.2f * dt, -1.0f, 1.0f);
+      else if (newPower > 0) curve = clamp(curve + input.coords[0] * 1.4f * dt, -1.0f, 1.0f);
       else { // el círculo se mueve por el pasto tal como se ve en pantalla
         target += (right * input.coords[0] + forward * input.coords[1]) * 14.0f * dt;
         target.coords[0] = clamp(target.coords[0], -pitchHalfW, pitchHalfW);
@@ -203,10 +201,11 @@ namespace Aim {
       }
       power = newPower;
       Show();
+      DrawPath(match->GetBall()->Predict(0));
       return;
     }
     target.coords[0] = GoalX(player);
-    if (spinView && freeKick) {
+    if (spinView) {
       // modo efecto: el punto de golpe sigue a las flechas; pegarle a la derecha la curva a la izquierda (y al revés)
       curve = clamp(curve - input.coords[0] * 1.2f * dt, -1.0f, 1.0f);
       topspin = clamp(topspin + input.coords[1] * 1.2f * dt, -1.0f, 1.0f);
@@ -222,8 +221,16 @@ namespace Aim {
     DrawPath(match->GetBall()->Predict(0));
   }
 
-  void ToggleSpinView() { spinView = !spinView; if (!spinView) HideDots(); }
-  bool SpinView() { return spinView && taker && freeKick && !ground; }
+  void ToggleSpinView() { spinView = !spinView; }
+  bool SpinView() { return taker && !fired; }
+  bool EditingSpin() { return spinView && taker; }
+
+  void Spin(Player *player, const Vector3 &stick) {
+    if (taker != player || fired || stick.GetLength() < 0.01f) return;
+    const float dt = 0.01f; // cada 10 ms; pegarle a la derecha la curva a la izquierda, arriba la hace caer
+    curve = clamp(curve - stick.coords[0] * 1.2f * dt, -1.0f, 1.0f);
+    if (!ground) topspin = clamp(topspin + stick.coords[1] * 1.2f * dt, -1.0f, 1.0f);
+  }
   float Topspin() { return topspin; }
 
   void Tick(Match *match) {
@@ -270,8 +277,8 @@ namespace Aim {
     // tiro al aro: velocidad para que llegue a aim con el efecto y el golpe elegidos, y su giro como Ball::SetRotation
     Vector3 RingShot(const Vector3 &ballPos, const Vector3 &aim, float pw, radian &zRot, radian &xRot, radian &yRot) {
       // efecto: curva a la derecha de la pantalla (vista desde atrás) = giro negativo alrededor del eje vertical
-      zRot = freeKick ? -curve * CURVE_MAX : 0.0f;
-      float topRot = freeKick ? topspin * TOP_MAX : 0.0f;
+      zRot = -curve * CURVE_MAX; // también los penales
+      float topRot = topspin * TOP_MAX;
       float spin = zRot * 0.7f / 100.0f, top = topRot * 0.7f / 100.0f; // como lo usa Ball: mezcla 0.7 de SetRotation y rad/ms x 10
       float speed = (13.0f + pw * 21.0f) * (placed ? 0.9f : 1.0f); // m/s; colocado, un poco más suave
       Vector3 flat = (aim - ballPos).Get2D();
@@ -295,13 +302,15 @@ namespace Aim {
 
   // la línea del recorrido del modo efecto: el vuelo con la física de Ball hasta la línea de gol (o el piso)
   void DrawPath(const Vector3 &ballPos) {
-    if (!SpinView() || fired || dots.empty()) { HideDots(); return; }
-    radian zRot, xRot, yRot;
-    Vector3 v = RingShot(ballPos, target, power > 0 ? power : 0.55f, zRot, xRot, yRot); // sin cargar: media potencia
+    if (!SpinView() || dots.empty()) { HideDots(); return; }
+    radian zRot = 0, xRot = 0, yRot = 0;
+    Vector3 v = ground ? GroundVelocity(ballPos, target, power > 0 ? power : 0.5f, 2, zRot)
+                       : RingShot(ballPos, Shown(), power > 0 ? power : 0.55f, zRot, xRot, yRot); // sin cargar: media potencia
     Vector3 rot = Vector3(-xRot, yRot, zRot) * 0.007f, p = ballPos;
-    const float dt = 0.01f, goalX = std::fabs(target.coords[0]);
+    const float dt = 0.01f, goalX = ground ? pitchHalfW + 5 : std::fabs(target.coords[0]);
+    const int every = ground ? 3 : 2; // los centros vuelan más: puntos más separados
     int n = 0;
-    for (int i = 0; i < 400 && n < DOTS; i++) {
+    for (int i = 0; i < 700 && n < DOTS; i++) {
       v.coords[2] += -9.81f * dt;
       float speed = v.GetLength(), k = std::max(0.0f, speed - 0.015f * speed * speed * dt) / std::max(speed, 0.001f);
       v *= k;
@@ -309,9 +318,30 @@ namespace Aim {
       v += v.GetCrossProduct(-rot) * c * dt;
       p += v * dt;
       if (std::fabs(p.coords[0]) > goalX || (p.coords[2] < 0.11f && v.coords[2] < 0)) break;
-      if (i % 2 == 1) dots[n++]->SetPosition(p, false);
+      if (i % every == every - 1) dots[n++]->SetPosition(p, false);
     }
     HideDots(n);
+  }
+
+  namespace {
+    // córner / tiro libre lejano: velocidad para que pique en aim (how 1 al hueco, 2 centro; la carga elige la comba)
+    Vector3 GroundVelocity(const Vector3 &ballPos, const Vector3 &aim, float charge, int how, radian &zRot) {
+      zRot = -curve * CURVE_MAX;
+      float spin = zRot * 0.7f / 100.0f;
+      Vector3 flat = (aim - ballPos).Get2D();
+      float dist = flat.GetLength(), lateral = 0;
+      Vector3 dir = flat.GetNormalized(Vector3(1, 0, 0)), left(-dir.coords[1], dir.coords[0], 0);
+      float elevation = how == 1 ? 0.35f - charge * 0.17f : 0.79f - charge * 0.44f; // rad
+      float lo = 2, hi = 45; // velocidad que hace picar la pelota en el punto
+      for (int i = 0; i < 30; i++) {
+        float mid = (lo + hi) * 0.5f;
+        if (LandingDistance(ballPos.coords[2], mid * std::cos(elevation), mid * std::sin(elevation), spin, &lateral) < dist) lo = mid; else hi = mid;
+      }
+      float speed = (lo + hi) * 0.5f;
+      LandingDistance(ballPos.coords[2], speed * std::cos(elevation), speed * std::sin(elevation), spin, &lateral);
+      dir = (flat - left * lateral).GetNormalized(dir); // el efecto la corre: sale hacia el otro lado
+      return dir * (speed * std::cos(elevation)) + Vector3(0, 0, speed * std::sin(elevation));
+    }
   }
 
   Vector3 ShotVector(Player *player, const Vector3 &ballPos, radian &zRot, radian *xRot, radian *yRot) {
@@ -321,23 +351,15 @@ namespace Aim {
       float over = clamp((charge - 0.85f) / 0.15f, 0.0f, 1.0f);
       float skill = clamp(player->GetStat("technical_highpass"), 0.0f, 1.0f), spread = 0.3f + (1.0f - skill) * 1.2f + over * 3.0f;
       Vector3 aim = target + Vector3(random(-spread, spread), random(-spread, spread), 0);
-      zRot = -curve * CURVE_MAX;
-      float spin = zRot * 0.7f / 100.0f;
-      Vector3 flat = (aim - ballPos).Get2D();
-      float dist = flat.GetLength(), lateral = 0;
-      Vector3 dir = flat.GetNormalized(Vector3(1, 0, 0)), left(-dir.coords[1], dir.coords[0], 0);
-      Stop();
-      if (kind == 0) return dir * (4.0f + dist * 0.55f) + Vector3(0, 0, 0.5f); // rueda: la frena el pasto
-      float elevation = kind == 1 ? 0.35f - charge * 0.17f : 0.79f - charge * 0.44f; // rad
-      float lo = 2, hi = 45; // velocidad que hace picar la pelota en el círculo
-      for (int i = 0; i < 30; i++) {
-        float mid = (lo + hi) * 0.5f;
-        if (LandingDistance(ballPos.coords[2], mid * std::cos(elevation), mid * std::sin(elevation), spin, &lateral) < dist) lo = mid; else hi = mid;
+      if (kind == 0) { // rueda: la frena el pasto
+        zRot = -curve * CURVE_MAX;
+        Vector3 flat = (aim - ballPos).Get2D();
+        Stop();
+        return flat.GetNormalized(Vector3(1, 0, 0)) * (4.0f + flat.GetLength() * 0.55f) + Vector3(0, 0, 0.5f);
       }
-      float speed = (lo + hi) * 0.5f;
-      LandingDistance(ballPos.coords[2], speed * std::cos(elevation), speed * std::sin(elevation), spin, &lateral);
-      dir = (flat - left * lateral).GetNormalized(dir); // el efecto la corre: sale hacia el otro lado
-      return dir * (speed * std::cos(elevation)) + Vector3(0, 0, speed * std::sin(elevation));
+      Vector3 v = GroundVelocity(ballPos, aim, charge, kind, zRot);
+      Stop();
+      return v;
     }
     // lo que se ve es lo que sale, como el FIFA: la pelota va adonde estaba el aro (con su temblor) al patear;
     // solo pasarse de potencia (zona roja) la abre y la manda arriba

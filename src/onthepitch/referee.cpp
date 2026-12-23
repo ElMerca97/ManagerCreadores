@@ -17,6 +17,21 @@
 #include "drill.hpp"
 #include "relator.hpp"
 #include "lang.hpp"
+#include "cinematic.hpp"
+
+namespace { int refereeStyle = 0, lastRefereeStyle = -1; }
+int RefereeStyle() { return refereeStyle; }
+int ChooseRefereeStyle() {
+  if (Cinematic::Enabled()) return refereeStyle = 0; // las tomas del video: el de siempre
+  if (lastRefereeStyle < 0) lastRefereeStyle = GetConfiguration()->GetInt("ultimo_arbitro", -1); // tampoco repite al volver a abrir el juego
+  do refereeStyle = rand() % 4; while (refereeStyle == lastRefereeStyle);
+  lastRefereeStyle = refereeStyle;
+  GetConfiguration()->Set("ultimo_arbitro", refereeStyle);
+  GetConfiguration()->SaveFile(GetConfigFilename());
+  const char *names[4] = { "normal", "todo roja", "todo amarilla", "no cobra nada" };
+  Log(e_Notice, "Referee", "estilo", std::string("árbitro: ") + names[refereeStyle]);
+  return refereeStyle;
+}
 
 Referee::Referee(Match *match) : match(match) {
   buffer.desiredSetPiece = e_SetPiece_KickOff;
@@ -362,6 +377,7 @@ void Referee::BallTouched() {
 void Referee::TripNotice(Player *tripee, Player *tripper, int tackleType) {
 
   if (buffer.active) return;
+  if (refereeStyle == 3) return; // el que deja jugar: no cobra nada
 
   if (tackleType == 2) { // standing tackle
     if (tripee->GetTeam()->GetFadingTeamPossessionAmount() > 1.1 &&
@@ -447,6 +463,11 @@ bool Referee::CheckFoul() {
     }
   }
 
+  if (foul.foulType != 0 && !foul.hasBeenProcessed) {
+    if (refereeStyle == 1) { foul.foulType = 3; foul.advantage = false; } // toda falta, roja directa
+    else if (refereeStyle == 2) foul.foulType = 2; // toda falta, amarilla
+  }
+
   if (foul.foulType != 0 && foul.advantage == false && !foul.hasBeenProcessed) {
 
     match->StopPlay();
@@ -468,7 +489,7 @@ bool Referee::CheckFoul() {
     buffer.teamID = foul.foulVictim->GetTeam()->GetID();
     buffer.active = true;
     if (foul.foulType == 2) {
-      foul.foulPlayer->GiveYellowCard(match->GetActualTime_ms() + 6000); // need to find out proper moment
+      if (!(refereeStyle == 2 && foul.foulPlayer->GetCards() >= 1)) foul.foulPlayer->GiveYellowCard(match->GetActualTime_ms() + 6000); // el de las amarillas nunca echa por doble amarilla
     }
     if (foul.foulType == 3) {
       foul.foulPlayer->GiveRedCard(match->GetActualTime_ms() + 6000); // need to find out proper moment

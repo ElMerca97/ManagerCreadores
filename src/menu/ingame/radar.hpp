@@ -28,6 +28,7 @@ namespace blunted {
     protected:
       Gui2Image *bg;
       std::vector<Gui2Image*> team1avatars;
+      Gui2Image *rings[4]; // contorno del jugador que maneja cada persona (hasta 2 por equipo)
       std::vector<Gui2Image*> team2avatars;
       Gui2Image* ball;
 

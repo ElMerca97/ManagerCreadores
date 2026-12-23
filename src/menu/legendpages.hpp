@@ -15,15 +15,20 @@ class LegendStartPage : public Gui2Page {
     LegendStartPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
     void Continue();
     void NewLegend();
+    void ExistingLegend();
 };
 
 class LegendNewPage : public Gui2Page {
   public:
     LegendNewPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
     void Create();
+    void FillPlayers();
   protected:
-    Gui2EditLine *firstName, *lastName;
-    Gui2Choice *position, *age, *skin, *hair, *hairColor, *height;
+    bool existing = false;
+    Gui2Choice *team = 0, *player = 0;
+    std::vector<int> teamIDs, playerIDs;
+    Gui2EditLine *firstName = 0, *lastName = 0;
+    Gui2Choice *position, *age, *skin, *hair, *hairColor, *height, *format;
 };
 
 class LegendPage : public Gui2Page {
@@ -37,10 +42,25 @@ class LegendPage : public Gui2Page {
     void NewSeason();
     void ShowTable();
     void GoMainMenu();
+    void Appearance();
     virtual void ProcessWindowingEvent(WindowingEvent *event);
+    virtual void Process();
   protected:
     void Reload();
+    void ShowPlayer(); // tu jugador en 3D, a la izquierda
+    int previewRect[4];
     std::vector<Gui2Button*> nav; // los mosaicos
+};
+
+class LegendTrainingPage : public Gui2Page {
+  public:
+    LegendTrainingPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
+    void OnDrill(int kind);
+    void SetLevel(int index);
+    virtual void ProcessWindowingEvent(WindowingEvent *event);
+  protected:
+    int level = 1;
+    std::vector<Gui2Button*> nav, levels; // los botones (se navega al más cercano) y los de la dificultad
 };
 
 class LegendTablePage : public Gui2Page {

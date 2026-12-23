@@ -31,7 +31,10 @@ namespace Aim {
   // modo efecto, como el FC (tecla R / Back del mando): las flechas mueven el punto donde se le pega a la pelota
   // (costados = efecto, arriba = cae, abajo = flota) y se ve la línea del recorrido; otra vez R vuelve a apuntar el aro
   void ToggleSpinView();
-  bool SpinView();            // ¿modo efecto en un tiro libre con aro?
+  bool SpinView();            // ¿se está apuntando (se ve la pelota con el punto de golpe y la línea del recorrido)?
+  bool EditingSpin();         // teclado: las flechas mueven el punto de golpe (R) en vez de apuntar
+  // stick derecho del mando, como el tiro libre del FC: mueve el punto de golpe (x: costados = efecto, y: arriba = cae)
+  void Spin(Player *player, const blunted::Vector3 &stick);
   float Topspin();            // -1 (golpe abajo: flota) a 1 (golpe arriba: cae)
   bool FreeKick();            // ¿se le puede dar efecto (tiro libre o córner) y no es un penal?
   bool Ground();              // ¿círculo en el pasto (córner / tiro libre lejano) y no aro en el arco?

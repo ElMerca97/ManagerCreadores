@@ -31,6 +31,7 @@ namespace PlayerPreview {
 
   void Show(const Look &look); // hilo del menú: pedir o cambiar el jugador
   void Hide();
+  bool IsVisible();
 
   // MenuScene, en su hilo: arma/actualiza el modelo y lo acomoda delante de la cámara
   bool Process(boost::intrusive_ptr<blunted::Camera> camera, boost::intrusive_ptr<blunted::Node> container); // true si hay un jugador a la vista

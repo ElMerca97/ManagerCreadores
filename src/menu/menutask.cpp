@@ -322,7 +322,7 @@ namespace {
       sscanf(arg.c_str(), "%f %f %f %f %f %f %f", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6);
       SetScriptCamera(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]), v[6]);
     }
-    else if (cmd == "drill") Drill::Start((Drill::Kind)atoi(arg.c_str()));
+    else if (cmd == "drill") { int k = 0, lv = -1; sscanf(arg.c_str(), "%d %d", &k, &lv); Drill::Start((Drill::Kind)k, lv); } // drill <tipo> [nivel 0-2]
     else if (cmd == "finpartido" && GetGameTask()->GetMatch()) GetGameTask()->GetMatch()->GameOver(); // pitazo final ya (prueba de la ceremonia de la Liga)
     else if (cmd == "penales" && GetGameTask()->GetMatch()) GetGameTask()->GetMatch()->SkipToPenalties(); // fin de la prórroga ya (prueba de la tanda)
     else if (cmd == "tirocpu") forcedCpuShotType = atoi(arg.c_str()); // tirocpu 2: la CPU tira colocado (humanoid_utils.cpp)

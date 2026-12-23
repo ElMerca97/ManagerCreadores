@@ -45,6 +45,8 @@
 
 extern int creadoresMouseWheel; // vueltas de la rueda del ratón, las suma UserEventManager
 extern int creadoresPadCameraReset; // L3 del mando
+extern int creadoresPadProView; // R3 del mando: vista de la cámara Pro
+extern bool creadoresCameraPage; // Pausa > Cámara abierta (menu/cameramenu.cpp): el zoom se cambia sólo ahí
 extern int creadoresSpeed;      // velocidad x1..x16 (teclas 1-5), gametask.cpp
 
 const unsigned int replaySize_ms = 10000;
@@ -77,6 +79,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
 
   matchDurationFactor = GetConfiguration()->GetReal("match_duration", 1.0) * 0.2f + 0.05f;
   matchDifficulty = GetConfiguration()->GetReal("match_difficulty", 0.8f);
+  if (Drill::Active() != Drill::None && Drill::Level() >= 0) matchDifficulty = 0.35f + Drill::Level() * 0.3f; // minijuegos de Ser Leyenda: fácil, normal, difícil
 
   Log(e_Notice, "Match", "Match", "Creating dynamicNode");
 
@@ -855,6 +858,7 @@ namespace {
   Match *camMatch = 0;     // Ser Leyenda: la cámara pasa a detrás de tu jugador cuando el control queda fijo en él
   bool camLegend = false;  // la puso Ser Leyenda: en el próximo partido normal vuelve la de siempre
   float camZoom = 1.0f; // como zoom_factor de Final: < 1 más cerca
+  int proView = 0;      // cámara Pro: 0 de espalda (tipo GTA), 1 jugador y pelota (tipo Rocket League), 2 primera persona
   bool camCut = true;   // el próximo fotograma salta sin transición
   Vector3 camEye, camLook;
   float camFov = 40.0f;
@@ -975,24 +979,21 @@ void Match::UpdateIngameCamera() {
       // la cámara se elige sólo en Pausa > Cámara (que aprieta su F1..F10): jugando, las F no hacen nada
       int newMode = camMode;
       for (int m = 0; m < e_Cam_Count; m++) if (KeyOnce(SDLK_F1 + m) && GetPause()) newMode = m;
-      if (newMode != camMode) {
-        camMode = newMode;
-        SpamMessage(Tr("Cámara: ", "Camera: ") + Tr(camNames[camMode][0], camNames[camMode][1]), 1500);
-      }
+      if (newMode != camMode) { camMode = newMode; camCut = true; } // sin cartel: la Pausa > Cámara ya muestra cuál es
+      // zoom: sólo en Pausa > Cámara (rueda, + / -, stick derecho o sus botones); jugando no se toca
       int zoomSteps = creadoresMouseWheel;
       creadoresMouseWheel = 0;
       if (KeyOnce(SDLK_EQUALS) || KeyOnce(SDLK_PLUS) || KeyOnce(SDLK_KP_PLUS)) zoomSteps++;
       if (KeyOnce(SDLK_MINUS) || KeyOnce(SDLK_KP_MINUS)) zoomSteps--;
-      if (zoomSteps != 0) {
-        camZoom = clamp(camZoom * pow(0.9f, (float)zoomSteps), 0.2f, 1.8f); // hasta 500 %
-        SpamMessage("Zoom " + int_to_str(int(round(100.0f / camZoom))) + "%", 1000);
-      }
-      bool padReset = creadoresPadCameraReset > 0;
+      bool reset = creadoresPadCameraReset > 0 || KeyOnce(SDLK_BACKSPACE);
       creadoresPadCameraReset = 0;
-      if (KeyOnce(SDLK_BACKSPACE) || padReset) {
-        camZoom = 1.0f;
-        SpamMessage(Tr("Cámara restablecida", "Camera reset"), 1000);
-      }
+      if (!creadoresCameraPage) { zoomSteps = 0; reset = false; }
+      if (zoomSteps != 0) camZoom = clamp(camZoom * pow(0.9f, (float)zoomSteps), 0.2f, 1.8f); // hasta 500 %
+      if (reset) camZoom = 1.0f;
+      // cámara Pro: R3 (o V) pasa por sus 3 vistas, también jugando
+      bool proKey = creadoresPadProView > 0 || KeyOnce(SDLK_v);
+      creadoresPadProView = 0;
+      if (proKey && camMode == e_Cam_FcPro && !GetPause()) { proView = (proView + 1) % 3; camCut = true; }
 
       // a dónde ataca el equipo con la pelota (el lado de cada equipo es el que defiende)
       Player *carrier = GetDesignatedPossessionPlayer();
@@ -1034,9 +1035,29 @@ void Match::UpdateIngameCamera() {
         Vector3 facing = pro->GetDirectionVec().Get2D();
         if (facing.GetLength() <= 0.1f || !IsInPlay()) facing = Vector3(pro->GetTeam()->GetSide() > 0 ? -1.0f : 1.0f, 0, 0); // pelota quieta (saque): mirando hacia donde ataca
         if (facing.GetLength() > 0.1f) followDir = (followDir + (facing.GetNormalized() - followDir) * Damp(1.6f)).GetNormalized(followDir);
-        look = pro->GetPosition().Get2D() + followDir * 4.0f + Vector3(0, 0, 1);
-        eye = look - Vector3(followDir.coords[0] * cos(0.32f), followDir.coords[1] * cos(0.32f), -sin(0.32f)) * 17.0f * camZoom;
-        fovDeg = 50.0f;
+        Vector3 at = pro->GetPosition().Get2D();
+        if (proView == 0) { // de espalda, por encima del hombro (tipo GTA): siempre detrás, sigue el giro del jugador
+          followDir = (followDir + ((facing.GetLength() > 0.1f ? facing.GetNormalized() : followDir) - followDir) * Damp(3.0f)).GetNormalized(followDir);
+          look = at + followDir * 7.0f + Vector3(0, 0, 1.3f);
+          eye = at - followDir * 6.5f * camZoom + Vector3(0, 0, 2.7f * std::max(0.6f, camZoom));
+          fovDeg = 58.0f;
+          cameraNearCap = 0.5f;
+        } else if (proView == 1) { // jugador y pelota (tipo Rocket League): detrás del jugador, siempre mirando la pelota
+          Vector3 ballAt = ball->Predict(0);
+          Vector3 toBall = (ballAt.Get2D() - at).GetNormalized(followDir);
+          if ((ballAt.Get2D() - at).GetLength() < 1.5f) toBall = followDir; // con la pelota al pie: como la de espalda
+          followDir = (followDir + (toBall - followDir) * Damp(4.0f)).GetNormalized(followDir);
+          eye = at - followDir * 8.0f * camZoom + Vector3(0, 0, 3.4f * std::max(0.6f, camZoom));
+          look = ballAt * 0.7f + (at + Vector3(0, 0, 1.0f)) * 0.3f;
+          fovDeg = 60.0f;
+          cameraNearCap = 0.5f;
+        } else { // primera persona: los ojos del jugador
+          followDir = (followDir + ((facing.GetLength() > 0.1f ? facing.GetNormalized() : followDir) - followDir) * Damp(6.0f)).GetNormalized(followDir);
+          eye = at + followDir * 0.45f + Vector3(0, 0, 1.72f);
+          look = eye + followDir * 10.0f - Vector3(0, 0, 1.2f);
+          fovDeg = 72.0f;
+          cameraNearCap = 0.15f;
+        }
       } else if (shot == e_Cam_PesWide) {
         // PES Ancha: la clásica de costado, plano abierto
         eye = Vector3(clamp(average.coords[0] * 0.5f, -24.0f, 24.0f), -pitchHalfH - 42.0f, 25.0f);
@@ -1394,6 +1415,22 @@ void Match::Process() {
       }
     }
     if (IsGoalScored()) goalScoredTimer += 10; else goalScoredTimer = 0;
+
+    // festejo salteable (todos los modos): pase o tiro de cualquier persona pasa directo a la repetición y al saque del medio
+    if (IsGoalScored() && goalScoredTimer > 1200 && goalScoredTimer < 5990 && !Cinematic::Active() && !Shootout::Active() && !Selfie::Active()) {
+      bool skip = false;
+      for (int t = 0; t < 2; t++) for (HumanGamer *h : teams[t]->GetHumanGamers()) {
+        IHIDevice *d = h->GetHIDevice();
+        for (e_ButtonFunction b : { e_ButtonFunction_ShortPass, e_ButtonFunction_Shot }) if (d && d->GetButton(b) && !d->GetPreviousButtonState(b)) skip = true;
+      }
+      if (skip) {
+        unsigned long left = 5990 - goalScoredTimer;
+        goalScoredTimer = 5990;
+        const RefereeBuffer &rb = referee->GetBuffer();
+        if (rb.active && rb.desiredSetPiece == e_SetPiece_KickOff) referee->AlterSetPiecePrepareTime(rb.prepareTime > actualTime_ms + left ? rb.prepareTime - left : actualTime_ms);
+        Log(e_Notice, "Match", "festejo", "festejo salteado");
+      }
+    }
 
     if (IsInPlay() && !IsInSetPiece()) GetMatchData()->AddPossessionTime_10ms(designatedPossessionPlayer->GetTeamID());
 

@@ -23,6 +23,7 @@
 #include "intro.hpp"
 #include <boost/filesystem.hpp>
 #include "goalcard.hpp"
+#include "referee.hpp"
 
 namespace { boost::intrusive_ptr<Geometry> phone; } // el teléfono del DT para la selfie del hat-trick (goalcard.cpp)
 boost::intrusive_ptr<Geometry> OfficialsPhone() { return phone; } // match.cpp lo cuelga del nodo dinámico (si no, no se dibuja y al borrarlo queda un observador: error fatal)
@@ -42,7 +43,15 @@ Officials::Officials(Match *match, boost::intrusive_ptr<Node> fullbodySourceNode
     data->SetLook("", "", 1 + rand() % 4, std::string(HAIRS[rand() % 5]) + (rand() % 4 == 0 ? "+barba" : ""), COLORS[rand() % 5], 1.72f + (rand() % 19) / 100.0f, face);
     return data;
   };
-  playerData = officialLook();
+  // el árbitro: uno de los 4, cada uno se reconoce por la piel y el pelo (referee.cpp)
+  {
+    struct Look { int skin; const char *hair, *color; float height; };
+    const Look LOOKS[4] = { { 2, "short01", "black", 1.80f }, { 4, "bald", "black", 1.88f }, { 1, "degrade", "blonde", 1.75f }, { 3, "rulos", "gray", 1.78f } };
+    const Look &l = LOOKS[ChooseRefereeStyle()];
+    const int face[4] = { 0, 0, 0, 0 };
+    playerData = new PlayerData();
+    playerData->SetLook("", "", l.skin, l.hair, l.color, l.height, face);
+  }
   referee = new PlayerOfficial(e_OfficialType_Referee, match, playerData);
   for (int i = 0; i < 2; i++) {
     fanData.push_back(officialLook()); // fanData se borra en el destructor

@@ -11,12 +11,18 @@
 class Match;
 
 namespace Drill {
-  enum Kind { None = -1, Penalties, FreeKicks, DefendCorners, Count };
+  // 0-2: los de la carrera; el resto, los minijuegos de Ser Leyenda (4 estadísticas x 3)
+  enum Kind { None = -1, Penalties, FreeKicks, DefendCorners, AttackCorners, Counter, WingPlay, QuickFinish,
+              BackAndForth, HighPress, Marathon, DefendFreeKicks, DefendCounters, Count };
   const int ATTEMPTS = 5;
 
-  void Start(Kind kind);  // antes de cargar el partido; el club del usuario es el equipo 0
+  void Start(Kind kind, int level = -1); // antes de cargar el partido; el club del usuario es el equipo 0. level 0-2 (fácil-difícil), -1 sin cambiar la IA
+  void SetTaker(int databaseID);         // el que patea las jugadas del equipo 0 (la leyenda); -1 el de siempre
   void Stop();
   Kind Active();
+  int Level();
+  int Attempts();
+  const char *Name(int kind, bool english = false);
   void Reset();            // partido nuevo (también la revancha)
   // próxima jugada; false si ya no quedan (fin del ejercicio)
   bool Next(Match *match, e_SetPiece &setPiece, blunted::Vector3 &restartPos, int &teamID);

@@ -12,6 +12,8 @@
 #include "../../gamedefines.hpp"
 
 #include "../../onthepitch/match.hpp"
+#include "../../onthepitch/team.hpp"
+#include "../../onthepitch/humangamer.hpp"
 
 namespace blunted {
 
@@ -33,6 +35,12 @@ namespace blunted {
     // interfaz mientras el menú lo recorría, y el juego se cerraba al empezar el partido o con una expulsión
     ReloadAvatars(0, 11);
     ReloadAvatars(1, 11);
+    for (int r = 0; r < 4; r++) {
+      rings[r] = new Gui2Image(windowManager, "radar_ring_" + int_to_str(r), 0, 0, 2.2f, 2.9f);
+      this->AddView(rings[r]);
+      rings[r]->LoadImage("media/menu/radar/ring.png");
+      rings[r]->Hide();
+    }
 
     this->Show();
   }
@@ -115,6 +123,21 @@ namespace blunted {
 
       team2avatars.at(i)->SetPosition(pos2d.coords[0] * width_percent - 0.6f, pos2d.coords[1] * height_percent - 0.8f);
     }
+
+    // contorno del jugador que maneja cada persona (en todos los modos)
+    int used = 0;
+    for (int t = 0; t < 2; t++) {
+      for (HumanGamer *h : match->GetTeam(t)->GetHumanGamers()) {
+        Player *p = h->GetSelectedPlayer();
+        if (!p || !p->IsActive() || used >= 4) continue;
+        Vector3 pos2d = p->GetPosition() * Vector3(1 / (pitchHalfW * 2), - (1 / (pitchHalfH * 2)), 0) + Vector3(0.5, 0.5, 0);
+        pos2d = pos2d * Vector3(0.96f, 0.96f, 0) + Vector3(0.02f, 0.02f, 0);
+        rings[used]->SetPosition(pos2d.coords[0] * width_percent - 1.1f, pos2d.coords[1] * height_percent - 1.45f);
+        rings[used]->SetZPriority(2);
+        rings[used++]->Show();
+      }
+    }
+    for (int r = used; r < 4; r++) rings[r]->Hide();
 
   }
 

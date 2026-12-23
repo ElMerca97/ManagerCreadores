@@ -75,7 +75,8 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   // sin "Opciones visuales" (cambiar la camiseta en pleno partido): la equipación se elige antes, en Opciones del partido
   // Ser Leyenda: el control no pasa a otro lado ni a la CPU
   bool legend = Legend::MatchPending();
-  std::vector<Gui2Button*> order = { buttonResume, buttonGamePlan };
+  std::vector<Gui2Button*> order = { buttonResume };
+  if (!legend) order.push_back(buttonGamePlan); // Ser Leyenda: sos jugador, no DT: sin táctica ni cambios
   order.push_back(buttonReplay);
   order.push_back(buttonCameraSettings);
   if (!legend) {

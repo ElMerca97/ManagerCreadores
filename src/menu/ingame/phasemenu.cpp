@@ -114,7 +114,7 @@ MatchPhasePage::MatchPhasePage(Gui2WindowManager *windowManager, const Gui2PageD
   auto add = [&](const std::string &name, const std::string &caption, void (MatchPhasePage::*action)()) {
     addButton(name, caption)->sig_OnClick.connect(boost::bind(action, this));
   };
-  { // en todos los modos, también en Ser Leyenda
+  if (!Legend::MatchPending()) { // en todos los modos menos Ser Leyenda (ahí sos jugador: la táctica y los cambios son del DT)
     // cambios y tácticas de cada equipo que maneja una persona: con dos jugadores, uno de cada lado
     std::vector<int> teams;
     if (MatchBridge::Active()) teams.push_back(MatchBridge::UserTeam());
