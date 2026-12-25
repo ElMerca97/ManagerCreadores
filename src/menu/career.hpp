@@ -6,8 +6,8 @@
 // Mientras la carrera está abierta, GetDB() apunta a esa copia: así el partido usa la alineación,
 // la formación y la táctica guardadas, y el entrenamiento cambia el nivel (base_stat) de los jugadores.
 //
-// Dos campeonatos que no se mezclan: la Liga Creadores (league_id 1) y la de los clubes reales (3), cada una con sus
-// 20 clubes y los mismos torneos; arranca con 3 amistosos al azar y termina con la Final de Campeones entre los dos.
+// Dos campeonatos que no se mezclan: la Liga Creadores (league_id 1) y la de los clubes del mundo (3), cada una con sus
+// 20 clubes (en la base hay 45 del mundo y 25 selecciones: al crear la partida se sortean 20, ver TrimLeagues) y los mismos torneos; arranca con 3 amistosos al azar y termina con la Final de Campeones entre los dos.
 // Temporada (20 clubes por liga): Supercopa (campeón vs. ganador de la Copa del año anterior), Apertura (todos contra
 // todos, 19 fechas), Intermedio (2 grupos de 10 según el Apertura y final), Clausura (19 fechas, localías al
 // revés), Copa Creadores (eliminación directa: previa de 8, octavos, cuartos, semis y final, entre las fechas)
@@ -69,11 +69,13 @@ namespace Career {
 
   bool SaveExists();
   bool IsActive();
+  void TrimLeagues(int club); // partida nueva (carrera y leyenda): sin selecciones y con 20 clubes del mundo al azar, incluido este
   void New(bool f11, int clubID);   // copia la base de datos, arma la temporada 2027 (ya empezada) y abre la carrera
   void Open();            // abre la partida guardada
   void Close();           // vuelve a la base de datos original
 
   int ClubID();
+  int UserLeague();       // 1: Liga Creadores, 3: clubes del mundo
 
   // el técnico del usuario (tabla manager de la partida): se arma en la pantalla "Mi manager" y sale en el túnel y en el banco
   struct Manager {

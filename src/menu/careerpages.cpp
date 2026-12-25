@@ -107,7 +107,7 @@ CareerNewPage::CareerNewPage(Gui2WindowManager *windowManager, const Gui2PageDat
   Background(windowManager, this, m ? 15 : 25, m ? 5 : 18, m ? 70 : 50, m ? 90 : 62);
   Text(windowManager, this, "career_new_title", 28 - (m ? 10 : 0), m ? 8 : 20, 44, m ? 5 : 4, m ? Tr("Elegí tu club (tocá los costados)", "Choose your club (tap the sides)") : Tr("Elegí tu club", "Choose your club"));
   selector = new Gui2IconSelector(windowManager, "career_new_selector", 0, 0, m ? 64 : 44, m ? 46 : 26, "Club");
-  DatabaseResult *r = GetDB()->Query("select id, name, logo_url from teams order by name");
+  DatabaseResult *r = GetDB()->Query("select id, name, logo_url from teams where league_id <> 4 order by name");
   for (auto &row : r->data) selector->AddEntry(row[0], row[1], "databases/default/" + row[2]);
   delete r;
   Gui2Button *start = new Gui2Button(windowManager, "career_new_start", 0, 0, m ? 64 : 44, m ? 13 : 4, Tr("Empezar con este club", "Start with this club"));
@@ -130,8 +130,11 @@ CareerNewPage::CareerNewPage(Gui2WindowManager *windowManager, const Gui2PageDat
   this->Show();
 }
 
+static void StartingLineup();
+
 void CareerNewPage::GoStart() {
   Career::New(format->GetIndex() == 1, atoi(selector->GetSelectedEntryID().c_str()));
+  StartingLineup();
   windowManager->GetPagePath()->Clear();
   Properties properties;
   properties.Set("first", 1);
@@ -1012,7 +1015,7 @@ int CareerSquadPage::NavIndex(const std::string &name) {
 }
 
 // ordena el plantel para que el que va en cada puesto quede en ese lugar (los demás, al banco en el orden que estaban)
-void CareerSquadPage::ApplyLineup(const std::vector<int> &slotOf) {
+static void ApplyLineup(std::vector<Career::SquadPlayer> &squad, const std::vector<int> &slotOf) {
   std::vector<int> target;
   for (int i : slotOf) if (i >= 0) target.push_back(squad[i].id);
   for (const Career::SquadPlayer &p : squad) if (std::find(target.begin(), target.end(), p.id) == target.end()) target.push_back(p.id);
@@ -1026,12 +1029,21 @@ void CareerSquadPage::ApplyLineup(const std::vector<int> &slotOf) {
   }
 }
 
+// carrera nueva: los clubes del mundo vienen ordenados por nivel (podía quedar un volante al arco); los de la Liga Creadores ya traen su equipo armado
+static void StartingLineup() {
+  std::vector<Career::SquadPlayer> squad = Career::Squad();
+  if (squad.empty() || Career::UserLeague() == 1) return;
+  std::vector<int> overall;
+  for (const Career::SquadPlayer &p : squad) overall.push_back(ReadCardStats(p.id).overall);
+  ApplyLineup(squad, BestLineup(squad, overall, Career::Formation(), std::min<size_t>(Career::Starters(), squad.size())));
+}
+
 void CareerSquadPage::OnAutoAssign() {
   size_t starters = std::min<size_t>(Career::Starters(), squad.size());
   std::vector<int> overall;
   for (const Career::SquadPlayer &p : squad) overall.push_back(ReadCardStats(p.id).overall);
   std::vector<int> best = BestLineup(squad, overall, Career::Formation(), starters);
-  ApplyLineup(best);
+  ApplyLineup(squad, best);
   int sum = 0, n = 0;
   for (int i : best) if (i >= 0) { sum += overall[i]; n++; }
   Reload(NavIndex("squad_auto0"), Tr("Listo: el mejor once para esta formación (media ", "Done: the best XI for this formation (overall ") + int_to_str(n ? sum / n : 0) + ").");

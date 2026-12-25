@@ -121,7 +121,7 @@ LegendNewPage::LegendNewPage(Gui2WindowManager *windowManager, const Gui2PageDat
     UiStyle::Hints(windowManager, this, "legendnew_help", Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: cambiar  ·  Esc: volver", "Up / down: select  ·  Left / right: change  ·  Esc: back"));
     Gui2Grid *grid = new Gui2Grid(windowManager, "legendnew_grid", 23, 34, 54, 32);
     team = choice("legendnew_team", Tr("Equipo", "Team"));
-    for (auto &r : Q("select id, name from teams order by name")) { teamIDs.push_back(atoi(r[0].c_str())); team->AddOption(r[1]); }
+    for (auto &r : Q("select id, name from teams where league_id <> 4 order by name")) { teamIDs.push_back(atoi(r[0].c_str())); team->AddOption(r[1]); }
     player = choice("legendnew_player", Tr("Jugador", "Player"));
     format = choice("legendnew_format", Tr("Modalidad", "Format"));
     format->AddOption(Tr("Fútbol 8", "8-a-side"));

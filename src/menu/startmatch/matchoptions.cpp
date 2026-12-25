@@ -15,6 +15,7 @@
 #include "base/math/bluntmath.hpp"
 
 #include <boost/filesystem.hpp>
+#include "SDL2/SDL_image.h"
 
 using namespace blunted;
 
@@ -28,6 +29,33 @@ static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La 
   { "campeonsiglo", "Campeón del Siglo" }, { "parquecentral", "Gran Parque Central" }, { "maracana", "Maracaná" }, { "wembley", "Wembley" },
   { "sansiro", "San Siro" }, { "munich", "Arena de Múnich" }, { "azteca", "Estadio Azteca" }, { "bahia", "Estadio de la Bahía" }, { "test", "Estadio Mundial" } };
 static const int stadiumCount = sizeof(stadiums) / sizeof(stadiums[0]);
+
+// color medio del pecho de una camiseta (el frente del atlas, ver kitImage); (-1000, ...) si no se puede leer
+static Vector3 ShirtColor(const std::string &file) {
+  SDL_Surface *raw = IMG_Load(file.c_str());
+  SDL_Surface *img = raw ? SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_RGBA32, 0) : 0;
+  if (raw) SDL_FreeSurface(raw);
+  if (!img) return Vector3(-1000, -1000, -1000);
+  Vector3 sum(0, 0, 0);
+  int n = 0;
+  for (int y = img->h * 12 / 100; y < img->h * 47 / 100; y += 4)
+    for (int x = img->w * 9 / 100; x < img->w * 41 / 100; x += 4, n++) {
+      const Uint8 *p = (const Uint8*)img->pixels + y * img->pitch + x * 4;
+      sum += Vector3(p[0], p[1], p[2]);
+    }
+  SDL_FreeSurface(img);
+  return n ? sum / (float)n : Vector3(-1000, -1000, -1000);
+}
+
+// si la visita se confunde con el local y su otra camiseta se distingue más, sale con la otra (en el menú se puede cambiar)
+static void AvoidKitClash(const std::string &homeKit, const std::string &awayKit) {
+  auto file = [](const std::string &kit, int num) { return "databases/default/" + kit + "_kit_0" + int_to_str(num) + ".png"; };
+  int num = GetMenuTask()->GetTeamKitNum(1), other = 3 - num;
+  if (!boost::filesystem::exists(file(awayKit, 2))) return; // tiene una sola
+  Vector3 home = ShirtColor(file(homeKit, GetMenuTask()->GetTeamKitNum(0)));
+  float now = home.GetDistance(ShirtColor(file(awayKit, num)));
+  if (now < 70 && home.GetDistance(ShirtColor(file(awayKit, other))) > now) GetMenuTask()->SetTeamKitNum(1, other);
+}
 
 static const char *ballNames[11][2] = { { "Original", "Original" }, { "Clásica", "Classic" }, { "Invierno", "Winter" }, { "Hélice", "Helix" }, { "Creadores", "Creadores" },
   { "Celeste", "Sky blue" }, { "Fuego", "Fire" }, { "Noche", "Night" }, { "Retro", "Retro" }, { "Playa", "Beach" }, { "Diamante", "Diamond" } };
@@ -104,10 +132,12 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   UiStyle::Hints(windowManager, this, "matchoptions_help", Tr("Arriba / abajo: elegir  ·  Izquierda / derecha: ajustar  ·  Esc: volver", "Up / down: select  ·  Left / right: adjust  ·  Esc: back"));
 
   UiStyle::Panel(windowManager, this, "matchoptions_matchup", 8, 15, 84, 24);
+  std::string kitUrls[2];
   float crestW = 13, crestH = crestW * windowManager->GetAspectRatio();
   for (int side = 0; side < 2; side++) {
     DatabaseResult *team = GetDB()->Query("select name, logo_url, kit_url from teams where id = " + int_to_str(GetMenuTask()->GetTeamID(side)));
     if (!team->data.empty()) {
+      kitUrls[side] = team->data[0][2];
       float x = side == 0 ? 18 : 82 - crestW;
       // camisetas: el frente del atlas (x 0-512, y 0-580 de 1024) recortado con la silueta de una camiseta; se ve la elegida
       float kitH = 16, kitW = kitH * (512.0f / 580.0f) / windowManager->GetAspectRatio();
@@ -128,6 +158,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
     }
     delete team;
   }
+  AvoidKitClash(kitUrls[0], kitUrls[1]);
   UiStyle::Text(windowManager, this, "matchoptions_vs", 46.6, 22, 8, "VS", UiStyle::GOLD);
 
   // como las condiciones del partido del FC: las opciones a la izquierda y a la derecha la foto del estadio, la pelota y el

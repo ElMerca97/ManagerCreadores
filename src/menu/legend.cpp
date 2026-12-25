@@ -191,11 +191,12 @@ namespace Legend {
     pendingRival = -1;
   }
 
-  static void CreateSave(bool f11) {
+  static void CreateSave(bool f11, int playerID = -1) {
     Close();
     boost::filesystem::create_directories("saves");
     boost::filesystem::copy_file(BASE_FILE, SAVE_FILE, boost::filesystem::copy_options::overwrite_existing);
     Open();
+    Career::TrimLeagues(QInt("select team_id from players where id = " + S(playerID), -1));
     Q("create table leyenda (player_id INTEGER, state INTEGER, club INTEGER, trial_played INTEGER, trial_sum REAL,"
       " matches INTEGER, goals INTEGER, rating_sum REAL, last_rating REAL, news TEXT, season INTEGER, trust REAL);"
       "create table leyenda_pruebas (club INTEGER);"
@@ -207,7 +208,7 @@ namespace Legend {
   }
 
   void NewExisting(int playerID, bool f11) {
-    CreateSave(f11); // la copia de la base mantiene los ids: el elegido en el menú es el mismo jugador
+    CreateSave(f11, playerID); // la copia de la base mantiene los ids: el elegido en el menú es el mismo jugador
     int club = QInt("select team_id from players where id = " + S(playerID), -1);
     Q("insert into leyenda values (" + S(playerID) + ", " + S(Offer) + ", " + S(club) + ", 0, 0, 0, 0, 0, 0, '', 0, 55);");
     Sign();

@@ -82,7 +82,6 @@ class CareerSquadPage : public Gui2Page {
     void OnRecommended();  // sólo los cambios del banco que mejoran claro al once
     virtual void ProcessWindowingEvent(WindowingEvent *event); // flechas: al botón o carta más cercana en esa dirección
   protected:
-    void ApplyLineup(const std::vector<int> &slotOf);
     void Reload(int focusNav, const std::string &note);
     int NavIndex(const std::string &name);
     std::vector<Career::SquadPlayer> squad;

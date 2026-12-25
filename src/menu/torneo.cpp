@@ -275,7 +275,7 @@ namespace Torneo {
 
   std::vector<int> PickableTeams() {
     std::vector<int> out;
-    for (auto &r : Q(std::string("select id from teams") + (GetSetup().createTeam ? " where league_id = 1" : " where league_id in (1, 3)") + " order by league_id, id"))
+    for (auto &r : Q(std::string("select id from teams") + (GetSetup().createTeam ? " where league_id = 1" : " where league_id in (1, 3, 4)") + " order by league_id, id"))
       out.push_back(atoi(r[0].c_str()));
     return out;
   }
@@ -332,8 +332,10 @@ namespace Torneo {
     Setup setup = GetSetup();
     std::vector<int> teams;
     for (auto &r : Q("select team from torneo_humanos where team >= 0 order by idx")) teams.push_back(atoi(r[0].c_str()));
-    // el resto: primero la Liga Creadores, después los clubes reales (con 32 no alcanzan los de una sola liga)
-    for (int league : { 1, 3 }) {
+    // el resto: primero la Liga Creadores, después los clubes del mundo (con 32 no alcanzan los de una sola liga);
+    // si el primero eligió una selección, es un mundial: primero las selecciones
+    bool national = !teams.empty() && QInt("select league_id from teams where id = " + S(teams[0])) == 4;
+    for (int league : national ? std::vector<int>{ 4, 3, 1 } : std::vector<int>{ 1, 3 }) {
       std::vector<int> pool;
       for (auto &r : Q("select id from teams where league_id = " + S(league))) {
         int id = atoi(r[0].c_str());
