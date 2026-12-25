@@ -4,8 +4,9 @@
 # (antes era hormigón liso y oscuro) y, en el Centenario, la Torre de los Homenajes. Los trapos, banderas y público de
 # cada hinchada los pinta el juego.
 #
-#   powershell -ExecutionPolicy Bypass -File tools/blender/texturas_estadios.ps1
+#   powershell -ExecutionPolicy Bypass -File tools/blender/texturas_estadios.ps1 [-Solo bahia]
 
+param([string]$Solo)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = Resolve-Path "$PSScriptRoot\..\.."
@@ -41,6 +42,25 @@ function Text($g, $text, $size, $color, $cx, $cy) {
   $s = $g.MeasureString($text, $f)
   $g.DrawString($text, $f, $b, [float]($cx - $s.Width / 2), [float]($cy - $s.Height / 2))
   $f.Dispose(); $b.Dispose()
+}
+# Letras hechas con butacas, una por celda: 12 filas, cada letra de 10 x 10 butacas (un dibujo de 5 x 5, al doble) y dos de
+# separación; con el hueco entre butacas y la sombra del escalón de cada fila.
+$GLYPHS = @{ A = '.###.#...#######...##...#'; C = '.#####....#....#.....####'; D = '####.#...##...##...#####.'; E = '######....####.#....#####'
+             L = '#....#....#....#....#####'; M = '#...###.###.#.##...##...#'; N = '#...###..##.#.##..###...#'; O = '.###.#...##...##...#.###.'
+             R = '####.#...#####.#..#.#...#'; S = '.#####.....###.....#####.' }
+function Seats($path, $text, $bg, $fg) {
+  $rows = 12; $cols = $text.Length * 12 + 2
+  ($bmp, $g) = New-Canvas 2048 512 $bg
+  $w = 2048 / $cols; $h = 512 / $rows
+  for ($r = 0; $r -lt $rows; $r++) {
+    for ($c = 0; $c -lt $cols; $c++) {
+      $l = [Math]::Floor(($c - 2) / 12); $x = [Math]::Floor((($c - 2) % 12) / 2); $y = [Math]::Floor(($r - 1) / 2)
+      if ($c -ge 2 -and $x -lt 5 -and $r -ge 1 -and $r -le 10 -and $GLYPHS["$($text[$l])"][$y * 5 + $x] -eq '#') { Fill $g $fg ($c * $w) ($r * $h) $w $h }
+      Fill $g ([System.Drawing.Color]::FromArgb(90, 0, 0, 0)) ($c * $w) ($r * $h) 2 $h
+    }
+    Fill $g ([System.Drawing.Color]::FromArgb(70, 0, 0, 0)) 0 (($r + 1) * $h - $h * 0.28) 2048 ($h * 0.28)
+  }
+  Save $bmp $g $path
 }
 # Ruido suave para que las paredes no se vean planas (manchas de humedad, juntas).
 function Grain($bmp, $amount, $seed) {
@@ -196,6 +216,10 @@ $specs = @(
      letras = @('LA BLANQUEADA', 'PARQUE CENTRAL'); letrasBg = $WHITE; letrasFg = $BLUE
      trapos = @(@($WHITE, $BLUE, 'LA BLANQUEADA'), @($BLUE, $WHITE, 'CREADORES'))
      ext = @('d8d6cf', 'bdbab1', $RED, '2a2e3a') },
+  @{ dir = 'bahia'; sign = "ESTADIO DE LA BAH$([char]0x00CD)A"; year = ''; signBg = (Col '12294d'); signFg = $WHITE; signLine = $YELLOW
+     butacas = @('MALDONADO', 'CREADORES'); butacasBg = (Col '1f5fae'); butacasFg = $WHITE
+     trapos = @(@((Col '1f5fae'), $WHITE, 'LA PUNTA'), @($YELLOW, (Col '12294d'), 'CREADORES'))
+     ext = @('e4e0d6', 'cfcabd', (Col '1f5fae'), '2a3a48') },
   # los del mundo: sin letras pintadas en las butacas
   @{ dir = 'maracana'; sign = "EST$([char]0x00C1)DIO DO MARACAN$([char]0x00C3)"; year = '1950'; signBg = (Col '0d5a36'); signFg = $WHITE; signLine = $YELLOW
      flag = 'brasil'; trapos = @(@($YELLOW, (Col '0d5a36'), 'VAMOS'), @((Col '1f5fae'), $WHITE, 'CREADORES'))
@@ -214,6 +238,7 @@ $specs = @(
 )
 
 foreach ($s in $specs) {
+  if ($Solo -and $s.dir -ne $Solo) { continue }
   $out = "$root\data\media\objects\stadiums\$($s.dir)"
   New-Item -ItemType Directory -Force $out | Out-Null
 
@@ -231,6 +256,8 @@ foreach ($s in $specs) {
     Stretch $g $s.letras[$i] $s.letrasFg 10 12 2028 232
     Save $bmp $g "$out\letras_$i.png"
   }
+
+  for ($i = 0; $s.butacas -and $i -lt 2; $i++) { Seats "$out\letras_$i.png" $s.butacas[$i] $s.butacasBg $s.butacasFg }
 
   # trapos de la liga (512 x 256)
   for ($i = 0; $i -lt 2; $i++) {
@@ -256,6 +283,8 @@ foreach ($s in $specs) {
     Copy-Item "$root\data\media\objects\stadiums\bombonera\$f.png" "$out\$f.png" -Force
   }
 }
+
+if ($Solo) { return }
 
 # Fachadas de afuera de los estadios que ya estaban (antes muro liso oscuro): El Faro, La Estación y La Torre
 Exterior "$root\data\media\objects\stadiums\bombonera\exterior.png" (Col 'bfbab0') (Col 'a8a397') (Col 'f2c400') (Col '22304f') 11

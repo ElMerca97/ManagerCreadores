@@ -22,6 +22,13 @@
 #   azteca         Estadio Azteca (1966, Ciudad de México): óvalo enorme con el anillo de palcos, techo sólo sobre la
 #                  bandeja alta, la escultura roja en la explanada y los cerros del sur.
 #
+# Y uno inventado:
+#
+#   bahia          Estadio de la Bahía: en una punta sobre el agua, inspirado en la costa de Maldonado. Tribunas bajas y
+#                  sueltas, para que se vea el paisaje: el fondo del agua es el más bajo; CREADORES escrito con las butacas
+#                  de la principal. Rambla con palmeras, faro, muelle con veleros y los cerros en la orilla de enfrente
+#                  (cerca y con casas chicas: las cámaras del partido no dibujan más allá de 200 a 260 m).
+#
 # Como en los otros estadios, no son de ningún club: cada fondo es de una hinchada (el local en el de x negativa) y el
 # juego pinta sus trapos, banderas y público (src/onthepitch/hinchada.cpp). La fachada de afuera de las tribunas lleva
 # pilares y aberturas (exterior.png) en vez de hormigón liso.
@@ -46,7 +53,8 @@ import texturas_hd
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 NAME = argv[argv.index("--estadio") + 1] if "--estadio" in argv else "centenario"
 WORLD = NAME in ("maracana", "wembley", "sansiro", "munich", "azteca")
-assert WORLD or NAME in ("centenario", "campeonsiglo", "parquecentral"), NAME
+BAHIA = NAME == "bahia"
+assert WORLD or NAME in ("centenario", "campeonsiglo", "parquecentral", "bahia"), NAME
 RENDER = argv[argv.index("--render") + 1] if "--render" in argv else None
 REL = "media/objects/stadiums/" + NAME
 OUT = os.path.join(DATA, *REL.split("/"))
@@ -98,6 +106,7 @@ SPEC = {
     "centenario":    dict(seats=["4aa8dc", "e9e9e9"], accent="4aa8dc", dark="13233f", roof=False, seed=1930),
     "campeonsiglo":  dict(seats=["f2c400", "161616"], accent="f2c400", dark="161616", roof=True, seed=2016),
     "parquecentral": dict(seats=["eeeeee", "c8202f", "1d3f8f"], accent="c8202f", dark="1d3f8f", roof=True, seed=1900),
+    "bahia":         dict(seats=["1f5fae", "f4f4f4", "f2c400"], accent="f2c400", dark="12294d", roof=False, seed=1755),
     # los del mundo: n y end_a = forma de los fondos (superelipse), rise = pendiente de las dos bandejas, patterns =
     # bandeja baja, bandeja alta, platea de la principal y su bandeja alta; roof_front = dónde empieza el techo
     "maracana": dict(seats=["1f5fae", "f2c400", "eeeeee"], accent="f2c400", dark="0d5a36", roof=False, seed=1950, n=2.3,
@@ -142,7 +151,14 @@ WORDS = [mat("letras_%d" % i, REL + "/letras_%d.png" % i) for i in range(2)] if 
 MEMBRANE = mat("membrana", solid("membrana", "eeeeea", "roof"), selfillum=0.1) if NAME == "maracana" else None
 ARCH = mat("arco", solid("arco", "f2f2f0", "metal"), selfillum=0.1, shine=0.4, strength=0.3) if NAME == "wembley" else None
 GIRDER = mat("viga", solid("viga", "b3202a", "metal"), shine=0.3, strength=0.2) if NAME in ("sansiro", "azteca") else None
-HILL = mat("cerro", solid("cerro", "46663a", "foliage")) if WORLD else None
+HILL = mat("cerro", solid("cerro", "46663a", "foliage")) if WORLD or BAHIA else None
+if BAHIA:
+    HILL_FAR = mat("cerro_lejos", solid("cerro_lejos", "5a7486", "asphalt"))    # azulado por la distancia
+    SEA = mat("mar", solid("mar", "2b6f97", "water"), shine=0.5, strength=0.4)
+    SAND = mat("arena", solid("arena", "dcc79a", "sand"))
+    ROCK = mat("roca", solid("roca", "77726a", "dirt"))
+    TILE = mat("teja", solid("teja", "b0583c", "tiles"))
+    WOOD = mat("madera", solid("madera", "8a6a48", "wood"))
 SKIN = mat("piel", REL + "/piel.png", selfillum=0.2, shine=0.5, strength=0.4) if NAME == "munich" else None
 SPIRAL = mat("espiral", REL + "/espiral.png", shine=0.05, strength=0.05) if NAME == "sansiro" else None
 TRAPOS = [mat("trapo_%d" % i, REL + "/trapo_%d.png" % i) for i in range(2)]
@@ -478,6 +494,23 @@ elif WORLD:
                   (FONDO_L, CROWD_SIDE[0], T2), ([TV], CROWD, T2), (FONDO_R, CROWD_SIDE[1], T2)]
     ENDS = (FONDO_L, FONDO_R)
     UPPER = (0.0, 11.0, 36, 0.8, 0.62)                          # la principal llega hasta atrás de la bandeja alta
+elif BAHIA:
+    # tribunas sueltas y bajas; el fondo de +X da al agua y es el más bajo. La principal sube de corrido, sin palcos
+    FX, EX, EW = 29.0, 35.6, 19.5
+    TV = straight((-FX, -FY), (FX, -FY), (0, -1))
+    FONDO_L = [straight((-EX, EW), (-EX, -EW), (-1, 0))]
+    FONDO_R = [straight((EX, -EW), (EX, EW), (1, 0))]
+    TVB = (0.0, PODIUM, 20, 0.8, 0.5)
+    ENDB, ENDB_SEA = (0.0, PODIUM, 15, 0.8, 0.5), (0.0, PODIUM, 8, 0.8, 0.45)
+    UPPER = (0.0, PODIUM + LOW_ROWS * 0.45 + 1.4, 12, 0.8, 0.5)
+    build_band("lateral_tv", [TV], tier_profile(*TVB, "aaaaab"))
+    build_band("fondo_izq", FONDO_L, tier_profile(*ENDB, "aaaaab"))
+    build_band("fondo_der", FONDO_R, tier_profile(*ENDB_SEA, "aaab"))
+    painted(TV, 0.1, 0.9, 5, 17, TVB, WORDS[0])
+    BOWL = TVB
+    side_paths = [(FONDO_L, CROWD_SIDE[0], ENDB), ([TV], CROWD, TVB), (FONDO_R, CROWD_SIDE[1], ENDB_SEA)]
+    ENDS = (FONDO_L, FONDO_R)
+    main_pattern, upper_pattern = "aaab", "a"
 else:  # parquecentral: cuatro tribunas sueltas
     FX, EX, EW = 29.0, 35.6, 19.5
     TV = straight((-FX, -FY), (FX, -FY), (0, -1))
@@ -508,7 +541,9 @@ over = tier_profile(start + TUNNEL_ROW * depth, height + TUNNEL_ROW * rise, LOW_
                     bottom=TUNNEL_ROOF)
 build_band("platea_tunel", [TUNNEL], over)
 build_band("bandeja_alta", [MAIN_UP], tier_profile(*UPPER, upper_pattern, bottom=UPPER[1] - 0.4, front=WHITE))
-if WORDS:
+if BAHIA:
+    painted(MAIN_UP, 0.05, 0.95, 0, 12, UPPER, WORDS[1])
+elif WORDS:
     painted(MAIN_UP, 0.12, 0.88, 3, 13, UPPER, WORDS[1])
 
 palco_z0 = height + LOW_ROWS * rise + 1.8
@@ -516,10 +551,11 @@ palco_z1 = UPPER[1] - 0.4
 back_y = wall_y + UPPER[2] * UPPER[3] + 1.4
 BACK_Z = UPPER[1] + UPPER[2] * UPPER[4] + 1.6
 box(st, st_uv, (0.0, (wall_y + 0.3 + back_y) / 2.0, palco_z1 / 2.0), (2 * FX, back_y - wall_y - 0.3, palco_z1), DARK)
-box(st, st_uv, (0.0, wall_y + 0.15, (palco_z0 + palco_z1) / 2.0), (2 * FX, 0.1, palco_z1 - palco_z0), GLASS)
-for i in range(-int(FX / 3), int(FX / 3) + 1):
-    box(st, st_uv, (i * 3.0, wall_y + 0.05, (palco_z0 + palco_z1) / 2.0), (0.25, 0.3, palco_z1 - palco_z0), WHITE)
-box(st, st_uv, (0.0, wall_y + 0.05, palco_z0 + 0.15), (2 * FX, 0.35, 0.3), ACCENT)
+if not BAHIA:                                  # ahí no hay palcos
+    box(st, st_uv, (0.0, wall_y + 0.15, (palco_z0 + palco_z1) / 2.0), (2 * FX, 0.1, palco_z1 - palco_z0), GLASS)
+    for i in range(-int(FX / 3), int(FX / 3) + 1):
+        box(st, st_uv, (i * 3.0, wall_y + 0.05, (palco_z0 + palco_z1) / 2.0), (0.25, 0.3, palco_z1 - palco_z0), WHITE)
+    box(st, st_uv, (0.0, wall_y + 0.05, palco_z0 + 0.15), (2 * FX, 0.35, 0.3), ACCENT)
 box(st, st_uv, (0.0, back_y + 0.5, BACK_Z / 2.0), (2 * FX + 1.0, 1.0, BACK_Z), EXT)          # fachada de atrás
 for sx in (-1, 1):
     box(st, st_uv, (sx * (FX + 0.25), (wall_y + back_y + 1.0) / 2.0, BACK_Z / 2.0), (0.5, back_y + 1.0 - wall_y, BACK_Z), EXT)
@@ -536,6 +572,14 @@ if SPEC["roof"]:
     quad(st, st_uv, [(-22.0, wall_y - 1.22, ROOF_Z - 1.25), (22.0, wall_y - 1.22, ROOF_Z - 1.25), (22.0, wall_y - 1.22, ROOF_Z + 0.25),
                      (-22.0, wall_y - 1.22, ROOF_Z + 0.25)], SIGN, UV01)
     box(st, st_uv, (0.0, back_y - 2.0, ROOF_Z + 2.0), (8.0, 4.0, 3.5), DARK)                       # cabina de TV
+elif BAHIA:                                     # el nombre, parado arriba de la principal: se lee de los dos lados
+    for x0, x1, y in ((-11.0, 11.0, back_y + 0.3), (11.0, -11.0, back_y + 0.6)):
+        quad(st, st_uv, [(x0, y, BACK_Z + 0.4), (x1, y, BACK_Z + 0.4), (x1, y, BACK_Z + 2.1), (x0, y, BACK_Z + 2.1)], SIGN, UV01)
+    out_y, out_z = -(FY + TVB[2] * TVB[3] + 0.4), TVB[1] + TVB[2] * TVB[4] + 1.4     # banderas sobre la fachada de la calle
+    for i, x in enumerate((-24.0, -16.0, -8.0, 8.0, 16.0, 24.0)):
+        flag(x, out_y + 0.2, out_z, [FLAG, TEAM["bandera_local"], TEAM["bandera_visita"]][i % 3], (1.0, 0.0), pole=5.5, w=3.0, h=1.8)
+    for x in (-10.0, -5.0, 0.0, 5.0, 10.0):
+        box(st, st_uv, (x, back_y + 0.45, BACK_Z + 1.0), (0.2, 0.2, 2.0), METAL)
 else:
     quad(st, st_uv, [(-20.0, back_y - 0.02, BACK_Z - 3.0), (20.0, back_y - 0.02, BACK_Z - 3.0), (20.0, back_y - 0.02, BACK_Z - 0.6),
                      (-20.0, back_y - 0.02, BACK_Z - 0.6)], SIGN, UV01)
@@ -615,7 +659,7 @@ elif NAME == "campeonsiglo":
     for sx in (-1, 1):
         for sy in (-1, 1):
             light_tower(sx * 62.0, sy * 56.0, 40.0, sx, sy)
-elif NAME == "parquecentral":
+elif NAME in ("parquecentral", "bahia"):
     for sx in (-1, 1):
         for sy in (-1, 1):
             light_tower(sx * 41.0, sy * 31.0, 34.0, sx, sy)                                       # en las esquinas abiertas
@@ -676,7 +720,7 @@ for path, ts in ((TV, [0.08 + i * 0.12 for i in range(8)]), (PALCOS_R, (0.25, 0.
     for t in ts:
         hang(path, t, -0.08, PODIUM - 0.05, 4.0, 1.4, SIDE_TRAPOS[trapo % len(SIDE_TRAPOS)])
         trapo += 1
-for i in range(3):
+for i in range(0 if BAHIA else 3):
     hang(MAIN_UP, 0.2 + i * 0.3, -0.08, UPPER[1] - 0.05, 6.0, 2.0, SIDE_TRAPOS[(trapo + i) % len(SIDE_TRAPOS)])
 
 end_tier = side_paths[0][2] if len(side_paths[0]) > 2 else BOWL
@@ -770,6 +814,49 @@ def turbine(x, y, z):
         beam((x, y - 4.0, z + 61.0), (x + math.cos(a) * 24.0, y - 4.0, z + 61.0 + math.sin(a) * 24.0), 0.9, WHITE, (country, cu))
 
 
+def ridge(a0, a1, r0, r1, height, material, n=120, k=7):
+    """Cordón de cerros visto desde la cancha: la ladera de adentro, de r0 (la orilla) a r1 (la cumbre), entre dos ángulos."""
+    def p(i, j):
+        a, t = math.radians(a0 + (a1 - a0) * i / n), j / k
+        fade = min(1.0, 6.0 * min(i, n - i) / n)                    # baja hasta el agua en las puntas
+        bump = 1.0 + 0.05 * math.sin(i * 0.62 + j * 0.9) + 0.03 * math.sin(i * 1.13 - j * 1.4)     # quebradas suaves
+        r = r0 + (r1 - r0) * t + 5.0 * math.sin(i * 0.37) * (1.0 - t)
+        return (math.cos(a) * r, math.sin(a) * r, -1.5 + height(math.degrees(a)) * fade * math.sin(t * math.pi / 2) ** 1.3 * bump)
+    for i in range(n):
+        for j in range(k):
+            quad(country, cu, [p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)], material, scale=0.06)
+    return p
+
+
+def palm(x, y, h):
+    """Palmera: tronco apenas curvado y las hojas que caen (de los dos lados)."""
+    lean, a0 = rng.uniform(-0.8, 0.8), rng.uniform(0.0, 1.0)
+    tube([(x, y, 0.0), (x + lean * 0.3, y, h * 0.5), (x + lean, y, h)], 0.2, TRUNK, 5, (country, cu))
+    for i in range(9):
+        a = a0 + i * 2 * math.pi / 9
+        c, s = math.cos(a), math.sin(a)
+        at = lambda d, w, z: (x + lean + c * d - s * w, y + s * d + c * w, h + z)
+        for pts in ([at(0.0, 0.08, 0.0), at(0.0, -0.08, 0.0), at(1.7, -0.45, 0.5), at(1.7, 0.45, 0.5)],
+                    [at(1.7, 0.45, 0.5), at(1.7, -0.45, 0.5), at(3.3, 0.0, -0.9)]):
+            quad(country, cu, pts, TREE)
+            quad(country, cu, pts[::-1], TREE)
+
+
+def sailboat(x, y, s, a):
+    """Velero: casco en punta, palo y dos velas (de los dos lados)."""
+    c, n = math.cos(a), math.sin(a)
+    at = lambda u, v, z: (x + (c * u - n * v) * s, y + (n * u + c * v) * s, -1.2 + z * s)
+    deck = [at(-2.6, -0.9, 0.9), at(0.8, -1.0, 0.9), at(3.4, 0.0, 1.1), at(0.8, 1.0, 0.9), at(-2.6, 0.9, 0.9)]
+    keel = [at(-2.3, -0.6, 0.0), at(0.7, -0.7, 0.0), at(2.8, 0.0, 0.0), at(0.7, 0.7, 0.0), at(-2.3, 0.6, 0.0)]
+    quad(country, cu, deck, WOOD)
+    for i in range(5):
+        quad(country, cu, [keel[i], keel[(i + 1) % 5], deck[(i + 1) % 5], deck[i]], WHITE)
+    beam(at(0.4, 0.0, 0.9), at(0.4, 0.0, 9.2), 0.12 * s, METAL, (country, cu))
+    for pts in ([at(0.2, 0.0, 1.9), at(-2.6, 0.5, 1.9), at(0.2, 0.0, 9.0)], [at(3.2, 0.0, 1.4), at(0.7, 0.35, 1.7), at(0.6, 0.0, 7.6)]):
+        quad(country, cu, pts, WHITE)
+        quad(country, cu, pts[::-1], WHITE)
+
+
 frame(st, st_uv, GRASS, (48.0, 34.0) if NAME == "centenario" else (37.5, 26.5), TRACK, 0.25)
 outer_x = 70.0 if NAME == "centenario" else 62.0
 outer_y = 62.0 if NAME == "centenario" else 58.0
@@ -831,7 +918,7 @@ elif NAME == "campeonsiglo":
         tree(-300.0 + i * 15.0 + rng.uniform(-3, 3), -175.0 + rng.uniform(-3, 3), rng.uniform(0.9, 1.3), i % 2)
     lane_y = -(FY + BOWL[2] * BOWL[3] + 8.0)
 elif WORLD:
-    # explanada alrededor; la calle de la intro (hinchas.txt) pasa frente al cerramiento, del lado de la cámara de TV
+    # explanada alrededor; ahí termina la calle de los hinchas (hinchas.txt), del lado de la cámara de TV
     lane_y = -(FY + DB + (13.0 if NAME == "munich" else 8.0))
     frame(country, cu, (37.5, 26.5), (100.0, 95.0), PAVED, 0.125)
     for x in (-20.0, 20.0):
@@ -902,6 +989,76 @@ elif WORLD:
             a = k * 2 * math.pi / 3
             beam((sx + math.cos(a) * 7.0, sy + math.sin(a) * 7.0, 0.0), (sx, sy, 17.0), 1.1, GIRDER)
         beam((sx - 6.0, sy, 14.0), (sx + 6.0, sy, 21.0), 0.9, GIRDER)
+elif BAHIA:
+    # la punta: tierra hasta x = 56 (el fondo del agua) e y = 58 (detrás de la principal); el resto, la bahía
+    SX, SY, FAR = 56.0, 58.0, 200.0
+    lane_y = -(FY + TVB[2] * TVB[3] + 8.0)
+    frame(country, cu, (37.5, 26.5), (SX, SY), PAVED, 0.125)
+    strip(country, cu, -330.0, -330.0, SX, -SY, PAVED, 0.0, 0.1)
+    strip(country, cu, -330.0, -SY, -SX, SY, PAVED, 0.0, 0.1)
+    for y0 in (-SY - 10.0,):                                                 # la rambla, frente a la tribuna de TV
+        strip(country, cu, -330.0, y0 - 9.0, SX - 4.0, y0, ROAD, 0.04)
+        strip(country, cu, -330.0, y0 - 4.6, SX - 4.0, y0 - 4.4, WHITE, 0.05)
+    strip(country, cu, SX, -330.0, FAR, FAR, SEA, -1.2, 0.03)
+    strip(country, cu, -FAR - 130.0, SY, SX, FAR, SEA, -1.2, 0.03)
+    quad(country, cu, [(SX, -330.0, 0.0), (SX, -330.0, -1.3), (SX, SY, -1.3), (SX, SY, 0.0)], ROCK)             # el muro de la rambla
+    quad(country, cu, [(SX, SY, 0.0), (SX, SY, -1.3), (-60.0, SY, -1.3), (-60.0, SY, 0.0)], ROCK)
+    quad(country, cu, [(-330.0, SY, 0.02), (-60.0, SY, 0.02), (-60.0, SY + 13.0, -1.3), (-330.0, SY + 13.0, -1.3)], SAND)   # la playa
+    for x in range(-52, 53, 8):                                              # baranda y palmeras de la rambla
+        palm(x + rng.uniform(-1, 1), SY - 4.0, rng.uniform(7.0, 9.5))
+        palm(x + rng.uniform(-1, 1), lane_y - 9.0, rng.uniform(7.0, 9.5)) if abs(x) > 14 else None
+    for y in range(-52, 50, 9):
+        palm(SX - 4.0, y + rng.uniform(-1, 1), rng.uniform(7.0, 9.5))
+    box(country, cu, (0.0, SY - 0.3, 0.9), (2 * SX, 0.12, 0.12), WHITE)
+    box(country, cu, (SX - 0.3, 0.0, 0.9), (0.12, 2 * SY, 0.12), WHITE)
+    for i in range(-14, 15):
+        box(country, cu, (i * 4.0, SY - 0.3, 0.45), (0.12, 0.12, 0.9), WHITE)
+        box(country, cu, (SX - 0.3, i * 4.0, 0.45), (0.12, 0.12, 0.9), WHITE)
+    # el faro, en las rocas de la punta: se ve por la esquina abierta
+    LX, LY = 66.0, 68.0
+    for _ in range(26):
+        a, d = rng.uniform(0.0, 2 * math.pi), rng.uniform(0.0, 9.0)
+        s = rng.uniform(2.0, 4.5)
+        box(country, cu, (LX + math.cos(a) * d, LY + math.sin(a) * d, -1.2), (s, s * rng.uniform(0.7, 1.2), rng.uniform(1.6, 3.2)), ROCK)
+    box(country, cu, (LX, LY, -0.2), (9.0, 9.0, 1.6), CONCRETE)
+    for r, h in ((2.5, 9.0), (2.2, 16.0), (1.9, 23.0), (2.7, 23.5)):
+        if r == 2.7:
+            tube([(LX, LY, 23.0), (LX, LY, 23.6)], r, DARKC, 12)            # el balcón
+        else:
+            column(LX, LY, r, h, WHITE)
+    tube([(LX, LY, 23.6), (LX, LY, 26.0)], 1.2, LAMP, 10)
+    for k in range(10):
+        a, b = k * math.pi / 5, (k + 1) * math.pi / 5
+        quad(st, st_uv, [(LX + math.cos(a) * 1.7, LY + math.sin(a) * 1.7, 26.0), (LX + math.cos(b) * 1.7, LY + math.sin(b) * 1.7, 26.0), (LX, LY, 27.8)], DARKC)
+    # el muelle con los veleros amarrados y otros navegando
+    box(country, cu, (SX + 16.0, 8.0, -0.2), (32.0, 3.0, 0.4), WOOD)
+    for i in range(5):
+        for sy in (-1, 1):
+            box(country, cu, (SX + 3.0 + i * 7.0, 8.0 + sy * 1.3, -0.6), (0.4, 0.4, 2.4), TRUNK)
+            sailboat(SX + 6.0 + i * 6.0, 8.0 + sy * 5.2, rng.uniform(0.8, 1.1), sy * math.pi / 2)
+    for x, y, s in ((92.0, -30.0, 1.5), (104.0, 44.0, 1.4), (82.0, 92.0, 1.5), (40.0, 104.0, 1.6), (4.0, 88.0, 1.3), (-34.0, 108.0, 1.5),
+                    (-72.0, 90.0, 1.3), (112.0, 6.0, 1.2), (60.0, 120.0, 1.2), (86.0, -70.0, 1.3)):
+        sailboat(x, y, s, rng.uniform(0.0, 2 * math.pi))
+    # la orilla de enfrente: cerros verdes con casas blancas al pie y, atrás, un cordón más alto y azulado
+    near = lambda d: 20.0 + 11.0 * math.sin(math.radians(d * 3.1 + 40.0)) + 6.0 * math.sin(math.radians(d * 7.3))
+    far = lambda d: 33.0 + 9.0 * math.sin(math.radians(d * 2.3 - 50.0)) + 4.0 * math.sin(math.radians(d * 6.1 + 20.0))
+    p = ridge(-50.0, 146.0, 134.0, 166.0, near, HILL)
+    ridge(-54.0, 150.0, 168.0, 182.0, far, HILL_FAR)
+    for _ in range(190):
+        i, j = rng.randrange(8, 112), rng.choice((0, 0, 0, 1, 1, 2))
+        c = Vector(p(i, j)).lerp(Vector(p(i + 1, j)), rng.random())          # sobre una fila de la ladera: apoyadas
+        s, h = rng.uniform(1.2, 2.2), rng.uniform(1.0, 2.0)
+        box(country, cu, (c.x, c.y, max(c.z, -1.0) + h * 0.3), (s, s, h), WHITE)
+        if h < 1.5:                                                          # las bajas, con techo de tejas
+            box(country, cu, (c.x, c.y, max(c.z, -1.0) + h * 0.8 + 0.12), (s * 1.15, s * 1.15, 0.3), TILE)
+    # la ciudad, del lado de tierra: edificios blancos y de vidrio altos, y más bajos por donde entra la cámara de la intro
+    for bx in range(-190, 50, 30):
+        for by in range(-200, 50, 30):
+            if (bx > -84 and by > -96) or (bx < -84 and -SY - 40.0 < by < -SY + 12.0):
+                continue
+            h = rng.choice((9.0, 12.0, 15.0)) if by < -SY and abs(bx) < 80 else rng.choice((18.0, 24.0, 30.0, 39.0, 48.0))
+            w, d = rng.uniform(12.0, 18.0), rng.uniform(12.0, 18.0)
+            building(bx - w / 2, by - d / 2, bx + w / 2, by + d / 2, h, FACADES[rng.choice((0, 0, 1, 3))])
 else:
     # La Blanqueada: veredas, calles y manzanas de casas bajas y algunos edificios, pegados al estadio
     frame(country, cu, (37.5, 26.5), (outer_x, outer_y), PAVED, 0.125)
@@ -1003,6 +1160,9 @@ if RENDER:
         "fondo": ((-45.0 if NAME == "centenario" else -33.0, 0.0, 8.0), (0.0, 0.0, 0.0), 60),
         "intro": ((9.0, lane_y - 8.5, 2.2), (2.5, lane_y + 0.8, 2.1), 70),
     }
+    if BAHIA:
+        shots.update(agua=((-26.0, -8.0, 4.0), (40.0, 8.0, 5.0), 65), cerros=((-10.0, -24.0, 9.0), (30.0, 60.0, 9.0), 65),
+                     letras=((0.0, -24.0, 6.0), (0.0, 36.0, 7.0), 62), lejos=((-90.0, -100.0, 55.0), (20.0, 20.0, 0.0), 60))
     for name, (eye, look, fov) in shots.items():
         cam.location = eye
         cam.rotation_euler = (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler()

@@ -22,11 +22,11 @@ using namespace blunted;
 static const float difficultyValues[5] = { 0.05f, 0.25f, 0.45f, 0.6f, 0.9f };
 static const int durationMinutes[6] = { 5, 8, 10, 12, 15, 20 };
 // estadios: carpeta en media/objects/stadiums (match.cpp la carga) y nombre en el menú. El Faro es de Maldonado
-// Creadores; La Estación y La Torre no son de nadie (cada hinchada tiene su fondo: onthepitch/hinchada.cpp)
+// Creadores; La Estación, La Torre y el de la Bahía no son de nadie (cada hinchada tiene su fondo: onthepitch/hinchada.cpp)
 // "test": el estadio original del juego, hecho para F11 (en F8 se achica); los otros en F11 se agrandan (match.cpp)
 static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La Estación" }, { "torre", "La Torre" }, { "centenario", "Estadio Centenario" },
   { "campeonsiglo", "Campeón del Siglo" }, { "parquecentral", "Gran Parque Central" }, { "maracana", "Maracaná" }, { "wembley", "Wembley" },
-  { "sansiro", "San Siro" }, { "munich", "Arena de Múnich" }, { "azteca", "Estadio Azteca" }, { "test", "Estadio Mundial" } };
+  { "sansiro", "San Siro" }, { "munich", "Arena de Múnich" }, { "azteca", "Estadio Azteca" }, { "bahia", "Estadio de la Bahía" }, { "test", "Estadio Mundial" } };
 static const int stadiumCount = sizeof(stadiums) / sizeof(stadiums[0]);
 
 static const char *ballNames[11][2] = { { "Original", "Original" }, { "Clásica", "Classic" }, { "Invierno", "Winter" }, { "Hélice", "Helix" }, { "Creadores", "Creadores" },

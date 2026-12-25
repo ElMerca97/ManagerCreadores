@@ -76,7 +76,7 @@ Officials::Officials(Match *match, boost::intrusive_ptr<Node> fullbodySourceNode
       manager->CastHumanoid()->ResetPosition(Intro::BenchSpot(team), Vector3(0));
     }
   }
-  // hinchas de los dos clubes que llegan a la cancha al empezar la presentación: casi todos con la camiseta, algunos de civil
+  // hinchas de los dos clubes que van a la cancha al empezar la presentación: casi todos con la camiseta, algunos de civil
   if (Intro::WillRun()) {
     const char *HAIRS[] = { "short01", "short02", "rapado", "bald", "degrade", "jopo", "medium01", "rulos", "long01" };
     const char *COLORS[] = { "black", "black", "brown", "brown", "darkblonde", "blonde" };

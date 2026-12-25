@@ -243,6 +243,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
     }
     iter++;
   }
+  if (Intro::WillRun()) Intro::PrepareStreet(stadiumGeoms, stadium, stadiumScaleXYZ.coords[1]);
   iter = stadiumGeoms.begin();
   while (iter != stadiumGeoms.end()) {
     boost::intrusive_ptr<Node> tmpNode = SplitGeometry(GetScene3D(), *iter, 24);
@@ -1539,7 +1540,7 @@ void Match::Process() {
     cameraNodeOrientation.SetAngleAxis(atan2(-dir.coords[0], dir.coords[1]), Vector3(0, 0, 1));
     cameraNodePosition = introEye;
     cameraFOV = introFov;
-    cameraNearCap = 0.5f;
+    cameraNearCap = introEye.coords[2] > 25.0f ? introEye.coords[2] * 0.12f : 0.5f; // desde lo alto, más lejos: si no, las calles parpadean contra el piso
     cameraFarCap = 700;
   } else if (!pause) {
     unsigned int zoomTime = 2000;

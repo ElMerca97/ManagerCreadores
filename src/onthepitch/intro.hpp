@@ -1,5 +1,6 @@
-// Presentación del partido, como en la tele: primero los hinchas de los dos clubes llegando a la cancha por la calle de
-// afuera (la del lado de la cámara de TV; cada estadio trae en hinchas.txt a qué distancia está libre); después la cámara llega desde afuera del estadio entre fuegos artificiales y baja
+// Presentación del partido, como en la tele: primero los hinchas de los dos clubes caminando por una calle de barrio, pueblo
+// o ciudad con el estadio al fondo (del lado de la cámara de TV; cada estadio trae en hinchas.txt dónde termina su vereda);
+// después la cámara llega desde afuera del estadio entre fuegos artificiales y baja
 // hasta la boca del túnel; los equipos salen en fila hasta la mitad de la cancha y después trotan a sus puestos
 // mientras se ven las formaciones (titulares y suplentes), primero del local y luego del visitante.
 // Enter / A (o el botón de pase) la saltea.
@@ -8,11 +9,18 @@
 
 #include "gamedefines.hpp"
 
+#include <list>
+#include <string>
+
+namespace blunted { class Geometry; }
 class Match;
 class Player;
 class PlayerOfficial;
 
 namespace Intro {
+
+  // al cargar el estadio (ya escalado, scaleY = cuánto a lo ancho): dónde va la calle de los hinchas, y le hace lugar
+  void PrepareStreet(std::list < boost::intrusive_ptr<blunted::Geometry> > &geoms, const std::string &stadium, float scaleY);
 
   const int FANS_PER_TEAM = 9;
 

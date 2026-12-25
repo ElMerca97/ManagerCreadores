@@ -1266,7 +1266,7 @@ namespace Career {
     auto f = pendingFixture >= 0 ? Fixtures("id = " + S(pendingFixture)) : std::vector<Fixture>();
     if (f.empty() || f[0].home == club) { char buf[16]; snprintf(buf, sizeof(buf), "barrio%02d", StadiumStage()); return buf; } // el entrenamiento, en casa
     const char *AWAY[] = { "torre", "siglo", "bombonera", "centenario", "campeonsiglo", "parquecentral", "maracana", "wembley", "sansiro",
-                           "munich", "azteca" };
+                           "munich", "azteca", "bahia" };
     return AWAY[f[0].home % (sizeof(AWAY) / sizeof(AWAY[0]))]; // cada rival juega siempre en el mismo
   }
 }
