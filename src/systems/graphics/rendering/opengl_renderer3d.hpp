@@ -41,6 +41,8 @@ namespace blunted {
       virtual void RenderOverlay2D(const std::vector<Overlay2DQueueEntry> &overlay2DQueue);
       virtual void RenderOverlay2D();
       virtual void RenderLights(std::deque<LightQueueEntry> &lightQueue, const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix);
+      virtual void RenderGrass(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height);
+      virtual void RenderContacts(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height, float uvX, float uvY);
 
 
       // --- new & improved

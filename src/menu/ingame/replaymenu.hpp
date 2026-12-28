@@ -38,6 +38,8 @@ class ReplayPage : public Gui2Page {
     int replayCamCount;
     float modifierValue;
 
+    double tiempoTV_ms = 0.0; // repetición del gol estilo TV (realismo.hpp): por dónde va
+    int tomaTV = -1;           // 0 tele a media velocidad, 1 detrás del arco en cámara lenta; -1 apagada
     bool autoRun;
     bool stayInReplay;
     int endHold_ms = -1; // repetición automática del gol: cuenta al llegar al final y vuelve sola al partido (-1: la maneja el jugador)

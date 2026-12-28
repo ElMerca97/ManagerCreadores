@@ -1,6 +1,7 @@
 #include "aim.hpp"
 
 #include "match.hpp"
+#include "../realismo.hpp"
 #include "team.hpp"
 #include "teamAIcontroller.hpp"
 #include "AIsupport/AIfunctions.hpp"
@@ -90,7 +91,7 @@ namespace Aim {
         vz += gravity * dt;
         float v = std::sqrt(vx * vx + vy * vy + vz * vz), k = std::max(0.0f, v - drag * v * v * dt) / std::max(v, 0.001f);
         vx *= k; vy *= k; vz *= k;
-        float swerve = std::pow(std::sin(clamp(v / 70.0f, 0.0f, 1.0f) * pi * 0.94f), 2.6f) * 30.0f * spin / std::max(v, 0.001f);
+        float swerve = Realismo::MagnusK(v, spin) * spin;
         vx -= vy * swerve * dt; vy += vx * swerve * dt;
         x += vx * dt; y += vy * dt; z += vz * dt;
         if (z < 0.11f && vz < 0) break;
@@ -111,7 +112,7 @@ namespace Aim {
         float v = std::sqrt(vx * vx + vy * vy + vz * vz), k = std::max(0.0f, v - drag * v * v * dt) / std::max(v, 0.001f);
         vx *= k; vy *= k; vz *= k;
         // Magnus como Ball: v x (-giro), con el giro (0, top, spin) en ejes (adelante, izquierda, arriba)
-        float c = std::pow(std::sin(clamp(v / 70.0f, 0.0f, 1.0f) * pi * 0.94f), 2.6f) * 30.0f / std::max(v, 0.001f);
+        float c = Realismo::MagnusK(v, std::sqrt(spin * spin + top * top));
         float ax = -(vy * spin - vz * top) * c, ay = vx * spin * c, az = -vx * top * c;
         vx += ax * dt; vy += ay * dt; vz += az * dt;
         x += vx * dt; y += vy * dt; z += vz * dt;
@@ -300,6 +301,16 @@ namespace Aim {
     }
   }
 
+  // tiro libre de la CPU: por afuera de la barrera y cerrándose, con el mismo cálculo que el aro de una persona
+  Vector3 CurledShot(const Vector3 &ballPos, const Vector3 &aim, float pw, float spin, radian &xRot, radian &yRot, radian &zRot) {
+    const float oldCurve = curve, oldTop = topspin;
+    const bool oldPlaced = placed;
+    curve = spin; topspin = 0.35f; placed = false;
+    Vector3 v = RingShot(ballPos, aim, pw, zRot, xRot, yRot);
+    curve = oldCurve; topspin = oldTop; placed = oldPlaced;
+    return v;
+  }
+
   // la línea del recorrido del modo efecto: el vuelo con la física de Ball hasta la línea de gol (o el piso)
   void DrawPath(const Vector3 &ballPos) {
     if (!SpinView() || dots.empty()) { HideDots(); return; }
@@ -314,7 +325,7 @@ namespace Aim {
       v.coords[2] += -9.81f * dt;
       float speed = v.GetLength(), k = std::max(0.0f, speed - 0.015f * speed * speed * dt) / std::max(speed, 0.001f);
       v *= k;
-      float c = std::pow(std::sin(clamp(speed / 70.0f, 0.0f, 1.0f) * pi * 0.94f), 2.6f) * 30.0f / std::max(speed, 0.001f);
+      float c = Realismo::MagnusK(speed, rot.GetLength());
       v += v.GetCrossProduct(-rot) * c * dt;
       p += v * dt;
       if (std::fabs(p.coords[0]) > goalX || (p.coords[2] < 0.11f && v.coords[2] < 0)) break;

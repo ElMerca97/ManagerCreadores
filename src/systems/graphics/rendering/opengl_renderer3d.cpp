@@ -49,6 +49,7 @@
 
 #include "../resources/texture.hpp"
 #include "../graphics_system.hpp"
+#include "realismo.hpp"
 
 
 namespace blunted { CinemaFX cinemaFX; }
@@ -292,6 +293,92 @@ struct GLfunctions {
    */
   }
 
+  namespace { GLuint sinDatos = 0; } // VAO vacío: los vértices los arma el shader con gl_VertexID y gl_InstanceID
+
+  void OpenGLRenderer3D::RenderGrass(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height) {
+    const Realismo::Cancha &cancha = Realismo::cancha;
+    if (!Realismo::On(Realismo::e_Cesped) || !cancha.tex[0] || !cancha.tex[1] || !cancha.tex[2] || !cancha.tex[3]) return;
+    const Vector3 cam = viewMatrix.GetInverse().GetTranslation();
+    if (cam.coords[2] < 0.05f) return;
+
+    const real *m = viewMatrix.elements; // filas = derecha, arriba y atrás de la cámara
+    const Vector3 right(m[0], m[1], m[2]), up(m[4], m[5], m[6]), back(m[8], m[9], m[10]);
+    const float tanY = std::tan(FOV * 0.5f * pi / 180.0f), tanX = tanY * width / (float)std::max(height, 1);
+    const float pixel = 2.0f * tanY / std::max(height, 1);
+    float range = std::min(0.045f / (1.3f * pixel), 110.0f); // más lejos una hoja no llega a un píxel y medio de alto
+
+    static const int MATAS[] = { 40000, 50000, 70000, 100000, 150000, 70000 };
+    const float budget = (float)MATAS[std::min(std::max(graphicsQuality, 0), 5)];
+    float x1, x2, y1, y2, cell, nearest;
+    for (int tries = 0; ; tries++) { // el pedazo de cancha que se ve; si es mucho para tan pocas matas, menos distancia
+      x1 = y1 = nearest = 1000; x2 = y2 = -1000;
+      for (int i = 0; i < 25; i++) {
+        Vector3 dir = back * -1.0f + right * ((i % 5 - 2) * 0.5f * tanX) + up * ((i / 5 - 2) * 0.5f * tanY);
+        dir.Normalize();
+        float t = dir.coords[2] < -0.001f ? std::min(cam.coords[2] / -dir.coords[2], range) : range;
+        nearest = std::min(nearest, t);
+        Vector3 p = cam + dir * t;
+        x1 = std::min(x1, (float)p.coords[0]); x2 = std::max(x2, (float)p.coords[0]);
+        y1 = std::min(y1, (float)p.coords[1]); y2 = std::max(y2, (float)p.coords[1]);
+      }
+      x1 = std::max(x1 - 0.5f, -cancha.fullHalfW); x2 = std::min(x2 + 0.5f, cancha.fullHalfW);
+      y1 = std::max(y1 - 0.5f, -cancha.fullHalfH); y2 = std::min(y2 + 0.5f, cancha.fullHalfH);
+      if (x2 <= x1 || y2 <= y1 || nearest >= range) return; // cancha fuera de cuadro o demasiado lejos
+      cell = std::sqrt((x2 - x1) * (y2 - y1) / budget);
+      if (cell < 0.05f || tries > 20) break; // más ralo que esto se ven matas sueltas y no un césped
+      range *= 0.85f;
+    }
+    float step = 0.028f; // tamaños fijos: al acercarse la cámara las hojas no cambian de lugar en cada cuadro
+    while (step < cell) step *= 1.41421356f;
+    cell = step;
+    const int gx = (int)std::floor(x1 / cell), gy = (int)std::floor(y1 / cell);
+    const int gw = (int)std::ceil(x2 / cell) - gx, gh = (int)std::ceil(y2 / cell) - gy;
+    const int verts = cell < 0.045f ? 9 : 3;
+
+    UseShader("grass");
+    SetUniformMatrix4("grass", "projectionMatrix", projectionMatrix);
+    SetUniformMatrix4("grass", "viewMatrix", viewMatrix);
+    SetUniformFloat3("grass", "cameraPosition", cam.coords[0], cam.coords[1], cam.coords[2]);
+    SetUniformFloat2("grass", "gridOrigin", (float)gx, (float)gy);
+    SetUniformFloat("grass", "gridWidth", (float)gw);
+    SetUniformFloat("grass", "cell", cell);
+    SetUniformFloat("grass", "range", range);
+    SetUniformFloat("grass", "pixel", pixel);
+    SetUniformFloat("grass", "time", (EnvironmentManager::GetInstance().GetTime_ms() % 3600000) * 0.001f);
+    SetUniformFloat("grass", "bladeVerts", (float)verts);
+    SetUniformFloat3("grass", "pitchHalf", cancha.halfW, cancha.halfH, cancha.corte);
+    SetUniformFloat2("grass", "pitchFull", cancha.fullHalfW, cancha.fullHalfH);
+    for (int i = 0; i < 4; i++) { SetTextureUnit(i); BindTexture(cancha.tex[i]); }
+
+    SetCullingMode(e_CullingMode_Off);
+    if (!sinDatos) mapping.glGenVertexArrays(1, &sinDatos);
+    mapping.glBindVertexArray(sinDatos);
+    mapping.glDrawArraysInstanced(GL_TRIANGLES, 0, verts * 3, gw * gh);
+    mapping.glBindVertexArray(0);
+    SetCullingMode(e_CullingMode_Back);
+    SetTextureUnit(0);
+  }
+
+  void OpenGLRenderer3D::RenderContacts(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height, float uvX, float uvY) {
+    const int count = std::min(Realismo::contactos.count, Realismo::CONTACTOS_MAX);
+    if (!Realismo::On(Realismo::e_Contacto) || !Realismo::cancha.tex[0] || count <= 0) return;
+    UseShader("contact");
+    SetUniformMatrix4("contact", "projectionMatrix", projectionMatrix);
+    SetUniformMatrix4("contact", "viewMatrix", viewMatrix);
+    SetUniformMatrix4("contact", "inverseProjectionViewMatrix", (projectionMatrix * viewMatrix).GetInverse());
+    SetUniformFloat2("contact", "contextSize", (float)width, (float)height);
+    SetUniformFloat2("contact", "uvScale", uvX, uvY);
+    mapping.glUniform4fv(mapping.glGetUniformLocation(currentShader->second.programID, "contacts"), count, Realismo::contactos.data);
+    SetCullingMode(e_CullingMode_Off);
+    SetDepthTesting(false);
+    SetBlendingMode(e_BlendingMode_On);
+    mapping.glBlendFunc(GL_ZERO, GL_SRC_COLOR);
+    if (!sinDatos) mapping.glGenVertexArrays(1, &sinDatos);
+    mapping.glBindVertexArray(sinDatos);
+    mapping.glDrawArraysInstanced(GL_TRIANGLES, 0, 6, count);
+    mapping.glBindVertexArray(0);
+  }
+
   void OpenGLRenderer3D::RenderLights(std::deque<LightQueueEntry> &lightQueue, const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix) {
     Vector3 cameraPos = viewMatrix.GetInverse().GetTranslation();
 
@@ -310,6 +397,8 @@ struct GLfunctions {
       int blobs = light.hasShadow ? 0 : std::min(blobShadows.count, 40);
       SetUniformInt(currentShader->first, "blob_count", blobs);
       if (blobs > 0) SetUniformFloat3Array(currentShader->first, "blobs", blobs, blobShadows.data);
+      const Realismo::Cancha &cancha = Realismo::cancha; // franjas del corte: 0 = apagadas
+      SetUniformFloat3(currentShader->first, "pitch_mow", cancha.halfW, cancha.halfH, Realismo::On(Realismo::e_Rayas) && cancha.tex[0] ? cancha.corte : 0.0f);
       if (light.hasShadow) {
         SetTextureUnit(7);
         mapping.glBindTexture(GL_TEXTURE_2D, light.shadowMapTexture->GetResource()->GetID());
@@ -624,6 +713,8 @@ struct GLfunctions {
     LoadShader("postprocess", "media/shaders/postprocess");
     LoadShader("overlay", "media/shaders/overlay");
     LoadShader("cinema", "media/shaders/cinema");
+    LoadShader("grass", "media/shaders/grass");
+    LoadShader("contact", "media/shaders/contact");
 
     currentShader = shaders.begin();
 
@@ -2172,6 +2263,15 @@ struct GLfunctions {
       mapping.glBindAttribLocation(shader.programID, 0, "position");
       mapping.glBindFragDataLocation(shader.programID, 0, "stdout");
     }
+    if (name == "grass") {
+      mapping.glBindFragDataLocation(shader.programID, 0, "stdout0");
+      mapping.glBindFragDataLocation(shader.programID, 1, "stdout1");
+      mapping.glBindFragDataLocation(shader.programID, 2, "stdout2");
+    }
+    if (name == "contact") {
+      mapping.glBindFragDataLocation(shader.programID, 0, "stdout0");
+      mapping.glBindFragDataLocation(shader.programID, 1, "stdout1");
+    }
     if (name == "simple") {
       mapping.glBindAttribLocation(shader.programID, 0, "position");
       mapping.glBindAttribLocation(shader.programID, 1, "normal");
@@ -2204,6 +2304,10 @@ struct GLfunctions {
     mapping.glUseProgram(shader.programID);
 
     GLint location;
+    if (name == "grass") {
+      for (int i = 0; i < 4; i++) SetUniformInt("grass", "pitch" + int_to_str(i + 1), i);
+    }
+    if (name == "contact") SetUniformInt("contact", "map_depth", 2);
     if (name == "simple") {
       SetUniformInt("simple", "map_albedo", 0);
       SetUniformInt("simple", "map_normal", 1);

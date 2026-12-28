@@ -11,6 +11,7 @@
 #include "ball.hpp"
 #include "referee.hpp"
 #include "officials.hpp"
+#include "redtela.hpp"
 
 #include "../data/matchdata.hpp"
 #include "player/humanoid/animcollection.hpp"
@@ -147,6 +148,7 @@ class Match {
 
     void SetGoalScored(bool onOff) { if (onOff == false) ballIsInGoal = false; goalScored = onOff; }
     bool IsGoalScored() const { return goalScored; }
+    unsigned long GetGoalTime_ms() const { return goalTime_ms; } // cuándo entró el último gol
     int GetLastGoalTeamID() const { return lastGoalTeamID; }
     void SetLastTouchTeamID(int id, e_TouchType touchType = e_TouchType_Intentional_Kicked) { lastTouchTeamIDs[touchType] = id; lastTouchTeamID = id; referee->BallTouched(); }
     int GetLastTouchTeamID(e_TouchType touchType) const { return lastTouchTeamIDs[touchType]; }
@@ -240,6 +242,7 @@ class Match {
 
     void PrepareGoalNetting();
     void UpdateGoalNetting(bool ballTouchesNet = false);
+    void PonerContactos(); // sombra de contacto de botines y pelota, donde se ven (partido y repetición)
 
     // for stuff like animation smoothing, we could need the time elapsed since last Put() and such
     unsigned long previousProcessTime_ms;
@@ -361,6 +364,9 @@ class Match {
 
     std::vector<ReplaySpatial*> replay;
     boost::circular_buffer<ReplayBallTouchesNetFrame> replayBallTouchesNetFrames;
+    RedTela redTela;
+    unsigned long goalTime_ms = 0;
+    unsigned long redTiempo_ms = 0; // de la repetición que se está mostrando
     bool resetNetting;
     bool nettingHasChanged;
 

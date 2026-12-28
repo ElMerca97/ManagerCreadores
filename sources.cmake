@@ -477,6 +477,8 @@ set(GAME_SOURCES
    src/onthepitch/AIsupport/mentalimage.cpp
    src/onthepitch/AIsupport/AIfunctions.cpp
    src/onthepitch/proceduralpitch.cpp
+   src/onthepitch/redtela.cpp
+   src/onthepitch/player/humanoid/pies.cpp
    src/onthepitch/team.cpp
    src/onthepitch/teamAIcontroller.cpp
 )

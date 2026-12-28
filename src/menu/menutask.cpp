@@ -34,6 +34,7 @@
 #include "gametask.hpp"
 
 #include "main.hpp"
+#include "realismo.hpp"
 
 #include "framework/scheduler.hpp"
 #include "managers/resourcemanagerpool.hpp"
@@ -275,6 +276,8 @@ namespace {
     PilotHold(keys);
   }
 
+  float followCam[2] = { 0, 0 };
+
   void RunScript() {
     if (!script.loaded) {
       script.loaded = true;
@@ -286,6 +289,12 @@ namespace {
     }
     unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
     if (pilot.until) PilotTick(now);
+    if (followCam[0] > 0 && GetGameTask()->GetMatch()) {
+      static Vector3 at;
+      Vector3 p = GetGameTask()->GetMatch()->GetDesignatedPossessionPlayer()->GetPosition().Get2D();
+      at = (p - at).GetLength() > 15.0f ? p : at * 0.93f + p * 0.07f;
+      SetScriptCamera(at + Vector3(0, -followCam[0], 0.75f), at + Vector3(0, 0, 0.55f), followCam[1]);
+    }
     if (now < script.waitUntil) return;
     if (script.cardUntil) { if (now < script.cardUntil && !GoalCard::Showing()) return; script.cardUntil = 0; }
     if (script.matchUntil) { if (now < script.matchUntil && GetGameTask()->GetMatch()) return; script.matchUntil = 0; }
@@ -346,6 +355,31 @@ namespace {
         m->GetBall()->SetMomentum(Vector3(side * 20.0f, 0, 0));
       }
     }
+    else if (cmd == "velocidad") Recorder::SetSpeed(atof(arg.c_str())); // velocidad 0.25: cámara lenta mientras se graba
+    else if (cmd == "realismo") Realismo::mask = atoi(arg.c_str()); // realismo <máscara de realismo.hpp>: 0 = como la 1.19
+    else if (cmd == "penal" && GetGameTask()->GetMatch()) { // penal para el equipo 0
+      Match *m = GetGameTask()->GetMatch();
+      m->GetReferee()->ForceSetPiece(e_SetPiece_Penalty, Vector3(m->GetTeam(1)->GetSide() * (pitchHalfW - penaltySpotDist), 0, 0), 0, 1500);
+    }
+    else if (cmd == "seguir") { followCam[0] = followCam[1] = 0; sscanf(arg.c_str(), "%f %f", followCam, followCam + 1); if (followCam[0] <= 0) SetScriptCamera(Vector3(0), Vector3(0), 0); } // seguir <metros> <fov>: cámara baja a los pies del que lleva la pelota
+    else if (cmd == "tirolibre" && GetGameTask()->GetMatch()) { // tirolibre <metros al arco> <y>: falta para el equipo 0
+      float d = 20, y = 0;
+      sscanf(arg.c_str(), "%f %f", &d, &y);
+      Match *m = GetGameTask()->GetMatch();
+      m->GetReferee()->ForceSetPiece(e_SetPiece_FreeKick, Vector3(m->GetTeam(1)->GetSide() * (pitchHalfW - d), y, 0), 0, 1500);
+    }
+    else if (cmd == "pelota" && GetGameTask()->GetMatch()) { // pelota <metros al arco del equipo 1> <y> <z> <vx hacia el arco> <vy> <vz> <giro>
+      float v[7] = { 0 };
+      sscanf(arg.c_str(), "%f %f %f %f %f %f %f", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6);
+      Match *m = GetGameTask()->GetMatch();
+      float side = m->GetTeam(1)->GetSide();
+      std::vector<Player*> players;
+      m->GetTeam(0)->GetActivePlayers(players);
+      if (!players.empty()) m->GetTeam(0)->SetLastTouchPlayer(players.back());
+      m->GetBall()->SetPosition(Vector3(side * (pitchHalfW - v[0]), v[1], v[2]));
+      m->GetBall()->SetRotation(0, 0, v[6], 1.0f);
+      m->GetBall()->Touch(Vector3(side * v[3], v[4], v[5]));
+    }
     else if (cmd == "cartel" && GetGameTask()->GetMatch()) { // cartel <0|1>[r]: el cartel de tarjeta de un jugador de ese equipo (amarilla, o roja con r)
       Match *m = GetGameTask()->GetMatch();
       int t = atoi(arg.c_str()) & 1;
@@ -360,7 +394,7 @@ namespace {
     else if (cmd == "temporada" && Career::IsActive()) Career::NewSeason();
     else if (cmd == "entretiempo") forceHalftimePage = true; // ingame/gamepage.cpp
     else if (cmd == "f11") GetConfiguration()->Set("match_format", 11); // las opciones del partido arrancan en Fútbol 11
-    else if (cmd == "log") Log(e_Notice, "script", "log", arg);
+    else if (cmd == "log") { Log(e_Notice, "script", "log", arg + (GetGameTask()->GetMatch() ? " (" + int_to_str(GetGameTask()->GetMatch()->GetScore(0)) + ")" : "")); Recorder::Event("MARCA " + arg); }
     else if (cmd == "piloto") { pilot.until = now + atoi(arg.c_str()); pilot.skillAt = now + 3000; }
     else if (cmd == "grabar") Recorder::Start(); // video de muestra: con CREADORES_RECORD=<ruta sin .mp4> (managers/environmentmanager.cpp)
     else if (cmd == "fingrabar") Recorder::Stop();

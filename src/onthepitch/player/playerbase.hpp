@@ -60,6 +60,7 @@ class PlayerBase {
     bool GetDebug() const;
 
     boost::intrusive_ptr<Node> GetHumanoidNode() { return humanoid->GetHumanoidNode(); }
+    void GetSuela(int pie, float *contacto) const { humanoid->GetSuela(pie, contacto); }
     boost::intrusive_ptr<Node> GetFullbodyNode() { return humanoid->GetFullbodyNode(); }
 
     float GetDecayingPositionOffsetLength() { return humanoid->GetDecayingPositionOffsetLength(); }

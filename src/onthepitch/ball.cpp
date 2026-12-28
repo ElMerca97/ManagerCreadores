@@ -18,6 +18,7 @@
 #include "relator.hpp"
 
 #include "../main.hpp"
+#include "../realismo.hpp"
 
 Ball::Ball(Match *match) : match(match) {
 
@@ -519,6 +520,7 @@ BallSpatialInfo Ball::CalculatePrediction() {
       // <bazkie_drunk> ^ tnx, past myself, that's very convenient!
       swerveAmount = pow(std::sin(swerveAmount * pi * 0.94f), 2.6f);
       Vector3 adaptedMomentumPredict = momentumPredict.GetNormalized(0) * swerveAmount * 30.0f;
+      if (Realismo::On(Realismo::e_Magnus)) adaptedMomentumPredict = momentumPredict * Realismo::MagnusK(momentumPredict.GetLength(), rotVec.GetLength());
 
       Vector3 swerve = adaptedMomentumPredict.GetCrossProduct(-rotVec) * 1.0;
 

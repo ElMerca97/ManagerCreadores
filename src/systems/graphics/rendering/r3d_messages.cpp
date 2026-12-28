@@ -148,6 +148,8 @@ namespace blunted {
 
     renderer->SetFramebufferGammaCorrection(true); // el albedo es sRGB: se guarda codificado y se lee lineal
     renderer->RenderVertexBuffer(buffer.visibleGeometry, e_RenderMode_Full);
+    renderer->ProfileMark("b_geometria");
+    renderer->RenderGrass(projectionMatrix, viewMatrix, view.renderWidth, view.renderHeight);
     renderer->SetFramebufferGammaCorrection(false);
     renderer->ProfileMark("b_gbuffer");
 
@@ -217,6 +219,7 @@ namespace blunted {
     renderer->SetDepthMask(false);
 
     renderer->RenderLights(buffer.visibleLights, projectionMatrix, viewMatrix);
+    renderer->RenderContacts(projectionMatrix, viewMatrix, view.renderWidth, view.renderHeight, uvX, uvY);
     renderer->ProfileMark("d_sol");
 
     renderer->SetBlendingMode(e_BlendingMode_Off);

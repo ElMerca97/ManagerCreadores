@@ -50,6 +50,7 @@ namespace Aim {
 
   // velocidad de la pelota para el toque del tiro y su giro (zRot, rad/s) para el efecto; apaga la puntería
   // xRot / yRot: el giro de arriba o abajo del modo efecto (como Ball::SetRotation)
+  blunted::Vector3 CurledShot(const blunted::Vector3 &ballPos, const blunted::Vector3 &aim, float pw, float spin, float &xRot, float &yRot, float &zRot); // spin -1..1
   blunted::Vector3 ShotVector(Player *player, const blunted::Vector3 &ballPos, float &zRot, float *xRot = 0, float *yRot = 0);
 }
 

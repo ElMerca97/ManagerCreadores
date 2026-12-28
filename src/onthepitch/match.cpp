@@ -8,6 +8,8 @@
 #include "../main.hpp"
 
 #include "proceduralpitch.hpp"
+#include "../realismo.hpp"
+#include "player/humanoid/pies.hpp"
 #include "systems/graphics/graphics_system.hpp" // blobShadows
 
 #include "scene/objectfactory.hpp"
@@ -481,6 +483,9 @@ Match::~Match() {
 
 void Match::Exit() {
   if (Verbose()) printf("exiting match.. ");
+  for (int i = 0; i < 4; i++) Realismo::cancha.tex[i] = 0; // las texturas se borran: sin pasto hasta el próximo partido
+  Realismo::contactos.count = 0;
+  Pies::Olvidar();
 
   if (Verbose()) printf("\nscene3D tree before match Exit():\n");
   if (Verbose()) scene3D->PrintTree();
@@ -608,6 +613,10 @@ void Match::SetRandomSunParams() {
   if (Verbose()) randomAddition.Print();
 
   static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(sunColor * brightness);
+  if (getenv("CREADORES_SCRIPT")) { // guiones de prueba: siempre el mismo sol, para comparar tomas
+    sunNode->GetObject("sun")->SetPosition(Vector3(-0.6f, -0.45f, 1.0f).GetNormalized() * 10000.0f);
+    static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(sunColorNoon * 0.75f + sunColorDusk * 0.25f);
+  }
   if (Cinematic::Enabled()) { // partido de noche: la luz viene de arriba y es blanca fría, como la de los focos
     sunNode->GetObject("sun")->SetPosition(Vector3(0.25f, -0.45f, 1.0f).GetNormalized() * 10000.0f);
     static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(Vector3(0.9f, 0.97f, 1.12f) * 0.85f);
@@ -1011,6 +1020,11 @@ void Match::UpdateIngameCamera() {
         eye = Vector3(clamp(average.coords[0] * 0.75f, -30.0f, 30.0f), -pitchHalfH - 22.0f, 16.0f);
         look = Vector3(average.coords[0] * 0.95f, average.coords[1] * 0.5f, 0.0f);
         fovDeg = 34.0f;
+        if (Realismo::On(Realismo::e_CamaraTV)) { // lente larga como en la tele: lejos y con mucho zoom, casi no se desliza y la perspectiva se aplasta
+          eye = Vector3(clamp(average.coords[0] * 0.4f, -16.0f, 16.0f), -pitchHalfH - 58.0f, 29.0f);
+          look = Vector3(average.coords[0] * 0.97f, average.coords[1] * 0.55f, 0.4f);
+          fovDeg = clamp(2.0f * std::atan(9.5f / (float)(look - eye).GetLength()) * 180.0f / (float)pi, 10.0f, 20.0f); // el mismo encuadre cerca o lejos
+        }
       } else if (shot == e_Cam_FcCoop) {
         // FC Cooperativa: de costado, más alta y más lejos, se ve más cancha
         eye = Vector3(clamp(average.coords[0] * 0.6f, -26.0f, 26.0f), -pitchHalfH - 30.0f, 30.0f);
@@ -1416,6 +1430,7 @@ void Match::Process() {
       }
     }
     if (IsGoalScored()) goalScoredTimer += 10; else goalScoredTimer = 0;
+    if (goalScoredTimer == 10) goalTime_ms = actualTime_ms;
 
     // festejo salteable (todos los modos): pase o tiro de cualquier persona pasa directo a la repetición y al saque del medio
     if (IsGoalScored() && goalScoredTimer > 1200 && goalScoredTimer < 5990 && !Cinematic::Active() && !Shootout::Active() && !Selfie::Active()) {
@@ -1776,6 +1791,7 @@ void Match::Put() {
   } else { // pause
     ProcessReplayMessages();
   }
+  PonerContactos();
 
   GetDynamicNode()->RecursiveUpdateSpatialData(e_SpatialDataType_Both);
 
@@ -1853,6 +1869,8 @@ boost::intrusive_ptr<Node> Match::GetDynamicNode() {
 }
 
 void Match::ApplyReplayFrame(unsigned long replayTime_ms) {
+
+  redTiempo_ms = replayTime_ms;
 
   for (unsigned int i = 0; i < replay.size(); i++) {
 
@@ -2617,6 +2635,23 @@ void Match::SetReplayCamera(int camType, const Vector3 &target, float modifierVa
       }
       break;
 
+    // TV: tele con lente larga siguiendo la pelota, y baja detrás del arco (repetición del gol, realismo.hpp)
+    case 10:
+    case 11:
+      {
+      const float side = target.coords[0] > 0 ? 1.0f : -1.0f;
+      Vector3 eye = camType == 10 ? Vector3((pitchHalfW - 14.0f) * side, -pitchHalfH - 30.0f, 11.0f) : Vector3((pitchHalfW + goalDepth + 0.7f) * side, 5.2f, 1.7f);
+      Vector3 look = camType == 10 ? target + Vector3(0, 0, 0.5f) : Vector3(target.coords[0] * 0.8f, target.coords[1] * 0.7f, target.coords[2] * 0.5f + 0.7f);
+      Vector3 dir = look - eye;
+      cameraNodePosition = eye;
+      cameraOrientation.SetAngleAxis(atan2(sqrt(dir.coords[0] * dir.coords[0] + dir.coords[1] * dir.coords[1]), -dir.coords[2]), Vector3(1, 0, 0));
+      cameraNodeOrientation.SetAngleAxis(atan2(-dir.coords[0], dir.coords[1]), Vector3(0, 0, 1));
+      cameraFOV = camType == 10 ? 13.0f : 46.0f;
+      cameraNearCap = camType == 10 ? 27.0f : 0.4f;
+      cameraFarCap = 250.0f;
+      }
+      break;
+
     // close, rotateable
     case 2:
       {
@@ -2667,6 +2702,7 @@ void Match::ProcessReplayMessages() {
     ApplyReplayFrame(replayState->viewTime_ms);
     Vector3 replayTarget = GetBall()->GetBallGeom()->GetDerivedPosition();
     SetReplayCamera(replayState->cam, replayTarget, replayState->modifierValue);
+    if (replayState->cam >= 10) { radar->Hide(); hud->Hide(); } // toma de TV limpia; al volver al partido se muestran solos
     replayState->dirty = false;
   }
   replayState.Unlock();
@@ -2674,6 +2710,8 @@ void Match::ProcessReplayMessages() {
 }
 
 void Match::PrepareGoalNetting() {
+
+  redTela.Armar(boost::static_pointer_cast<Geometry>(goalsNode->GetObject("goals"))->GetGeometryData()->GetResource()->GetTriangleMeshesRef());
 
   // collect vertices into nettingMeshes[0..1]
   std::vector < MaterializedTriangleMesh > &triangleMesh = boost::static_pointer_cast<Geometry>(goalsNode->GetObject("goals"))->GetGeometryData()->GetResource()->GetTriangleMeshesRef();
@@ -2692,9 +2730,32 @@ void Match::PrepareGoalNetting() {
 
 }
 
+void Match::PonerContactos() {
+  int n = 0;
+  if (Realismo::On(Realismo::e_Contacto)) {
+    std::vector<PlayerBase*> all;
+    for (int t = 0; t < 2; t++) { std::vector<Player*> ps; teams[t]->GetActivePlayers(ps); all.insert(all.end(), ps.begin(), ps.end()); }
+    officials->GetPlayers(all);
+    for (unsigned int i = 0; i < all.size() && n + 3 <= Realismo::CONTACTOS_MAX; i++)
+      for (int f = 0; f < 2; f++) all[i]->GetSuela(f, &Realismo::contactos.data[n++ * 4]);
+    Vector3 b = ball->GetBallGeom()->GetDerivedPosition();
+    float *d = &Realismo::contactos.data[n++ * 4];
+    d[0] = b.coords[0]; d[1] = b.coords[1]; d[2] = std::max((float)b.coords[2] - 0.11f, 0.0f); d[3] = 100.0f; // 100 = pelota
+  }
+  Realismo::contactos.count = n;
+}
+
 void Match::UpdateGoalNetting(bool ballTouchesNet) {
 
   nettingHasChanged = false;
+  if (Realismo::On(Realismo::e_Red)) { // tela: avanza con el tiempo del partido o de la repetición (atrás también vale)
+    static unsigned long antes_ms = 0;
+    const unsigned long ahora_ms = GetPause() ? redTiempo_ms : fetchedbuf_actualTime_ms;
+    const long paso = std::labs((long)ahora_ms - (long)antes_ms);
+    antes_ms = ahora_ms;
+    if (paso > 0) nettingHasChanged = redTela.Paso(ball->GetBallGeom()->GetDerivedPosition(), std::min(paso, 50L) * 0.001f);
+    return;
+  }
   int sideID = (ball->GetBallGeom()->GetPosition().coords[0] < 0) ? 0 : 1;
   if (ballTouchesNet) {
     // find vertex closest to ball

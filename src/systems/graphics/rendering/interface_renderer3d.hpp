@@ -228,6 +228,8 @@ namespace blunted {
       virtual void RenderOverlay2D(const std::vector<Overlay2DQueueEntry> &overlay2DQueue) = 0;
       virtual void RenderOverlay2D() = 0;
       virtual void RenderLights(std::deque<LightQueueEntry> &lightQueue, const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix) = 0;
+      virtual void RenderGrass(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height) {} // hojas de pasto (realismo.hpp), en el G-buffer
+      virtual void RenderContacts(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height, float uvX, float uvY) {} // sombra de botines y pelota, sobre la luz
 
 
       // --- new & improved

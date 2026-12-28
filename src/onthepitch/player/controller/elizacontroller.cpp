@@ -18,6 +18,7 @@
 #include "../../../main.hpp"
 
 #include "elizacontroller.hpp"
+#include "../../../realismo.hpp"
 #include "../../intro.hpp"
 #include "../../ceremony.hpp"
 #include "../../cinematic.hpp"
@@ -181,7 +182,14 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
         desiredTargetPosition = player->GetPosition() + player->GetDirectionVec() * 1.0f;
 
       } else if (team->GetController()->GetSetPieceType() == e_SetPiece_FreeKick) {
-        if (random(0.0f, 1.0f) > 0.5f) {
+        const Vector3 alArco = Vector3(-team->GetSide() * pitchHalfW, 0, 0) - player->GetPosition();
+        if (Realismo::On(Realismo::e_Magnus) && alArco.GetLength() > 14.0f && alArco.GetLength() < 27.0f && fabs(alArco.coords[1]) < 13.0f) { // a tiro: le pega con comba (humanoid.cpp)
+          actionCommand.desiredFunctionType = e_FunctionType_Shot;
+          actionCommand.touchInfo.desiredDirection = alArco.GetNormalized(Vector3(-team->GetSide(), 0, 0));
+          actionCommand.touchInfo.desiredPower = 0.7f;
+          commandQueue.push_back(actionCommand);
+          doCommand = false;
+        } else if (random(0.0f, 1.0f) > 0.5f) {
           actionCommand.desiredFunctionType = e_FunctionType_HighPass;
           desiredTargetPosition = Vector3(pitchHalfW * -team->GetSide(), random(-10.0f, 10.0f), 0.0f);
         } else {

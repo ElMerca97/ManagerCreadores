@@ -763,7 +763,112 @@ void HumanoidBase::Put() {
 
   humanoidNode->RecursiveUpdateSpatialData(e_SpatialDataType_Both);
 
+  AjustarPies();
+
   UpdateFullbodyNodes();
+}
+
+static const char *HUESOS_PIERNA[2][3] = { { "left_thigh", "left_knee", "left_ankle" }, { "right_thigh", "right_knee", "right_ankle" } };
+static const float ALTURA_TOBILLO = 0.09f; // con la suela apoyada
+
+void HumanoidBase::GetSuela(int pie, float *contacto) const {
+  const boost::intrusive_ptr<Node> &tobillo = nodeMap.find(HUESOS_PIERNA[pie][2])->second;
+  Vector3 raiz = humanoidNode->GetPosition().Get2D();
+  Vector3 p = raiz + (tobillo->GetDerivedPosition() - raiz) * zMultiplier;
+  Vector3 punta = (tobillo->GetDerivedRotation() * Vector3(0, -1, 0)).Get2D().GetNormalized(Vector3(0, -1, 0));
+  contacto[0] = p.coords[0] + punta.coords[0] * 0.06f;
+  contacto[1] = p.coords[1] + punta.coords[1] * 0.06f;
+  contacto[2] = std::max(p.coords[2] - ALTURA_TOBILLO * zMultiplier, 0.0f);
+  contacto[3] = std::atan2(-punta.coords[0], punta.coords[1]);
+}
+
+void HumanoidBase::AjustarPies() {
+  const bool fijar = Realismo::On(Realismo::e_PiesFijos), suelo = Realismo::On(Realismo::e_PiesSuelo), acercar = Realismo::On(Realismo::e_BotaPelota);
+  if (!fijar && !suelo && !acercar) return;
+
+  const unsigned long now = match->GetPreviousPutTime_ms();
+  const float dt = clamp((float)(now - pies.last_ms) * 0.001f, 0.001f, 0.1f);
+  const Vector3 raiz = humanoidNode->GetPosition().Get2D();
+  const bool salto = now < pies.last_ms || now - pies.last_ms > 300 || (raiz - pies.raiz).GetLength() > 1.0f; // lo movieron de lugar
+  pies.last_ms = now;
+  pies.raiz = raiz;
+
+  // el botín llega a la pelota justo en el cuadro del toque y después vuelve a la animación
+  Vector3 haciaPelota(0);
+  if (acercar && fetchedbuf_animApplyBuffer.touchFoot >= 0) {
+    const int falta_ms = (int)((long)fetchedbuf_animApplyBuffer.snapshotTime_ms + (fetchedbuf_animApplyBuffer.touchFrame - fetchedbuf_animApplyBuffer.frameNum) * 10 - (long)now);
+    if (falta_ms >= -10 && falta_ms < 140) {
+      const int f = fetchedbuf_animApplyBuffer.touchFoot;
+      const Vector3 tobillo = nodeMap.find(HUESOS_PIERNA[f][2])->second->GetDerivedPosition();
+      const Vector3 pelota = match->GetBall()->GetBallGeom()->GetDerivedPosition();
+      Vector3 lado = (raiz + (tobillo - raiz) * zMultiplier - pelota).Get2D();
+      lado = lado.GetNormalized(Vector3(0, 0, 0)) * std::min(0.19f, (float)lado.GetLength()); // radio de la pelota + empeine
+      Vector3 punto = pelota + lado;
+      punto.coords[2] = std::max((float)pelota.coords[2], ALTURA_TOBILLO + 0.015f);
+      haciaPelota = punto - (raiz + (tobillo - raiz) * zMultiplier);
+      if (haciaPelota.GetLength() < 0.6f) {
+        float peso = curve(1.0f - clamp(falta_ms / 140.0f, 0.0f, 1.0f), 1.0f);
+        pies.golpe = haciaPelota * peso;
+        pies.pieGolpe = f;
+      }
+    } else pies.golpe *= std::exp(-dt / 0.05f);
+  } else pies.golpe *= std::exp(-dt / 0.05f);
+
+  bool cambio = false;
+  for (int f = 0; f < 2; f++) {
+    Node *hueso[3];
+    for (int h = 0; h < 3; h++) hueso[h] = nodeMap.find(HUESOS_PIERNA[f][h])->second.get();
+    const Vector3 A = hueso[2]->GetDerivedPosition();
+    const Vector3 mundo = raiz + (A - raiz) * zMultiplier;
+    const float alto = A.coords[2];
+    const float rapidez = salto ? 100.0f : (float)(mundo - pies.antes[f]).Get2D().GetLength() / dt;
+    const Vector3 mundoAntes = pies.antes[f], vistoAntes = pies.visto[f];
+    pies.antes[f] = mundo;
+    pies.visto[f] = mundo;
+    if (salto) { pies.apoyado[f] = false; pies.corrimiento[f] = Vector3(0); pies.peso[f] = 0; pies.golpe = Vector3(0); }
+
+    if (!pies.apoyado[f] && alto < 0.13f && rapidez < 2.5f) {
+      pies.apoyado[f] = true;
+      pies.apoyo[f] = (mundo + pies.corrimiento[f]).Get2D(); // se clava donde ya se lo está viendo: sin salto
+    }
+    if (pies.apoyado[f] && (alto > 0.17f || rapidez > 4.5f || (pies.apoyo[f] - mundo.Get2D()).GetLength() > 0.24f)) pies.apoyado[f] = false;
+
+    if (fijar && pies.apoyado[f]) pies.corrimiento[f] = pies.apoyo[f] - mundo.Get2D();
+    else pies.corrimiento[f] *= std::exp(-dt / 0.06f); // se suelta de a poco
+    pies.peso[f] += ((pies.apoyado[f] ? 1.0f : 0.0f) - pies.peso[f]) * (1.0f - std::exp(-dt / 0.04f));
+
+    Vector3 target = mundo + pies.corrimiento[f];
+    if (suelo) {
+      const float piso = ALTURA_TOBILLO * zMultiplier;
+      if (alto < 0.13f) target.coords[2] += (piso - target.coords[2]) * pies.peso[f]; // apoyado: ni flota ni se hunde
+      target.coords[2] = std::max((float)target.coords[2], piso * 0.95f);
+    }
+    if (acercar && f == pies.pieGolpe) target += pies.golpe;
+
+    pies.visto[f] = target;
+    static const bool medir = getenv("CREADORES_PERF") != 0; // cuánto patina el pie apoyado y a cuánto queda el botín de la pelota: animación sola y corregida
+    if (medir && !salto) {
+      static double a = 0, b = 0, ta = 0, tb = 0;
+      static int n = 0, tn = 0;
+      static float ultimo = 0;
+      if (alto < 0.115f && rapidez < 2.5f) { a += (mundo - mundoAntes).Get2D().GetLength(); b += (target - vistoAntes).Get2D().GetLength(); ultimo += dt; n++; }
+      const int falta = (int)((long)fetchedbuf_animApplyBuffer.snapshotTime_ms + (fetchedbuf_animApplyBuffer.touchFrame - fetchedbuf_animApplyBuffer.frameNum) * 10 - (long)now);
+      if (fetchedbuf_animApplyBuffer.touchFoot == f && std::abs(falta) <= 8) {
+        Vector3 p = match->GetBall()->GetBallGeom()->GetDerivedPosition();
+        ta += std::fabs((mundo - p).Get2D().GetLength() - 0.19f); tb += std::fabs((target - p).Get2D().GetLength() - 0.19f); tn++;
+      }
+      if (n == 20000) {
+        Log(e_Notice, "Humanoid", "pies", "pie apoyado patina " + real_to_str(a / ultimo * 100) + " -> " + real_to_str(b / ultimo * 100) + " cm/s; botin a la pelota en el toque " + real_to_str(ta / std::max(tn, 1) * 100) + " -> " + real_to_str(tb / std::max(tn, 1) * 100) + " cm (" + int_to_str(tn) + " toques)");
+        a = b = ta = tb = 0; n = tn = 0; ultimo = 0;
+      }
+    }
+
+    const Vector3 T = raiz + (target - raiz) / zMultiplier;
+    if ((T - A).GetLength() < 0.003f) continue;
+    Pies::Alcanzar(hueso[0], hueso[1], hueso[2], T);
+    cambio = true;
+  }
+  if (cambio) humanoidNode->RecursiveUpdateSpatialData(e_SpatialDataType_Both);
 }
 
 void HumanoidBase::CalculateGeomOffsets() {

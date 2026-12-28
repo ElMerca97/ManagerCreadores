@@ -12,6 +12,8 @@
 #include "../../../utils.hpp"
 
 #include "animcollection.hpp"
+#include "pies.hpp"
+#include "../../../realismo.hpp"
 
 #include "../../AIsupport/mentalimage.hpp"
 
@@ -138,6 +140,8 @@ struct AnimApplyBuffer {
     smoothFactor = 0.5f;
     noPos = false;
     orientation = 0;
+    touchFrame = -1;
+    touchFoot = -1;
   }
   AnimApplyBuffer(const AnimApplyBuffer &src) {
     anim = src.anim;
@@ -149,6 +153,8 @@ struct AnimApplyBuffer {
     position = src.position;
     orientation = src.orientation;
     offsets = src.offsets;
+    touchFrame = src.touchFrame;
+    touchFoot = src.touchFoot;
   }
   Animation *anim;
   int frameNum;
@@ -159,6 +165,7 @@ struct AnimApplyBuffer {
   Vector3 position;
   radian orientation;
   std::map < std::string, BiasedOffset > offsets;
+  int touchFrame, touchFoot; // cuadro del toque y con qué pie (-1: no toca con el pie)
 };
 
 struct TemporalHumanoidNode {
@@ -244,6 +251,7 @@ class HumanoidBase {
     const Anim *GetPreviousAnim() { return previousAnim; }
 
     const NodeMap &GetNodeMap() { return nodeMap; }
+    void GetSuela(int pie, float *contacto) const; // x, y, altura de la suela y giro del pie, como se ven (también en la repetición)
 
     void Hide() { fullbodyNode->SetPosition(Vector3(1000, 1000, -1000)); hairStyle->SetPosition(Vector3(1000, 1000, -1000)); } // hax ;)
 
@@ -384,6 +392,9 @@ class HumanoidBase {
     float _cache_AccelerationFactor;
 
     float zMultiplier;
+
+    Pies::Estado pies;
+    void AjustarPies(); // pie fijo, suela en el piso y botín a la pelota, sobre la pose que se va a mostrar
 
     std::vector<Vector3> allowedBodyDirVecs;
     std::vector<radian> allowedBodyDirAngles;

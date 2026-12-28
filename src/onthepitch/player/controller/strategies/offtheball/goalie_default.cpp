@@ -7,6 +7,7 @@
 #include "base/geometry/triangle.hpp"
 
 #include "../../../../../main.hpp"
+#include "../../../../../realismo.hpp"
 
 GoalieDefaultStrategy::GoalieDefaultStrategy(ElizaController *controller) : Strategy(controller) {
   name = "goalie default";
@@ -186,6 +187,23 @@ void GoalieDefaultStrategy::RequestInput(const MentalImage *mentalImage, Vector3
 
       maxVelocity = sprintVelocity;
 
+      if (Realismo::On(Realismo::e_Arquero)) { // corta el vuelo de verdad (con curva y altura) por el camino más corto
+        targetPos = Vector3((pitchHalfW - 0.4f) * team->GetSide(), ballBoundForGoal_ycoord, 0);
+        const Vector3 desde = player->GetPosition() + player->GetMovement() * 0.08f;
+        float cerca = (targetPos - desde).GetLength();
+        for (int t = 100; t < 2500; t += 20) {
+          const Vector3 p = mentalImage->GetBallPrediction(t);
+          if (p.coords[0] * team->GetSide() > pitchHalfW - 0.3f) break;
+          if (p.coords[2] > goalHeight + 0.1f) continue;
+          const float d = (p.Get2D() - desde).GetLength();
+          if (d < cerca) { cerca = d; targetPos = p.Get2D(); }
+        }
+        direction = targetPos - player->GetPosition();
+        velocity = clamp(direction.GetLength() * distanceToVelocityMultiplier, idleVelocity, maxVelocity);
+        direction.Normalize(player->GetDirectionVec());
+        return;
+      }
+
       Line ballToGoal;
       ballToGoal.SetVertex(0, mentalImage->GetBallPrediction(10).Get2D());
       float minGoalLineDist = 0.4f;
@@ -232,6 +250,27 @@ void GoalieDefaultStrategy::CalculateIfBallIsBoundForGoal(const MentalImage *men
   ballBoundForGoal_ycoord = 0;
 
   int side = team->GetSide();
+
+  if (Realismo::On(Realismo::e_Arquero)) { // con la curva, los piques y la altura: dónde y cuándo cruza la línea de verdad
+    const float margen = 1.0f + (1.0f - CastPlayer()->GetStat("mental_vision")) * 0.25f; // el que ve menos también va a las que se van afuera
+    if ((player->GetPosition() - mentalImage->GetBallPrediction(0)).GetLength() > 40.0f) return;
+    Vector3 antes = mentalImage->GetBallPrediction(0);
+    if (antes.coords[0] * side > pitchHalfW) return;
+    for (int t = 10; t < (int)ballPredictionSize_ms - 10; t += 10) {
+      const Vector3 p = mentalImage->GetBallPrediction(t);
+      if (p.coords[0] * side >= pitchHalfW) {
+        const float u = (pitchHalfW - antes.coords[0] * side) / std::max((float)((p.coords[0] - antes.coords[0]) * side), 0.001f);
+        const Vector3 cruce = antes + (p - antes) * u;
+        if (fabs(cruce.coords[1]) < goalHalfWidth * margen + 0.15f && cruce.coords[2] < goalHeight * margen + 0.15f) {
+          ballBoundForGoal = true;
+          ballBoundForGoal_ycoord = cruce.coords[1];
+        }
+        return;
+      }
+      antes = p;
+    }
+    return;
+  }
 
   float panic = 1.02f + (1.0f - (CastPlayer()->GetStat("mental_defensivepositioning") * 0.6f + CastPlayer()->GetStat("mental_vision") * 0.4f)) * 0.5f;
   if (mentalImage->GetBallPrediction(4000).coords[0] * side > pitchHalfW && (player->GetPosition() - mentalImage->GetBallPrediction(250)).GetLength() < 32.0f) { // only if ball is close enough (cpu optimization)

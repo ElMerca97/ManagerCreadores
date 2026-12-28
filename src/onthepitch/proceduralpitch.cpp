@@ -15,6 +15,7 @@
 #include "managers/resourcemanagerpool.hpp"
 
 #include "../main.hpp" // for getconfig
+#include "../realismo.hpp"
 
 float *perlinTex;
 int perlinTexW;
@@ -166,8 +167,9 @@ Uint32 GetPitchNormalColor(SDL_Surface *pitchSurf, float xCoord, float yCoord, f
 
     float xRepeat = 11.0f * repeatMultiplier;
     float yRepeat = 11.0f * repeatMultiplier;
-    float xStrength = 0.12;
-    float yStrength = 0.1; // i *think* the mowing of the 'lateral' lines may undo the strength of these medial lines. so make this less apparent
+    const bool painted = !Realismo::On(Realismo::e_Rayas); // si no, las franjas las hace la luz (lighting.frag)
+    float xStrength = painted ? 0.12f : 0.0f;
+    float yStrength = painted ? 0.1f : 0.0f; // i *think* the mowing of the 'lateral' lines may undo the strength of these medial lines. so make this less apparent
 
     int transitionSharpness = 5;
     if (repeatMultiplier > 0.75f) transitionSharpness = 7; // wider mow lines == more sharpening to correct for upscale
@@ -362,6 +364,7 @@ void CreateChunk(int i, int resX, int resY, int resSpecularX, int resSpecularY, 
   pitchDiffuseTex->GetResource()->DeleteTexture();
   pitchDiffuseTex->GetResource()->CreateTexture(e_InternalPixelFormat_SRGB8, e_PixelFormat_RGB, resX, resY, false, true, true, true);
   pitchDiffuseTex->GetResource()->UpdateTexture(pitchDiffuseSurf, false, true);
+  Realismo::cancha.tex[i - 1] = pitchDiffuseTex->GetResource()->GetID();
   pitchDiffuseTex->resourceMutex.unlock();
   SDL_FreeSurface(pitchDiffuseSurf);
 
@@ -453,6 +456,9 @@ void GeneratePitch(int resX, int resY, int resSpecularX, int resSpecularY, int r
 
   boost::thread pitchThread[4];
   float grassNormalRepeatMultiplier = (random(0, 1) > 0.5f) ? 1.0f : 0.5f;
+  Realismo::Cancha &cancha = Realismo::cancha;
+  cancha.halfW = pitchHalfW; cancha.halfH = pitchHalfH; cancha.fullHalfW = pitchFullHalfW; cancha.fullHalfH = pitchFullHalfH;
+  cancha.corte = 11.0f * grassNormalRepeatMultiplier;
   for (int i = 0; i < 4; i++) {
     pitchThread[i] = boost::thread(&CreateChunk, i + 1, resX, resY, resSpecularX, resSpecularY, resNormalX, resNormalY, grassNormalRepeatMultiplier);
   }

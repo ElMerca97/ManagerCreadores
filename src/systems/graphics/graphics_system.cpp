@@ -12,6 +12,15 @@
 #include "managers/resourcemanagerpool.hpp"
 
 #include "rendering/r3d_messages.hpp"
+#include "realismo.hpp"
+
+#include <cstdlib>
+
+namespace Realismo {
+  int mask = e_Todo;
+  Cancha cancha = { { 0, 0, 0, 0 }, 0, 0, 0, 0, 0 };
+  Contactos contactos = { 0 };
+}
 
 namespace blunted {
 
@@ -41,6 +50,8 @@ namespace blunted {
 
   void LoadGraphicsQuality(const Properties &config) {
     graphicsQuality = std::min(std::max(config.GetInt("graphics_quality", e_Quality_Medium), 0), (int)e_Quality_Custom);
+    const char *realismo = getenv("CREADORES_REALISMO"); // pruebas: gana sobre el config
+    Realismo::mask = realismo ? atoi(realismo) : config.GetInt("realismo", Realismo::e_Todo);
     const GraphicsPreset &base = presets[e_Quality_Medium];
     customPreset.renderScale = std::min(std::max((float)config.GetReal("gfx_render_scale", base.renderScale), 0.25f), 2.0f);
     customPreset.shadowMapSize = std::min(std::max(config.GetInt("gfx_shadow_size", base.shadowMapSize), 0), 8192);

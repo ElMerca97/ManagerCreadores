@@ -5,6 +5,7 @@
 #include "replaymenu.hpp"
 
 #include "main.hpp"
+#include "realismo.hpp"
 #include "framework/scheduler.hpp"
 
 #include "../../hid/keyboard.hpp"
@@ -71,9 +72,27 @@ void ReplayPage::Autorun(int replayHistoryOffset_ms, bool stayInReplay) {
   actualTime_ms = clamp(tmp, minTime_ms, maxTime_ms);
   this->stayInReplay = stayInReplay;
   endHold_ms = 0;
+  if (Realismo::On(Realismo::e_CamaraTV) && (signed long)match->GetGoalTime_ms() - 2200 > (signed long)minTime_ms) { // como en la tele: dos tomas del gol, la segunda en cámara lenta
+    tomaTV = 0;
+    tiempoTV_ms = (double)match->GetGoalTime_ms() - 2200;
+  }
 }
 
 void ReplayPage::Process() {
+  if (tomaTV >= 0 && autoRun) {
+    const double gol = std::min(match->GetGoalTime_ms(), maxTime_ms - 1000);
+    tiempoTV_ms += tomaTV == 0 ? 5.0 : 2.7; // por cada 10 ms
+    if (tomaTV == 0 && tiempoTV_ms > gol + 500) { tomaTV = 1; tiempoTV_ms = gol - 1000; }
+    if (tomaTV == 1 && tiempoTV_ms > gol + 900) { GoBack(); return; }
+    actualTime_ms = (signed long)tiempoTV_ms;
+    match->replayState.Lock();
+    match->replayState->viewTime_ms = actualTime_ms;
+    match->replayState->cam = 10 + tomaTV;
+    match->replayState->modifierValue = 0.0f;
+    match->replayState->dirty = true;
+    match->replayState.Unlock();
+    return;
+  }
   if (autoRun) {
     Vector3 direction;
     direction.coords[0] = 0.5f;
@@ -139,6 +158,9 @@ void ReplayPage::ProcessJoystickEvent(JoystickEvent *event) {
 
 void ReplayPage::ProcessInput(const Vector3 &direction, bool button1, bool button2) {
   if (button1 || button2) endHold_ms = -1; // el jugador cambió de cámara o la frenó: la cierra él con Esc
+
+  if (button1 || button2) tomaTV = -1;
+  if (tomaTV >= 0) return; // la manda Process()
 
   // autorun
   if (button2 && autoRun == false) {

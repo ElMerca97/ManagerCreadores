@@ -27,6 +27,7 @@ uniform vec3 blobs[40]; // z: altura de la persona (> 0) o -altura de la pelota 
 uniform int shadow_samples; // 9 = suave, 1 = calidad baja
 
 uniform vec3 cameraPosition;
+uniform vec3 pitch_mow; // medio largo y medio ancho de la cancha, metros por par de franjas (0 = sin franjas)
 uniform vec3 lightPosition;
 uniform vec3 lightColor;
 uniform float lightRadius;
@@ -40,6 +41,8 @@ vec3 GetWorldPosition(vec2 texCoord, float depth) {
   worldPosition.xyz /= worldPosition.w;
   return worldPosition.xyz;
 }
+
+float mow(float c) { return smoothstep(-0.25, 0.25, sin(c * 6.2831853)) * 2.0 - 1.0; }
 
 void main(void) {
 
@@ -105,6 +108,19 @@ void main(void) {
   float spec = base.w;
   vec3 specularColor = lightColor;// * 0.2f + base.rgb * 0.8f;
   vec3 specular = pow(max(0.0f, dot(refl, lightDir)), shininess * 128.0f) * spec * falloff * specularColor;
+
+  // Franjas del corte: la máquina deja la hoja acostada, una franja para cada lado. Con la hoja apuntando a la cámara se ven
+  // las puntas y la sombra entre ellas (oscura); acostada para el otro lado se ve el costado, que brilla (Kajiya-Kay).
+  // No hay nada pintado: girando la cámara 180 grados las claras pasan a ser las oscuras.
+  if (pitch_mow.z > 0.0 && worldPosition.z < 0.09 && abs(worldPosition.x) < pitch_mow.x && abs(worldPosition.y) < pitch_mow.y) {
+    vec2 lean = vec2(mow(worldPosition.y / pitch_mow.z) * 0.3, mow(worldPosition.x / pitch_mow.z));
+    vec3 V = -normalize(eyeToFrag);
+    float along = dot(lean, V.xy); // V.xy ya es corto mirando de arriba: ahí las franjas casi no se ven
+    lighted *= 1.0 - along * 0.30;
+    vec3 T = normalize(vec3(lean * 0.8, 1.0));
+    float TdotH = dot(T, normalize(lightDir + V));
+    specular += pow(max(0.0, 1.0 - TdotH * TdotH), 10.0) * 0.05 * falloff * lightColor;
+  }
 
   float shaded = 1.0;
   if (has_shadow) {

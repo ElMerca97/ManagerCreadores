@@ -587,10 +587,32 @@ void Humanoid::Process() {
         radian yRot = 0;
         radian zRot = 0;
         Vector3 touchVec = GetShotVector(match, CastPlayer(), nextStartPos, nextStartAngle, nextBodyAngle, CalculateOutgoingMovement(currentAnim->positions), currentAnim, currentAnim->frameNum, spatialState, decayingPositionOffset, xRot, yRot, zRot, currentAnim->originatingCommand.touchInfo.autoDirectionBias);
+        Vector3 tiroLibre(0);
         if (Aim::For(CastPlayer())) { // penal / tiro libre con aro: al aro, con el efecto elegido
           xRot = yRot = 0;
           touchVec = Aim::ShotVector(CastPlayer(), match->GetBall()->Predict(0), zRot, &xRot, &yRot); // y el golpe arriba / abajo
           bumpyRideBias = 0;
+        } else {
+          const int pie = Pies::PieDelToque(currentAnim->anim);
+          Vector3 arco(-team->GetSide() * pitchHalfW, 0, 0), salida = match->GetBall()->Predict(0);
+          const float lejos = (arco - salida).Get2D().GetLength();
+          if (Realismo::On(Realismo::e_Magnus) && team->GetController()->GetPieceTaker() == player && match->IsInSetPiece() && team->GetController()->GetSetPieceType() == e_SetPiece_FreeKick && lejos > 13.0f && lejos < 28.0f) {
+            // tiro libre de la CPU: rodea la barrera por afuera y se cierra al palo de ese lado
+            const float lado = salida.coords[1] > 0 ? 1.0f : -1.0f;
+            Vector3 aim(arco.coords[0], lado * goalHalfWidth * random(0.55f, 0.8f), goalHeight * random(0.45f, 0.8f));
+            touchVec = Aim::CurledShot(salida, aim, 0.25f + 0.2f * clamp((lejos - 13.0f) / 15.0f, 0.0f, 1.0f), Aim::InwardCurve(salida, aim) * 1.0f, xRot, yRot, zRot);
+            bumpyRideBias = 0;
+            tiroLibre = aim;
+            Log(e_Notice, "Humanoid", "tiro libre", "con comba por afuera de la barrera, " + real_to_str(touchVec.GetLength()) + " m/s");
+          } else if (Realismo::On(Realismo::e_Impulso) && pie >= 0 && currentAnim->originatingCommand.touchInfo.shotType != 4) {
+            // la fuerza sale del choque con el botín, y el giro de por dónde le pega
+            Vector3 botin = Pies::VelocidadBotin(currentAnim->anim, currentAnim->touchFrame, pie).GetRotated2D(startAngle + currentAnim->rotationSmuggleOffset);
+            Vector3 rot, antes = touchVec;
+            touchVec = Pies::Impulso(touchVec, botin, currentBallVec, rot);
+            xRot = rot.coords[0]; yRot = rot.coords[1];
+            zRot = zRot * 0.6f + rot.coords[2] * 0.4f;
+            Log(e_Notice, "Humanoid", "impulso", "botin " + real_to_str(botin.GetLength()) + " m/s, pedido " + real_to_str(antes.GetLength()) + ", sale " + real_to_str(touchVec.GetLength()) + " m/s, giro " + real_to_str(Vector3(xRot, yRot, zRot).GetLength()) + " rad/s");
+          }
         }
 
         touchVec = touchVec * (1.0f - bumpyRideBias) + currentBallVec * bumpyRideBias;
@@ -598,6 +620,14 @@ void Humanoid::Process() {
 
         match->GetBall()->Touch(touchVec);
         match->GetBall()->SetRotation(xRot, yRot, zRot, 0.7f * (1.0f - bumpyRideBias));
+        if (tiroLibre.coords[0] != 0.0f) { // ¿la física la lleva adonde calculó la puntería? (la misma cuenta que el aro)
+          for (int t = 10; t < 3000; t += 10) {
+            Vector3 p = match->GetBall()->Predict(t);
+            if (fabs(p.coords[0]) < pitchHalfW) continue;
+            Log(e_Notice, "Humanoid", "tiro libre", "apunta a y " + real_to_str(tiroLibre.coords[1]) + " z " + real_to_str(tiroLibre.coords[2]) + ", cruza en y " + real_to_str(p.coords[1]) + " z " + real_to_str(p.coords[2]));
+            break;
+          }
+        }
         match->GetBall()->TriggerBallTouchSound(pow(NormalizedClamp(touchVec.GetLength(), 4.0f, 40.0f), 0.7f), Ball::e_Golpe_Tiro);
 
         team->SetLastTouchPlayer(CastPlayer(), GetTouchTypeForBodyPart(currentAnim->anim->GetVariable("touch_bodypart")));
@@ -794,6 +824,8 @@ void Humanoid::Process() {
   // next frame
 
   animApplyBuffer.frameNum = currentAnim->frameNum;
+  animApplyBuffer.touchFrame = currentAnim->touchFrame;
+  animApplyBuffer.touchFoot = currentAnim->touchFrame >= 0 && match->GetBallRetainer() != player ? Pies::PieDelToque(currentAnim->anim) : -1;
 
   if (currentAnim->positions.size() > (unsigned int)currentAnim->frameNum) {
     //printf("size: %i\n", currentAnim->positions.size());
@@ -1700,6 +1732,7 @@ bool Humanoid::SelectAnim(const PlayerCommand &command, e_InterruptAnim localInt
       command.desiredFunctionType == e_FunctionType_Special) {
 
     selectedAnimID = *dataSet.begin();
+    if (command.desiredFunctionType == e_FunctionType_Movement && Realismo::On(Realismo::e_Poses)) selectedAnimID = MatchMotion(dataSet, command);
     Animation *nextAnim = anims->GetAnim(selectedAnimID);
     Vector3 desiredMovement = command.desiredDirection * command.desiredVelocityFloat;
     if (command.desiredDirection.coords[2] != 0.0f) {
@@ -2028,6 +2061,38 @@ float Humanoid::GetBodyBallDistanceAdvantage(const Animation *anim, e_FunctionTy
   return result;
 }
 
+// Coincidencia de movimiento: entre las animaciones que sirven igual para esta orden (mismo giro y misma franja de velocidad),
+// la que arranca con los pies más cerca de donde están ahora, moviéndose parecido, y grabada a la velocidad real del jugador.
+int Humanoid::MatchMotion(const DataSet &dataSet, const PlayerCommand &command) const {
+  const int first = *dataSet.begin();
+  const std::vector<Pies::Pose> &actual = Pies::Poses(currentAnim->anim);
+  const Pies::Pose &ahora = actual[clamp(currentAnim->frameNum, 0, (int)actual.size() - 1)];
+  const radian giro = startAngle + currentAnim->rotationSmuggleOffset - spatialState.angle; // de los ejes de la animación actual a los de la próxima
+  int best = first;
+  float bestCost = 1000000.0f, firstCost = 0.0f;
+  int candidatas = 0;
+  for (DataSet::const_iterator iter = dataSet.begin(); iter != dataSet.end(); iter++) {
+    const int id = *iter;
+    if (id != first && (CompareIncomingVelocitySimilarity(first, id) || CompareIncomingBodyDirectionSimilarity(first, id) || CompareNumericVariable(first, id))) continue; // peor para el juego
+    Animation *anim = anims->GetAnim(id);
+    const Pies::Pose &pose = Pies::Poses(anim)[0];
+    float cost = 0.10f * std::fabs(anim->GetIncomingVelocity() - spatialState.floatVelocity) + 0.08f * std::fabs(anim->GetOutgoingVelocity() - command.desiredVelocityFloat);
+    for (int i = 0; i < 2; i++) {
+      cost += (pose.pie[i] - ahora.pie[i].GetRotated2D(giro)).GetLength();
+      cost += (pose.vel[i] - ahora.vel[i].GetRotated2D(giro)).GetLength() * 0.05f;
+    }
+    if (id == first) firstCost = cost;
+    if (cost < bestCost) { bestCost = cost; best = id; }
+    candidatas++;
+  }
+  static int total = 0, cambios = 0, opciones = 0;
+  static float antes = 0, despues = 0;
+  total++; opciones += candidatas; antes += firstCost; despues += bestCost;
+  if (best != first) cambios++;
+  if (total % 2000 == 0) Log(e_Notice, "Humanoid", "poses", "elecciones " + int_to_str(total) + ", cambiadas " + int_to_str(cambios * 100 / total) + " %, candidatas por eleccion " + real_to_str(opciones / (float)total) + ", costo " + real_to_str(antes / total) + " -> " + real_to_str(despues / total));
+  return best;
+}
+
 signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool useDesiredMovement, const Vector3 &desiredDirection, float desiredVelocityFloat, bool useDesiredBodyDirection, const Vector3 &desiredBodyDirectionRel, std::vector<Vector3> &positions_ret, int &animTouchFrame_ret, float &radiusOffset_ret, Vector3 &touchPos_ret, Vector3 &fullActionSmuggle_ret, Vector3 &actionSmuggle_ret, radian &rotationSmuggle_ret, float hasteFactor, e_InterruptAnim localInterruptAnim, bool preferPassAndShot) const {
 
   // never allow touchanims when someone else is holding the ball in his/her hands
@@ -2052,6 +2117,12 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
   Vector3 adaptedOutgoingMovement;
 
   Vector3 dud;
+
+  // arquero predictivo: si ninguna estirada llega, la que más se acerca al lugar por donde pasa la pelota
+  const bool estirada = functionType == e_FunctionType_Deflect && Realismo::On(Realismo::e_Arquero) && match->GetBallRetainer() == 0;
+  float mejorFalta = 1.7f;
+  int estiradaID = -1, estiradaCuadro = 0;
+  Vector3 estiradaCorre;
 
   bool found = false;
   while (iter != sortedDataSet.end() && found == false) {
@@ -2162,6 +2233,12 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
       Vector3 actionSmuggleVec2D = actionSmuggleVec3D.Get2D();
 
 
+      if (estirada && fabs(ballPos.coords[2] - animBallPos.coords[2]) < 0.8f && ballMovement.GetLength() > 9.0f) {
+        const float falta = actionSmuggleVec3D.GetLength() + (animTouchFrame < 12 ? 0.3f : 0.0f);
+        if (falta < mejorFalta) { mejorFalta = falta; estiradaID = (signed int)*iter; estiradaCuadro = animTouchFrame; estiradaCorre = actionSmuggleVec2D; }
+      }
+
+
       // ball height
 
       float ballDistanceZ = fabs(actionSmuggleVec3D.coords[2]);
@@ -2268,6 +2345,20 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
       touchNum++;
     }
     iter++;
+  }
+
+  if (!found && estiradaID != -1) { // sólo como último recurso, con la pelota encima de la línea en ese cuadro: antes todavía puede aparecer una estirada que llegue
+    Vector3 cruce = currentMentalImage->GetBallPrediction(estiradaCuadro * 10);
+    const float side = CastPlayer()->GetTeam()->GetSide();
+    if (cruce.coords[0] * side > pitchHalfW - 0.8f && cruce.coords[0] * side < pitchHalfW + 0.5f && fabs(cruce.coords[1]) < goalHalfWidth + 0.5f && cruce.coords[2] < goalHeight + 0.3f) {
+      Animation *anim = anims->GetAnim(estiradaID);
+      CalculatePhysicsVector(anim, useDesiredMovement, desiredMovement, useDesiredBodyDirection, desiredBodyDirectionRel, positions_ret, rotationSmuggle_ret_tmp);
+      found = true;
+      bestAnimID = estiradaID;
+      bestActionSmuggleVec2D = estiradaCorre.GetNormalized(0) * std::min((float)estiradaCorre.GetLength(), 0.5f); // lo que puede dar un envión más
+      animTouchFrame_ret = estiradaCuadro;
+      radiusOffset_ret = 1000.0f;
+    }
   }
 
   if (found) {
