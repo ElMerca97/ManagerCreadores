@@ -91,7 +91,8 @@ class MatchTacticsPage : public Gui2Page {
 };
 
 // Cambios como en Final: se elige quién sale (en la cancha) y después quién entra (del banco).
-bool MatchSubstitute(int teamID, Player *out, Player *in); // con los candados del partido; false si no quedan cambios
+void MatchCoachTick(Match *match); // cambios del DT de la computadora
+bool MatchSubstitute(int teamID, Player *out, Player *in, bool coach = false); // con los candados del partido; false si no quedan cambios
 
 // nota de cada jugador en el partido (la del panel del banco): Tick en cada fotograma; Rating de 3 a 10, goals los goles que hizo
 void MatchRatingsTick(Match *match);

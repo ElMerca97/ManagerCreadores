@@ -28,7 +28,7 @@ const float walkSprintSwitch = 6.0f;
 // PES6 digital control mode, quantizes some input to x degree angles
 const bool quantizeDirection = true;
 
-const float analogStickDeadzone = 0.75f;
+const float analogStickDeadzone = 0.25f; // con 0.75 el stick recién respondía casi a fondo
 
 const float _default_CameraZoom = 0.5f;
 const float _default_CameraHeight = 0.3f;
@@ -163,6 +163,7 @@ struct TouchInfo {
   Vector3         inputDirection;
   float           inputPower;
 
+  float           aimY = 0; // tiro de la computadora: a qué lugar del arco apunta (y)
   int             shotType; // 0 IA; persona (HumanController): 1 normal, 2 colocado, 3 potente (Q+E+D), 4 picada, 6 rabona
 
   float           autoDirectionBias;

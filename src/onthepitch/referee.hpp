@@ -64,6 +64,10 @@ class Referee {
     Player *GetCurrentFoulPlayer() { return foul.foulPlayer; }
     int GetCurrentFoulType() { return foul.foulType; }
 
+    // penal recién pateado: el arquero elige un palo antes de ver la pelota, como en la realidad; si no acierta, sale para el otro lado
+    bool PenaltyWrongSide(unsigned long now, unsigned long time_ms) { return penaltyTaken_ms > 0 && !penaltyGuessed && now - penaltyTaken_ms < time_ms; }
+    bool PenaltyJustTaken(unsigned long now) const { return penaltyTaken_ms > 0 && now - penaltyTaken_ms < 1500; }
+
   protected:
     Match *match;
 
@@ -76,6 +80,9 @@ class Referee {
     std::map<Player*, Vector3> offsidePlayers; // player, position at time of touch
 
     Foul foul;
+    std::map<Player*, unsigned long> judgedTackles; // cuándo se juzgó el último quite de cada uno
+    unsigned long penaltyTaken_ms = 0;
+    bool penaltyGuessed = false;
 
     boost::intrusive_ptr<Sound> whistle[4]; // 0: short, 1: long, 2: half time, 3: full time
 

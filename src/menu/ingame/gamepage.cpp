@@ -104,6 +104,7 @@ void GamePage::Process() {
     }
   }
 
+  if (match && !Cinematic::Enabled() && !Cinematic::Touring()) MatchCoachTick(match);
   if (match && !bench && Legend::MatchPending()) MatchRatingsTick(match); // sin panel del banco: la nota de la leyenda se cuenta igual
 
   Gui2Page::Process();

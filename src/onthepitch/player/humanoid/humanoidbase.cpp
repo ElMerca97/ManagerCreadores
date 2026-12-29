@@ -2251,7 +2251,8 @@ Vector3 HumanoidBase::CalculatePhysicsVector(Animation *anim, bool useDesiredMov
   }
 
 
-  float maximumOutgoingVelocity = sprintVelocity;
+  const float topVelocity = std::max(sprintVelocity, player->GetMaxVelocity()); // el tope es el de cada jugador: con sprintVelocity fijo los rápidos quedaban todos iguales
+  float maximumOutgoingVelocity = topVelocity;
   // brake on cornering
   if (mod_CorneringBraking) {
 
@@ -2265,7 +2266,7 @@ Vector3 HumanoidBase::CalculatePhysicsVector(Animation *anim, bool useDesiredMov
                                           idleVelocity, sprintVelocity - 0.5f),
                           0.8f);  // 0.5f);
     float maxVelo =
-        sprintVelocity *
+        topVelocity *
         ((1.0f - brakeBias) +
          ((1.0f -
            std::pow(fabs(animOutgoingMovement.GetNormalized(0).GetAngle2D(
@@ -2328,11 +2329,12 @@ Vector3 HumanoidBase::CalculatePhysicsVector(Animation *anim, bool useDesiredMov
     if (maxFaster > 0) maxFaster *= std::max(0.0f, adaptedAnimMovement.GetNormalizedMax(1.0f).GetDotProduct(adaptedDesiredMovement.GetNormalized(0))); // only go faster if it's in the right direction
     if (animType.compare("sliding") == 0) maxFaster = 100;
     float desiredVelocity = adaptedDesiredMovement.GetLength();
+    if (maxVelocity > sprintVelocity) desiredVelocity = StretchSprintTo(desiredVelocity, sprintVelocity, maxVelocity); // a fondo es a fondo para él: se pide sprintVelocity y los rápidos dan más
     adaptedAnimVelo = clamp(desiredVelocity, adaptedAnimVelo - maxSlower, adaptedAnimVelo + maxFaster);
     adaptedAnimMovement = adaptedAnimMovement.GetNormalized(0) * adaptedAnimVelo;
 
     if (mod_CorneringBraking) {
-      float frameBiasedMaximumOutgoingVelocity = sprintVelocity * (1.0f - frameBias) + maximumOutgoingVelocity * frameBias;
+      float frameBiasedMaximumOutgoingVelocity = topVelocity * (1.0f - frameBias) + maximumOutgoingVelocity * frameBias;
       if (adaptedAnimVelo > frameBiasedMaximumOutgoingVelocity) {
         adaptedAnimVelo = frameBiasedMaximumOutgoingVelocity;
         adaptedAnimMovement = adaptedAnimMovement.GetNormalized(0) * adaptedAnimVelo;
@@ -2514,7 +2516,10 @@ Vector3 HumanoidBase::CalculatePhysicsVector(Animation *anim, bool useDesiredMov
         }
 
         float accelerationAddition = forwardVector.GetLength();
-        float maxAccelerationMPS = accelPower * (1.0f - veloAirResistanceFactor) * (stat_acceleration * 0.3f + 0.7f);
+        // el explosivo (bajo, más arranque que velocidad) gana en los primeros metros; el de zancada larga, ya lanzado
+        const float explosive = clamp((stat_acceleration - stat_velocity) * 2.0f + (1.80f - player->GetPlayerData()->GetHeight()) * 3.0f, -1.0f, 1.0f);
+        float maxAccelerationMPS = accelPower * (1.0f - veloAirResistanceFactor) * (stat_acceleration * 0.6f + 0.49f) *
+                                   (1.0f + explosive * 0.15f * (1.0f - 2.0f * NormalizedClamp(temporalMovement.GetLength(), falloffStartVelo, sprintVelocity)));
         float maxAccelerationAddition = maxAccelerationMPS * (timeStep_ms / 1000.0f);
         if (accelerationAddition > maxAccelerationAddition) {
           float remainingFactor = maxAccelerationAddition / accelerationAddition;

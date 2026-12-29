@@ -570,6 +570,9 @@ void Humanoid::Process() {
         Vector3 inputDirection = currentAnim->originatingCommand.touchInfo.inputDirection;
         if (CastPlayer()->GetExternalController()) inputDirection = CastPlayer()->GetExternalController()->GetDirection();
         Vector3 ballDirectionAltered = AI_GetShotDirection(CastPlayer(), inputDirection, currentAnim->originatingCommand.touchInfo.autoDirectionBias, currentAnim->originatingCommand.touchInfo.shotType == 3 ? potentSideScale : 0.9f);
+        // la computadora no tiene flechas: sin esto la cuenta de arriba le daba el medio del arco, donde está el arquero
+        if (!CastPlayer()->GetExternalController() && currentAnim->originatingCommand.touchInfo.autoDirectionBias > 0.0f)
+          ballDirectionAltered = (Vector3(-team->GetSide() * pitchHalfW, currentAnim->originatingCommand.touchInfo.aimY, 0) - match->GetBall()->Predict(0)).Get2D().GetNormalized(ballDirection);
 
         float maxDeviationAngle = 0.1f * pi;
         radian angleDiff = ballDirectionAltered.Get2D().GetAngle2D(ballDirection.Get2D());
@@ -596,7 +599,14 @@ void Humanoid::Process() {
           const int pie = Pies::PieDelToque(currentAnim->anim);
           Vector3 arco(-team->GetSide() * pitchHalfW, 0, 0), salida = match->GetBall()->Predict(0);
           const float lejos = (arco - salida).Get2D().GetLength();
-          if (Realismo::On(Realismo::e_Magnus) && team->GetController()->GetPieceTaker() == player && match->IsInSetPiece() && team->GetController()->GetSetPieceType() == e_SetPiece_FreeKick && lejos > 13.0f && lejos < 28.0f) {
+          if (team->GetController()->GetPieceTaker() == player && match->IsInSetPiece() && team->GetController()->GetSetPieceType() == e_SetPiece_Penalty) {
+            // penal de la CPU: a un palo, con el error de su tiro (con el tiro común de jugada le pegaba afuera o al arquero)
+            const float error = 0.12f + (1.0f - CastPlayer()->GetStat("technical_shot")) * 0.25f;
+            const float lado = random(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f;
+            Vector3 aim(arco.coords[0], lado * goalHalfWidth * (random(0.5f, 0.85f) + random(-error, error)), std::max(0.15f, goalHeight * (random(0.1f, 0.7f) + random(-error, error))));
+            touchVec = Aim::CurledShot(salida, aim, random(0.35f, 0.7f), 0.0f, xRot, yRot, zRot);
+            bumpyRideBias = 0;
+          } else if (Realismo::On(Realismo::e_Magnus) && team->GetController()->GetPieceTaker() == player && match->IsInSetPiece() && team->GetController()->GetSetPieceType() == e_SetPiece_FreeKick && lejos > 13.0f && lejos < 28.0f) {
             // tiro libre de la CPU: rodea la barrera por afuera y se cierra al palo de ese lado
             const float lado = salida.coords[1] > 0 ? 1.0f : -1.0f;
             Vector3 aim(arco.coords[0], lado * goalHalfWidth * random(0.55f, 0.8f), goalHeight * random(0.45f, 0.8f));
@@ -620,6 +630,18 @@ void Humanoid::Process() {
 
         match->GetBall()->Touch(touchVec);
         match->GetBall()->SetRotation(xRot, yRot, zRot, 0.7f * (1.0f - bumpyRideBias));
+        if (Estadisticas::D().on) { // ¿a dónde va cada tiro?
+          const Vector3 salida = match->GetBall()->Predict(0);
+          std::string fin = "no llega";
+          for (int t = 10; t < 3000; t += 10) {
+            Vector3 p = match->GetBall()->Predict(t);
+            if (p.coords[0] * -team->GetSide() < pitchHalfW) continue;
+            const bool adentro = fabs(p.coords[1]) < goalHalfWidth && p.coords[2] < goalHeight;
+            fin = std::string(adentro ? "AL ARCO" : "afuera") + " y " + real_to_str(p.coords[1]) + " z " + real_to_str(p.coords[2]) + " en " + int_to_str(t) + " ms";
+            break;
+          }
+          Log(e_Notice, "Humanoid", "destino", "eq" + int_to_str(team->GetID()) + " a " + real_to_str((Vector3(-team->GetSide() * pitchHalfW, 0, 0) - salida).Get2D().GetLength()) + " m, apunta " + real_to_str(currentAnim->originatingCommand.touchInfo.aimY) + ", " + real_to_str(touchVec.GetLength()) + " m/s: " + fin);
+        }
         if (tiroLibre.coords[0] != 0.0f) { // ¿la física la lleva adonde calculó la puntería? (la misma cuenta que el aro)
           for (int t = 10; t < 3000; t += 10) {
             Vector3 p = match->GetBall()->Predict(t);
@@ -914,7 +936,8 @@ void Humanoid::CalculateGeomOffsets() {
 
       // aim a bit towards ball
 
-      if (adaptBodyToBallPosition && !CastPlayer()->HasPossession()) {
+      // (el que recién entró por un cambio todavía no procesó ningún paso y no tiene imagen mental)
+      if (adaptBodyToBallPosition && currentMentalImage && !CastPlayer()->HasPossession()) {
         Vector3 toBall = (currentMentalImage->GetBallPrediction(10).Get2D() - spatialState.position).GetNormalized(spatialState.directionVec);
 
         radian angle = toBall.GetAngle2D(spatialState.relBodyDirectionVecNonquantized.GetRotated2D(spatialState.angle));//FixAngle(toBall.GetAngle2D() - spatialState.bodyAngle);

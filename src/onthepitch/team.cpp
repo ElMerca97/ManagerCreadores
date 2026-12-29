@@ -363,6 +363,7 @@ void Team::SetLastTouchPlayer(Player *player, e_TouchType touchType) {
   player->SetLastTouchTime_ms(match->GetActualTime_ms());
   player->SetLastTouchType(lastTouchType);
   match->SetLastTouchTeamID(GetID(), touchType);
+  Estadisticas::X().ataque[GetID() & 1] = -GetSide();
   Estadisticas::Toque(GetID(), player, player->GetFormationEntry().role == e_PlayerRole_GK, player->GetPosition().coords[0], player->GetPosition().coords[1]);
 }
 
@@ -404,7 +405,7 @@ void Team::HumanGamersSelectAnyone() {
 }
 
 void Team::SelectPlayer(Player *player) {
-  //printf("trying to switch to %s\n", player->GetPlayerData()->GetLastName().c_str());
+  if (!player->IsActive()) return; // expulsado: ya no tiene quién lo maneje
   if (!IsHumanControlled(player->GetID()) && humanGamers.size() != 0) { // already selected
     humanGamers.at(*switchPriority.begin())->SetSelectedPlayerID(player->GetID());
     switchPriority.push_back(*switchPriority.begin());
@@ -412,6 +413,13 @@ void Team::SelectPlayer(Player *player) {
     if (Verbose()) printf("switched player to %s\n", player->GetPlayerData()->GetLastName().c_str());
   }
   designatedTeamPossessionPlayer = player;
+}
+
+void Team::PlayerSentOff(Player *player) {
+  if (designatedTeamPossessionPlayer != player) return;
+  // si queda como el de la pelota, el control de la persona pasa a alguien que ya no está y el juego se cierra
+  Player *mate = AI_GetClosestPlayer(this, player->GetPosition(), false, player);
+  if (mate) designatedTeamPossessionPlayer = mate;
 }
 
 void Team::DeselectPlayer(Player *player) {
@@ -500,7 +508,7 @@ void Team::Process() {
           } else if (!IsHumanControlled(GetBestPossessionPlayer()->GetID()) && match->GetBestPossessionTeamID() == GetID()) {
             targetPlayer = GetBestPossessionPlayer();
           } else {
-            targetPlayer = AI_GetBestSwitchTargetPlayer(match, this, humanGamers.at(i)->GetHIDevice()->GetDirection());
+            targetPlayer = AI_GetBestSwitchTargetPlayer(match, this, humanGamers.at(i)->GetHIDevice()->GetDirection(), selectedPlayer);
             if (targetPlayer)
               if (IsHumanControlled(targetPlayer->GetID())) targetPlayer = 0;
           }
@@ -508,6 +516,10 @@ void Team::Process() {
 
           if (targetPlayer) {
             targetPlayerID = targetPlayer->GetID();
+            if (Estadisticas::D().on) {
+              Vector3 rel = targetPlayer->GetPosition() - selectedPlayer->GetPosition(), dir = humanGamers.at(i)->GetHIDevice()->GetDirection();
+              Log(e_Notice, "Team", "cambio", "flechas " + int_to_str(int(dir.coords[0] * 10)) + "," + int_to_str(int(dir.coords[1] * 10)) + " va a " + int_to_str(int(rel.coords[0])) + "," + int_to_str(int(rel.coords[1])));
+            }
           }
           if (targetPlayerID != -1) humanGamers.at(i)->SetSelectedPlayerID(targetPlayerID);
         }

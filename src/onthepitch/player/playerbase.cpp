@@ -135,7 +135,8 @@ float PlayerBase::GetMaxVelocity() const {
 
 float PlayerBase::GetVelocityMultiplier() const {
   // see humanoid_utils' physics function
-  return 0.9f + GetStat("physical_velocity") * 0.1f;
+  // del más lento al más rápido hay cerca de un 20%, como en la realidad (29 a 36 km/h); con 0.9 + 0.1 * dato casi no se notaba
+  return clamp(0.97f + (GetStat("physical_velocity") - 0.7f) * 0.32f, 0.82f, 1.06f);
 }
 
 float PlayerBase::GetLastTouchBias(int decay_ms, unsigned long time_ms) {

@@ -253,6 +253,8 @@ void GamePlanPage::TacticsMenuOnChange(Gui2Slider *slider, int id) {
 #include "pagefactory.hpp"
 #include "utils/gui2/widgets/caption.hpp"
 #include "../onthepitch/player/player.hpp"
+#include "../onthepitch/AIsupport/AIfunctions.hpp"
+#include "../onthepitch/teamAIcontroller.hpp"
 #include "widgets/playercard.hpp"
 #include "uistyle.hpp"
 
@@ -442,9 +444,9 @@ void MatchTacticsPage::Pick(int row, int option) {
   for (unsigned int o = 0; o < buttons[row].size(); o++) buttons[row][o]->SetToggled((int)o == option);
 }
 
-bool MatchSubstitute(int teamID, Player *out, Player *in) {
+bool MatchSubstitute(int teamID, Player *out, Player *in, bool coach) {
   if (MatchBridge::SubstitutionsLeft(teamID) <= 0) return false;
-  if (Legend::MatchPending()) return false; // Ser Leyenda: los cambios los hace el DT (la CPU), no vos
+  if (Legend::MatchPending() && !coach) return false; // Ser Leyenda: los cambios los hace el DT (la CPU), no vos
   // el que entra crea su modelo 3D: que el hilo de gráficos no lo dibuje a medio hacer (mismo orden de candados que StartMatch)
   boost::shared_ptr<GameTask> game = GetGameTask();
   GetGraphicsSystem()->getPhaseMutex.lock();
@@ -463,6 +465,48 @@ bool MatchSubstitute(int teamID, Player *out, Player *in) {
     MatchHudQueueSub(teamID, team->GetShirtNumberText(out), full(out), team->GetShirtNumberText(in), full(in));
   }
   return true;
+}
+
+// el DT de la computadora: desde los 55 minutos, con la pelota parada, saca al más cansado por uno de su puesto
+void MatchCoachTick(Match *match) {
+  if (match->GetActualTime_ms() < 1000) subbedOff.clear(); // partido nuevo
+  const int minute = match->GetMatchTime_ms() / 60000;
+  if (minute < 55 || match->GetMatchPhase() == e_MatchPhase_Penalties || match->GetPause() || match->IsGoalScored() || !match->IsInSetPiece()) return;
+  static unsigned long last = 0;
+  const unsigned long now = match->GetActualTime_ms();
+  if (now >= last && now - last < 1000) return;
+  last = now;
+  const int bench = BenchPanel::BenchTeam();
+  for (int t = 0; t < 2; t++) {
+    Team *team = match->GetTeam(t);
+    // los de la persona los hace ella; en Ser Leyenda los dos equipos tienen DT
+    if (!Legend::MatchPending() && (team->GetHumanGamerCount() > 0 || t == bench)) continue;
+    const int left = MatchBridge::SubstitutionsLeft(t);
+    if (left <= 0 || minute < 85 - left * 9 + t * 2) continue; // de a uno, repartidos: con 3, a los 58, 67 y 76
+    Player *out = 0, *in = 0;
+    float energy = 0.88f;
+    for (Player *p : team->GetAllPlayers()) {
+      if (!p->IsActive() || p->GetFormationEntry().role == e_PlayerRole_GK || p->GetID() == team->GetLockedPlayer() || team->IsHumanControlled(p->GetID()) ||
+          p == team->GetController()->GetPieceTaker() || p->GetCards() > 1) continue;
+      const float e = p->GetFatigueFactorInv() - (p->GetCards() == 1 ? 0.05f : 0.0f); // el amonestado, un poco antes
+      if (e < energy) { energy = e; out = p; }
+    }
+    if (!out) continue;
+    const e_PlayerRole role = out->GetFormationEntry().role;
+    float best = -1000;
+    for (Player *p : team->GetAllPlayers()) {
+      if (p->IsActive() || p->GetCards() > 1 || subbedOff.count(p)) continue;
+      const std::vector<e_PlayerRole> &roles = p->GetPlayerData()->GetRoles();
+      if (std::find(roles.begin(), roles.end(), e_PlayerRole_GK) != roles.end()) continue;
+      float fit = 1.0f;
+      for (e_PlayerRole r : roles) fit = std::min(fit, r == role ? 0.0f : (float)fabs(AI_GetMindSet(r) - AI_GetMindSet(role)) + 0.1f);
+      const float value = p->GetAverageStat() - fit * 0.5f;
+      if (value > best) { best = value; in = p; }
+    }
+    if (!in) continue;
+    const std::string line = team->GetTeamData()->GetName() + " min " + int_to_str(minute) + ": sale " + out->GetPlayerData()->GetLastName() + " (energía " + int_to_str(int(out->GetFatigueFactorInv() * 100)) + "%), entra " + in->GetPlayerData()->GetLastName();
+    if (MatchSubstitute(t, out, in, true)) { Log(e_Notice, "gameplan", "cambio", line); return; }
+  }
 }
 
 // dos de la cancha cambian de puesto (no gasta cambios): mismos candados que el cambio, la camiseta del arquero se rehace

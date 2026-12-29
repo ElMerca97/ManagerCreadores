@@ -216,13 +216,13 @@ void TeamAIController::Process() {
 
           // more likely to run when there's less defenders in front
           std::vector<Player*> opponents;
-          Vector3 spot = runner->GetPosition() * Vector3(1.0f, 0.8f, 0.0f) + Vector3(team->GetSide() * 10.0f, 0, 0);
+          Vector3 spot = runner->GetPosition() * Vector3(1.0f, 0.8f, 0.0f) + Vector3(-team->GetSide() * 10.0f * AIPitchScale(), 0, 0); // adelante del que corre (con el signo al revés miraba los de atrás)
           AI_GetClosestPlayers(team->GetMatch()->GetTeam(abs(team->GetID() - 1)), spot, false, opponents, 4);
           float oppDensityRating = 1.0f;
           for (unsigned int i = 0; i < opponents.size(); i++) {
             float oppDistance = (opponents.at(i)->GetPosition() - spot).GetLength();
             float oppDistanceRatingInv = std::pow(
-                curve(1.0f - NormalizedClamp(oppDistance, 0, 15), 1.0f), 0.5f);
+                curve(1.0f - NormalizedClamp(oppDistance, 0, 15 * AIPitchScale()), 1.0f), 0.5f);
             oppDensityRating -= oppDistanceRatingInv * 0.3f; // subtractive!
           }
 

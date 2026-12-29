@@ -9,6 +9,7 @@
 
 #include "../../AIsupport/AIfunctions.hpp"
 #include "../../aim.hpp"
+#include "../../estadisticas.hpp"
 #include "managers/usereventmanager.hpp"
 #include "hid/gamepad.hpp"
 
@@ -333,7 +334,23 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     bool keepCurrentBodyDirection = false;
     // sidestep dribble disabled for now, too quirky: if (hid->GetButton(e_ButtonFunction_Dribble)) keepCurrentBodyDirection = true;
     size_t ballControlIndex = commandQueue.size();
+    // cubrir la pelota (L2/LT del FC): regate con un rival encima, sin apuntarle, pone el cuerpo en el medio
+    Vector3 away;
+    const bool shield = actionMode != 2 && _Shielding(away);
+    if (shield) idleTurnToOpponentGoal = false;
     _BallControlCommand(commandQueue, idleTurnToOpponentGoal, knockOn, true, keepCurrentBodyDirection);
+    if (shield && commandQueue.size() > ballControlIndex) {
+      PlayerCommand &cover = commandQueue.at(ballControlIndex);
+      const Vector3 stick = hid->GetDirection();
+      const bool still = stick.GetLength() < 0.3f;
+      cover.desiredDirection = still ? away : (stick + away * 0.7f).GetNormalized(away);
+      // primero gira caminando hacia afuera; ya de espaldas al rival, se planta
+      const bool turned = CastPlayer()->GetDirectionVec().GetDotProduct(away) > 0.6f;
+      cover.desiredVelocityFloat = still && turned ? idleVelocity : dribbleVelocity;
+      cover.useDesiredLookAt = true;
+      cover.desiredLookAt = CastPlayer()->GetPosition() + cover.desiredDirection * 10.0f;
+      if (Estadisticas::D().on && match->GetActualTime_ms() % 200 == 0) Log(e_Notice, "HumanController", "cubre", "espalda al rival " + real_to_str(CastPlayer()->GetDirectionVec().GetDotProduct(away)));
+    }
     if (match->GetActualTime_ms() < fakeUntil_ms && commandQueue.size() > ballControlIndex) {
       // amague: la anim de skills.js con specialvar1 51 (si no encaja con la carrera, queda el control normal que sigue)
       PlayerCommand fake = commandQueue.at(ballControlIndex);
@@ -383,7 +400,11 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     forceMagnet = true;
     extraHaste = true;
   }
+  Vector3 coverAway;
+  const bool covering = actionMode != 2 && match->IsInPlay() && !match->IsInSetPiece() && _Shielding(coverAway);
   _MovementCommand(commandQueue, forceMagnet, extraHaste);
+  if (covering && CastPlayer()->GetDirectionVec().GetDotProduct(coverAway) > 0.4f) CastPlayer()->Shield(match->GetActualTime_ms());
+  if (covering && commandQueue.size() > 0) commandQueue.back().desiredLookAt = CastPlayer()->GetPosition() + coverAway * 10.0f; // entre toque y toque, también de espaldas
 
   if (commandQueue.size() > 0) {
     PlayerCommand &command = commandQueue.at(commandQueue.size() - 1);
@@ -398,8 +419,19 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     command.desiredLookAt = _mentalImage->GetBallPrediction(500).Get2D();
 */
 
+    // defender de frente (jockey): regate sin la pelota, mirando siempre la jugada; con correr, más rápido
+    Player *carrier = match->GetDesignatedPossessionPlayer();
+    if (hid->GetButton(e_ButtonFunction_Dribble) && actionMode != 2 && !forceMagnet && match->IsInPlay() && !match->IsInSetPiece() &&
+        carrier && carrier->GetTeam() != team && !CastPlayer()->HasPossession()) {
+      const Vector3 ballPos = _mentalImage->GetBallPrediction(100).Get2D();
+      const bool still = hid->GetDirection().GetLength() < 0.3f;
+      command.desiredDirection = still ? (ballPos - CastPlayer()->GetPosition()).GetNormalized(inputDirection) : inputDirection;
+      command.desiredVelocityFloat = still ? idleVelocity : std::min(inputVelocityFloat, hid->GetButton(e_ButtonFunction_Sprint) ? walkVelocity : dribbleVelocity);
+      command.desiredLookAt = ballPos;
+      if (Estadisticas::D().on && match->GetActualTime_ms() % 200 == 0) Log(e_Notice, "HumanController", "de frente", "mira la pelota " + real_to_str(CastPlayer()->GetBodyDirectionVec().GetDotProduct((ballPos - CastPlayer()->GetPosition()).GetNormalized(0))) + ", va a " + real_to_str(CastPlayer()->GetMovement().GetLength()) + " m/s");
+    }
     // super cancel
-    if (hid->GetButton(e_ButtonFunction_Dribble) && hid->GetButton(e_ButtonFunction_Sprint)) {
+    else if (hid->GetButton(e_ButtonFunction_Dribble) && hid->GetButton(e_ButtonFunction_Sprint)) {
       if (!hasBestPossession) {
         command.desiredDirection = inputDirection;
         command.desiredVelocityFloat = inputVelocityFloat;
@@ -409,6 +441,21 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
 
   // reload original input
   inputDirection = inputDirectionSaveNonsteady;
+}
+
+bool HumanController::_Shielding(Vector3 &away) {
+  if (!hid->GetButton(e_ButtonFunction_Dribble) || hid->GetButton(e_ButtonFunction_Sprint) || match->GetDesignatedPossessionPlayer() != player) return false;
+  std::vector<Player*> rivals;
+  match->GetTeam(abs(team->GetID() - 1))->GetActivePlayers(rivals);
+  const Vector3 me = CastPlayer()->GetPosition();
+  float nearest = 3.0f;
+  for (Player *rival : rivals) {
+    const Vector3 rel = me - (rival->GetPosition() + rival->GetMovement() * 0.2f);
+    if (rel.GetLength() < nearest) { nearest = rel.GetLength(); away = rel.GetNormalized(CastPlayer()->GetDirectionVec()); }
+  }
+  if (nearest >= 3.0f) return false;
+  const Vector3 stick = hid->GetDirection();
+  return stick.GetLength() < 0.3f || stick.GetDotProduct(away) > -0.3f; // apuntándole al rival es para encararlo
 }
 
 void HumanController::Process() {
@@ -672,13 +719,18 @@ void HumanController::_GetHidInput(Vector3 &rawInputDirection, float &rawInputVe
     rawInputDirection = CastPlayer()->GetDirectionVec();
     rawInputVelocityFloat = idleVelocity;
   } else {
-    if (hid->GetButton(e_ButtonFunction_Sprint)) rawInputVelocityFloat = sprintVelocity;
-    else if (hid->GetButton(e_ButtonFunction_Dribble)) rawInputVelocityFloat = dribbleVelocity;
+    // la inclinación del stick regula la velocidad: caminar, trotar o, con correr, la carrera controlada
+    const float tilt = hid->GetTilt();
+    if (hid->GetButton(e_ButtonFunction_Sprint)) rawInputVelocityFloat = 6.3f + (sprintVelocity - 6.3f) * tilt;
+    else if (hid->GetButton(e_ButtonFunction_Dribble)) rawInputVelocityFloat = dribbleVelocity * (0.65f + 0.35f * tilt);
     else if (hid->GetButton(e_ButtonFunction_Switch) && match->GetDesignatedPossessionPlayer() == CastPlayer()) rawInputVelocityFloat = idleVelocity;
-    else rawInputVelocityFloat = walkVelocity;
+    else rawInputVelocityFloat = 2.2f + (walkVelocity - 2.2f) * tilt;
     assert(rawInputDirection.GetLength() > 0.001f);
     rawInputDirection.Normalize(); // hid should do this, but still
   }
+
+  if (Estadisticas::D().on && match->GetActualTime_ms() % 200 == 0 && hid->GetDirection().GetLength() > 0.3f)
+    Log(e_Notice, "HumanController", "marcha", "inclinado " + real_to_str(hid->GetTilt()) + " pide " + real_to_str(rawInputVelocityFloat) + " va a " + real_to_str(player->GetMovement().GetLength()));
 
   if (GetLastSwitchBias() > 0.0f) {
     float switchInfluence = 0.5f;

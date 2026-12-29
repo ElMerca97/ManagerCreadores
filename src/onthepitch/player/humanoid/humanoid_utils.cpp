@@ -459,6 +459,7 @@ Vector3 GetShotVector(Match *match, Player *player, const Vector3 &nextStartPos,
                          (0.6f + playerMovBallMovEasinessFactor * 0.4f) *
                          (0.6f + powerEasinessFactor * 0.4f);
   float difficultyFactor = clamp(1.0f - easinessFactor, 0.0f, 1.0f);
+  if (shotType == 0) difficultyFactor *= 0.7f; // computadora: desde 10 m se iba hasta 6 m afuera
   if (shotType == 2) difficultyFactor *= 0.6f;
   if (shotType == 3) difficultyFactor = clamp(difficultyFactor * 1.15f + 0.05f, 0.0f, 1.0f);
   if (shotType == 6) difficultyFactor = clamp(difficultyFactor * 1.2f + 0.12f, 0.0f, 1.0f);

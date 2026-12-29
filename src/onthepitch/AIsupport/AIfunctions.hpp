@@ -43,7 +43,7 @@ bool AI_HasPossession(Ball *ball, Player *player);
 float AI_GetTeamPossessionFactor(Match *match, Team *team);
 Player *AI_GetClosestPlayer(Team *team, const Vector3 &position, bool onlyAIControlled, Player *except = 0);
 void AI_GetClosestPlayers(Team *team, const Vector3 &position, bool onlyAIControlled, std::vector<Player*> &result, unsigned int playerCount = 3);
-Player *AI_GetBestSwitchTargetPlayer(Match *match, Team *team, const Vector3 &desiredMovement);
+Player *AI_GetBestSwitchTargetPlayer(Match *match, Team *team, const Vector3 &desiredMovement, Player *current);
 void AI_GetAutoPass(e_FunctionType passType, const Vector3 &vector, Vector3 &resultingDirection, float &resultingPower);
 void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDirection, float inputPower, float autoDirectionBias, float autoPowerBias, Vector3 &resultingDirection, float &resultingPower, Player *&targetPlayer, Player *forcedTargetPlayer = 0, bool throughBall = false); // throughBall: pase alto al espacio (picado)
 const float potentSideScale = 1.12f; // tiro potente (Q+E+D): apuntado bien al costado se va afuera (el normal llega al 0.9 del ancho)

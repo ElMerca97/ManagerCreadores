@@ -16,15 +16,19 @@
 #include "../menu/torneo.hpp"
 #include "drill.hpp"
 #include "relator.hpp"
+#include "estadisticas.hpp"
 #include "lang.hpp"
 #include "cinematic.hpp"
 
-namespace { int refereeStyle = 0, lastRefereeStyle = -1; }
+namespace {
+  int refereeStyle = 0, lastRefereeStyle = -1;
+  const float standingFoulThreshold = 0.3f, standingYellowThreshold = 0.75f; // quite de parado: desde qué gravedad es falta y amarilla
+}
 int RefereeStyle() { return refereeStyle; }
 int ChooseRefereeStyle() {
   if (Cinematic::Enabled()) return refereeStyle = 0; // las tomas del video: el de siempre
   if (lastRefereeStyle < 0) lastRefereeStyle = GetConfiguration()->GetInt("ultimo_arbitro", -1); // tampoco repite al volver a abrir el juego
-  do refereeStyle = rand() % 4; while (refereeStyle == lastRefereeStyle);
+  do refereeStyle = int(random(0.0f, 3.999f)); while (refereeStyle == lastRefereeStyle); // no rand(): en Windows su semilla es por hilo y acá salía siempre el mismo
   lastRefereeStyle = refereeStyle;
   GetConfiguration()->Set("ultimo_arbitro", refereeStyle);
   GetConfiguration()->SaveFile(GetConfigFilename());
@@ -292,6 +296,7 @@ void Referee::Process() {
       match->GetTeam(0)->GetController()->PrepareSetPiece(e_SetPiece_None);
       match->GetTeam(1)->GetController()->PrepareSetPiece(e_SetPiece_None);
       afterSetPieceRelaxTime_ms = 400;
+      if (buffer.desiredSetPiece == e_SetPiece_Penalty) { penaltyTaken_ms = match->GetActualTime_ms(); penaltyGuessed = random(0.0f, 1.0f) < 0.4f; }
       foul.foulPlayer = 0;
       foul.foulType = 0;
 
@@ -357,7 +362,8 @@ void Referee::BallTouched() {
 
   if (match->IsInPlay() &&
       (buffer.active == false ||
-       (buffer.active == true && buffer.desiredSetPiece != e_SetPiece_ThrowIn))) {
+       (buffer.active == true && buffer.desiredSetPiece != e_SetPiece_ThrowIn && // regla 11: tampoco hay fuera de juego en saque de arco ni córner
+        buffer.desiredSetPiece != e_SetPiece_GoalKick && buffer.desiredSetPiece != e_SetPiece_Corner))) {
     // check for offside players at moment of touch
     float offside = AI_GetOffsideLine(match, match->GetMentalImage(0), abs(lastTouchTeamID - 1));
     std::vector<Player*> players;
@@ -377,13 +383,35 @@ void Referee::BallTouched() {
 void Referee::TripNotice(Player *tripee, Player *tripper, int tackleType) {
 
   if (buffer.active) return;
+  if (Estadisticas::D().on && tripper->GetTeam() != tripee->GetTeam()) {
+    static std::map<Player*, unsigned long> visto;
+    unsigned long now = match->GetActualTime_ms();
+    if (now - visto[tripper] > 1500 || now < visto[tripper]) {
+      visto[tripper] = now;
+      Log(e_Notice, "Referee", "choque", "tipo " + int_to_str(tackleType) + " accion " + int_to_str(tripper->GetCurrentFunctionType()) + " la tenia " + int_to_str(tripee->GetTeam()->GetLastTouchPlayer() == tripee) +
+          " toque victima " + int_to_str(int(now - tripee->GetLastTouchTime_ms())) + " toque autor " + int_to_str(int(now - tripper->GetLastTouchTime_ms())) +
+          " pelota " + real_to_str((tripee->GetPosition() - match->GetBall()->Predict(0).Get2D()).GetLength()));
+    }
+  }
   if (refereeStyle == 3) return; // el que deja jugar: no cobra nada
 
-  if (tackleType == 2) { // standing tackle
-    if (tripee->GetTeam()->GetFadingTeamPossessionAmount() > 1.1 &&
-        (tripper->GetCurrentFunctionType() == e_FunctionType_Interfere || tripper->GetCurrentFunctionType() == e_FunctionType_Sliding) &&
-        (tripee->GetPosition() - match->GetBall()->Predict(0).Get2D()).GetLength() < 2.0 &&
-        tripper->GetTeam()->GetID() != tripee->GetTeam()->GetID()) {
+  if (tackleType == 1 || tackleType == 2) { // de parado: patada en las piernas o choque con el cuerpo (el tropiezo leve, 1, antes no se miraba nunca)
+    // llega tarde: voltea al que la tenía sin tocar la pelota después que él. Cada choque se juzga una sola vez (dura varios pasos)
+    unsigned long now = match->GetActualTime_ms();
+    unsigned long &judged = judgedTackles[tripper];
+    if (judged > 0 && now - judged < 1500) return;
+    if (tripper->GetTeam()->GetID() != tripee->GetTeam()->GetID() &&
+        match->GetTeam(tripee->GetTeam()->GetID())->GetLastTouchPlayer() == tripee && now - tripee->GetLastTouchTime_ms() < 1500 &&
+        tripper->GetLastTouchTime_ms() + 150 < tripee->GetLastTouchTime_ms() &&
+        (tripee->GetPosition() - match->GetBall()->Predict(0).Get2D()).GetLength() < 2.6) {
+      judged = now;
+      // de atrás, lejos de la pelota y a qué velocidad se lo lleva puesto (cada uno 0..1)
+      float behind = (tripee->GetPosition() - tripper->GetPosition()).GetNormalized(0).GetDotProduct(tripee->GetDirectionVec()) * 0.5f + 0.5f;
+      float ballDist = NormalizedClamp((tripper->GetPosition() - match->GetBall()->Predict(0).Get2D()).GetLength(), 0.4f, 1.6f);
+      float impact = NormalizedClamp((tripper->GetMovement() - tripee->GetMovement()).GetLength(), 0.0f, 6.0f);
+      float severity = behind * 0.5f + ballDist * 0.3f + impact * 0.4f;
+      if (Estadisticas::D().on) Log(e_Notice, "Referee", "quite", "severidad " + real_to_str(severity) + " atras " + real_to_str(behind) + " pelota " + real_to_str(ballDist) + " golpe " + real_to_str(impact));
+      if (severity < standingFoulThreshold) return;
       // uooooga uooooga foul!
       foul.foulType = 1;
       foul.advantage = true;
@@ -392,6 +420,7 @@ void Referee::TripNotice(Player *tripee, Player *tripper, int tackleType) {
       foul.foulTime = match->GetActualTime_ms();
       foul.foulPosition = tripee->GetPosition();
       foul.hasBeenProcessed = false;
+      if (severity > standingYellowThreshold) foul.foulType = 2;
       if (!IsReleaseVersion()) match->SpamMessage("advantage", 2000);
     }
 
@@ -443,16 +472,25 @@ bool Referee::CheckFoul() {
     if (fabs(foul.foulPosition.coords[1]) < penaltyBoxHalfH - lineHalfW && foul.foulPosition.coords[0] * -foul.foulVictim->GetTeam()->GetSide() > pitchHalfW - penaltyBoxDepth + lineHalfW) penalty = true;
   }
 
-  if (foul.advantage) {
-    if (penalty) {
+  if (foul.advantage && foul.foulType != 0) {
+    if (penalty || (foul.foulType == 2 && refereeStyle != 2 && foul.foulPlayer->GetCards() >= 1)) { // penal o segunda amarilla: se para
       foul.advantage = false;
     } else {
       if (match->GetActualTime_ms() - 600 > foul.foulTime) {
         if (match->GetActualTime_ms() - 3000 > foul.foulTime) {
-          // cancel foul, advantage took long enough
-          // todo: yellow cards need to be remembered though ;)
+          // la ventaja ya duró bastante: sigue el juego, pero la falta se anota y la amarilla se muestra igual
+          const int foulTeam = foul.foulPlayer->GetTeam()->GetID();
+          match->GetMatchData()->AddStat(MatchData::e_Stat_Fouls, foulTeam);
+          if (Estadisticas::D().on) Log(e_Notice, "Referee", "falta", "ventaja, equipo " + int_to_str(foulTeam) + " tipo " + int_to_str(foul.foulType));
+          if (foul.foulType == 2) {
+            if (foul.foulPlayer->GetCards() == 0) foul.foulPlayer->GiveYellowCard(match->GetActualTime_ms());
+            match->GetMatchData()->AddStat(MatchData::e_Stat_Yellow, foulTeam);
+            void ShowFoulCard(int, int, bool);
+            ShowFoulCard(foul.foulPlayer->GetPlayerData()->GetDatabaseID(), foul.foulPlayer->GetTeam()->GetSide(), false);
+          }
           foul.foulPlayer = 0;
           foul.foulType = 0;
+          foul.advantage = false;
         } else {
           // calculate if there's advantage still
           if (foul.foulVictim->GetTeam()->GetFadingTeamPossessionAmount() < 1.0) {
@@ -500,6 +538,7 @@ bool Referee::CheckFoul() {
 
     Relator::Event(buffer.desiredSetPiece == e_SetPiece_Penalty ? "penal" : foul.foulType == 3 ? "roja" : foul.foulType == 2 ? "amarilla" : "falta");
     int foulTeam = foul.foulPlayer->GetTeam()->GetID();
+    if (Estadisticas::D().on) Log(e_Notice, "Referee", "falta", "equipo " + int_to_str(foulTeam) + " tipo " + int_to_str(foul.foulType) + (penalty ? " penal" : ""));
     match->GetMatchData()->AddStat(MatchData::e_Stat_Fouls, foulTeam);
     if (foul.foulType == 2) match->GetMatchData()->AddStat(MatchData::e_Stat_Yellow, foulTeam);
     if (foul.foulType == 3) match->GetMatchData()->AddStat(MatchData::e_Stat_Red, foulTeam);

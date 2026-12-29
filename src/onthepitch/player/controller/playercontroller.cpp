@@ -53,6 +53,8 @@ Player *PlayerController::CastPlayer() { return static_cast<Player*>(player); }
 int PlayerController::GetReactionTime_ms() {
   int reactionTime_ms = IController::GetReactionTime_ms();
   if (team->GetHumanGamerCount() == 0) reactionTime_ms += (1.0f - GetMatch()->GetMatchDifficulty()) * 100;
+  // el arquero ve salir el tiro como una persona (unos 0,2 s en total): con 0,05 s llegaba a todas
+  if (CastPlayer()->GetFormationEntry().role == e_PlayerRole_GK) reactionTime_ms += match->GetReferee()->PenaltyJustTaken(match->GetActualTime_ms()) ? 40 : 130; // en el penal ya está esperando
   return reactionTime_ms;
 }
 
@@ -245,6 +247,7 @@ void PlayerController::_KeeperDeflectCommand(PlayerCommandQueue &commandQueue, b
   if (match->GetLastTouchTeamID() == team->GetID() && match->GetLastTouchPlayer() != CastPlayer() && match->GetLastTouchTeamID(e_TouchType_Intentional_Kicked) == team->GetID()) return;
 
   if (match->GetBallRetainer() != 0) return;
+  if (match->GetReferee()->PenaltyWrongSide(match->GetActualTime_ms(), 450)) return; // penal: ya se jugó por el otro palo
 
   // can't use hands outside of keeper's box. Medidas del área de esta cancha (gamedefines.hpp): seguían las de fútbol 11
   // (16,4 x 40 m) y el arquero agarraba la pelota hasta 6 m afuera del área de 10 x 22
@@ -368,6 +371,10 @@ void PlayerController::_InterfereCommand(PlayerCommandQueue &commandQueue, bool 
   if (match->GetBallRetainer() != 0) return;
 
   if (!teamHasBestPossession) {
+
+    // el que la lleva la cubre con el cuerpo: la pierna no llega sin rodearlo
+    Player *carrier = match->GetDesignatedPossessionPlayer();
+    if (carrier && carrier->GetTeam() != team && carrier->IsShielding(match->GetActualTime_ms()) && OppBetweenBallAndMeDot() > 0.2f) return;
 
     if (!byAnyMeans) {
       // if dot nears 1, it means opp is somewhat between ball and me

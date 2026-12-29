@@ -27,6 +27,7 @@ class HIDGamepad : public IHIDevice {
     virtual void SetButton(e_ButtonFunction buttonFunction, bool state);
     virtual bool GetPreviousButtonState(e_ButtonFunction buttonFunction);
     virtual Vector3 GetDirection();
+    virtual float GetTilt();
 
     e_ControllerButton GetFunctionMapping(e_ButtonFunction buttonFunction) { boost::mutex::scoped_lock blah(mutex); return functionMapping[buttonFunction]; }
     void SetFunctionMapping(e_ButtonFunction buttonFunction, e_ControllerButton controllerButton) { boost::mutex::scoped_lock blah(mutex); functionMapping[buttonFunction] = controllerButton; }

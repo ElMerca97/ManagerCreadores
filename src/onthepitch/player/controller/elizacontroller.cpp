@@ -149,7 +149,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
       actionCommand.desiredFunctionType = e_FunctionType_Shot;
       actionCommand.useDesiredMovement = false;
       actionCommand.useDesiredLookAt = false;
-      actionCommand.touchInfo.desiredDirection = (Vector3(-team->GetSide() * pitchHalfW, random(-5, 5), 0) - CastPlayer()->GetPosition()).GetNormalized(Vector3(-team->GetSide(), 0, 0));
+      actionCommand.touchInfo.desiredDirection = (Vector3(-team->GetSide() * pitchHalfW, random(-goalHalfWidth, goalHalfWidth) * 0.8f, 0) - CastPlayer()->GetPosition()).GetNormalized(Vector3(-team->GetSide(), 0, 0));
       actionCommand.touchInfo.desiredPower = random(0.4f, 1.0f);
       commandQueue.push_back(actionCommand);
 
@@ -968,16 +968,46 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
   }
 
   // quieto con la pelota (nadie "mejor" para pasarla y la gambeta sale en 0): el rival tampoco presiona y el partido se congela.
-  // Pasado 2.5 s parado, se la da al compañero con mejor chance de pase (sin pedirle ventaja táctica)
-  if (bestMateRating.player == 0 && CastPlayer()->GetFormationEntry().role != e_PlayerRole_GK &&
-      CastPlayer()->GetPossessionDuration_ms() > 2500 && CastPlayer()->GetAverageVelocity(10) < dribbleVelocity * 0.5f) {
-    float best = 0.15f;
+  // Pasado 2.5 s parado, se la da al compañero con mejor chance de pase (sin pedirle ventaja táctica).
+  // Con un rival encima y nadie libre adelante también toca atrás o al costado, si el pase es seguro: antes la perdía en el choque
+  bool parado = CastPlayer()->GetPossessionDuration_ms() > 2500 && CastPlayer()->GetAverageVelocity(10) < dribbleVelocity * 0.5f, apretado = false;
+  for (const PlayerImage &rival : opponentPlayerImages) if ((rival.position + rival.movement * 0.2f - player->GetPosition()).GetLength() < std::max(2.5f, 4.0f * AIPitchScale())) apretado = true;
+  // sin rival encima pero tapado adelante: arma juego con el que esté suelto. Cerca del arco rival no: ahí encara o patea
+  const bool tapado = CastPlayer()->GetPossessionDuration_ms() > 900 && sit.forwardSpaceRating < 0.6f &&
+                      (Vector3(pitchHalfW * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength() > 22.0f * AIPitchScale();
+  if (bestMateRating.player == 0 && CastPlayer()->GetFormationEntry().role != e_PlayerRole_GK && !pateaPedido &&
+      (parado || tapado || (apretado && CastPlayer()->GetPossessionDuration_ms() > 300))) {
+    float best = parado ? 0.15f : apretado ? 0.4f : 0.6f;
     for (Player *mate : mates) {
       if (mate == CastPlayer()) continue;
       float odds = _GetPassingOdds(mate, e_FunctionType_ShortPass, opponentPlayerImages) * (mate->GetFormationEntry().role == e_PlayerRole_GK ? 0.6f : 1.0f);
+      if (!parado && !apretado && mate->GetTacticalSituation().spaceRating < 0.6f) continue; // para armar, al que está solo
+      odds += (mate->GetTacticalSituation().forwardRating - sit.forwardRating) * 0.5f; // a igual seguridad, para adelante
       if (odds > best) { best = odds; bestMateRating.player = mate; bestMateRating.passType = e_FunctionType_ShortPass; }
     }
-    if (bestMateRating.player && Verbose()) printf("destrabe: pase tras %d ms quieto\n", CastPlayer()->GetPossessionDuration_ms());
+    if (parado && bestMateRating.player && Verbose()) printf("destrabe: pase tras %d ms quieto\n", CastPlayer()->GetPossessionDuration_ms());
+  }
+
+  // por la banda y cerca del fondo: al que esté mejor en el área, por abajo si pasa y si no de centro (antes se volvía para atrás)
+  const float haciaArco = -team->GetSide();
+  const float fondo = pitchHalfW - player->GetPosition().coords[0] * haciaArco;
+  if (CastPlayer()->GetFormationEntry().role != e_PlayerRole_GK && fondo < 24.0f * AIPitchScale() && fabs(player->GetPosition().coords[1]) > penaltyBoxHalfH * 0.55f && (apretado || fondo < 12.0f * AIPitchScale())) {
+    const float limite = std::max(AI_GetOffsideLine(match, _mentalImage, abs(team->GetID() - 1)) * haciaArco, match->GetBall()->Predict(0).coords[0] * haciaArco);
+    Player *enElArea = 0;
+    float mejor = -1000.0f;
+    for (Player *mate : mates) {
+      const Vector3 pos = mate->GetPosition();
+      const float adelante = pos.coords[0] * haciaArco;
+      if (mate == CastPlayer() || mate->GetFormationEntry().role == e_PlayerRole_GK || adelante > limite || adelante < pitchHalfW - penaltyBoxDepth - 3.0f || fabs(pos.coords[1]) > penaltyBoxHalfH * 0.6f) continue;
+      float libre = 6.0f;
+      for (const PlayerImage &rival : opponentPlayerImages) libre = std::min(libre, (float)(rival.position - pos).GetLength());
+      const float valor = libre - fabs(pos.coords[1]) * 0.2f;
+      if (valor > mejor) { mejor = valor; enElArea = mate; }
+    }
+    if (enElArea) {
+      bestMateRating.player = enElArea;
+      bestMateRating.passType = _GetPassingOdds(enElArea, e_FunctionType_ShortPass, opponentPlayerImages) > 0.4f ? e_FunctionType_ShortPass : e_FunctionType_HighPass;
+    }
   }
 
   if (bestMateRating.player != 0 && !pateaPedido) {
@@ -990,6 +1020,8 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
   float shootZone = userTactics.GetReal("shoot_zone", 0.5f), mentality = userTactics.GetReal("mentality", 0.5f);
   bool inBox = player->GetPosition().coords[0] * -team->GetSide() > pitchHalfW - penaltyBoxDepth && std::fabs(player->GetPosition().coords[1]) < penaltyBoxHalfH;
   float shotThreshold = 0.5f - (mentality - 0.5f) * 0.12f - (shootZone < 0.25f && !inBox ? 0.12f : 0.0f) - (inBox ? 0.15f : 0.0f); // en el área, con el arco a tiro, se patea
+  // de afuera, cuanto más lejos más claro tiene que estar: antes pateaba desde 20 m apenas veía el arco y casi no llegaba al área
+  if (!inBox && shootZone >= 0.25f) shotThreshold += 0.45f * NormalizedClamp((Vector3(pitchHalfW * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), penaltyBoxDepth * 0.7f, penaltyBoxDepth * 2.0f);
   float goalDist = NormalizedClamp((Vector3(pitchHalfW * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), 0.0f, 32.0f);
   float idealShotPosFactor = 1.0f - NormalizedClamp((Vector3((pitchHalfW - 7.0f) * -team->GetSide(), 0, 0) - player->GetPosition()).GetLength(), 0.0f, shootZone < 0.25f ? 24.0f : 16.0f);
   idealShotPosFactor = curve(idealShotPosFactor, 1.0f);
@@ -997,12 +1029,15 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
   if (idealShotPosFactor > 0.1f || pateaPedido) {
     // a un palo, por dentro (antes ±3,5 m: en F8, con el arco de 3,3 m de medio ancho, eso era afuera); al medio solo si es lo único libre
     float aimY = goalHalfWidth * 0.7f;
-    float odds1 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(), -aimY, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
-    float odds2 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(),  0.0f, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
-    float odds3 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(),  aimY, 0), e_FunctionType_Shot, opponentPlayerImages, 3.0f);
+    // el arquero no "tapa" el tiro: contarlo como un defensor en el camino hacía que casi nunca lo viera libre
+    std::vector<PlayerImage> tapan;
+    for (const PlayerImage &rival : opponentPlayerImages) if (rival.dynamicFormationEntry.role != e_PlayerRole_GK) tapan.push_back(rival);
+    float odds1 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(), -aimY, 0), e_FunctionType_Shot, tapan, 3.0f);
+    float odds2 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(),  0.0f, 0), e_FunctionType_Shot, tapan, 3.0f);
+    float odds3 = _GetPassingOdds(Vector3((pitchHalfW + 1.0f) * -team->GetSide(),  aimY, 0), e_FunctionType_Shot, tapan, 3.0f);
     float odds = odds1; float y = -aimY;
     if (odds3 > odds || (odds3 == odds && random(0.0f, 1.0f) < 0.5f)) { odds = odds3; y = aimY; }
-    if (odds2 > odds + 0.15f) { odds = odds2; y = 0.0f; }
+    if (odds2 > odds + 0.4f) { odds = odds2; y = 0.0f; }
     odds = std::max(odds, odds2);
 
     odds = std::pow(odds, 0.5f);
@@ -1014,10 +1049,10 @@ void ElizaController::GetOnTheBallCommands(std::vector<PlayerCommand> &commandQu
       command.useDesiredMovement = false;
       command.useDesiredLookAt = false;
       command.desiredVelocityFloat = rawInputVelocityFloat; // this is so we can use sprint/dribble buttons as shot modifiers
-      command.touchInfo.desiredDirection = (Vector3((pitchHalfW + 1.0f) * -team->GetSide(), y + random(-1.0f + player->GetStat("technical_shot"), 1.0f - player->GetStat("technical_shot")), 0) - (CastPlayer()->GetPosition() + CastPlayer()->GetMovement() * 0.2f)).GetNormalized(Vector3(-team->GetSide(), 0, 0));
-      command.touchInfo.desiredDirection = (command.touchInfo.desiredDirection * 0.7f + -CastPlayer()->GetDirectionVec() * (CastPlayer()->GetFloatVelocity() / sprintVelocity) * 0.3f).GetNormalized();
+      command.touchInfo.aimY = y + random(-1.0f + player->GetStat("technical_shot"), 1.0f - player->GetStat("technical_shot"));
+      command.touchInfo.desiredDirection = (Vector3((pitchHalfW + 1.0f) * -team->GetSide(), command.touchInfo.aimY, 0) - (CastPlayer()->GetPosition() + CastPlayer()->GetMovement() * 0.2f)).GetNormalized(Vector3(-team->GetSide(), 0, 0));
       command.touchInfo.autoDirectionBias = 1.0f;
-      command.touchInfo.desiredPower = random(0.7f * (0.6f + goalDist * 0.4f), 1.0f * (0.6f + goalDist * 0.4f));
+      command.touchInfo.desiredPower = random(0.8f, 1.0f) * (0.75f + goalDist * 0.25f);
       commandQueue.push_back(command);
     }
   }

@@ -59,6 +59,10 @@ class Player : public PlayerBase {
     bool HasBestPossession() const;
     bool HasUniquePossession() const;
     inline int GetPossessionDuration_ms() const { return possessionDuration_ms; }
+
+    // cubrir la pelota: de espaldas al rival. Aguanta de 2 a 3,5 s según su equilibrio; después el rival encuentra por dónde
+    void Shield(unsigned long now) { if (now - shieldLast_ms > 1000) shieldStart_ms = now; shieldLast_ms = now; }
+    bool IsShielding(unsigned long now) const { return shieldLast_ms > 0 && now - shieldLast_ms < 150 && now - shieldStart_ms < 2000 + 1500 * GetStat("physical_balance"); }
     inline int GetTimeNeededToGetToBall_ms() const { return timeNeededToGetToBall_ms; }
     inline int GetTimeNeededToGetToBall_optimistic_ms() const { return timeNeededToGetToBall_optimistic_ms; }
     inline int GetTimeNeededToGetToBall_previous_ms() const { return timeNeededToGetToBall_previous_ms; }
@@ -108,6 +112,7 @@ class Player : public PlayerBase {
     bool hasBestPossession;
     bool hasUniquePossession;
     int possessionDuration_ms;
+    unsigned long shieldStart_ms = 0, shieldLast_ms = 0;
     unsigned int timeNeededToGetToBall_ms;
     unsigned int timeNeededToGetToBall_optimistic_ms;
     unsigned int timeNeededToGetToBall_previous_ms;

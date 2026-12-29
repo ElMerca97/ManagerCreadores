@@ -380,6 +380,36 @@ namespace {
       m->GetBall()->SetRotation(0, 0, v[6], 1.0f);
       m->GetBall()->Touch(Vector3(side * v[3], v[4], v[5]));
     }
+    else if (cmd == "inclinacion") IHIDevice::TestTilt() = atof(arg.c_str()); // cuánto se inclina el "stick" del teclado, 0..1
+    else if (cmd == "encima" && GetGameTask()->GetMatch()) { // encima <metros>: la pelota a los pies del que maneja la persona y un rival a esa distancia, del lado del arco
+      Match *m = GetGameTask()->GetMatch();
+      Player *mine = m->GetTeam(0)->GetPlayer(m->GetTeam(0)->GetHumanGamers().empty() ? -1 : m->GetTeam(0)->GetHumanGamers().at(0)->GetSelectedPlayerID());
+      if (mine) {
+        const Vector3 toGoal(-m->GetTeam(0)->GetSide(), 0, 0);
+        mine->ResetPosition(Vector3(0, 0, 0), toGoal * 20);
+        std::vector<Player*> rivals;
+        m->GetTeam(1)->GetActivePlayers(rivals);
+        for (Player *r : rivals) if (r->GetFormationEntry().role != e_PlayerRole_GK) { r->ResetPosition(toGoal * atof(arg.c_str()), Vector3(0)); break; }
+        m->GetBall()->SetPosition(toGoal * 0.6f + Vector3(0, 0, 0.11f));
+        m->GetBall()->Touch(Vector3(0));
+        m->GetTeam(0)->SetLastTouchPlayer(mine);
+      }
+    }
+    else if (cmd == "expulsar" && GetGameTask()->GetMatch()) { // expulsar <equipo> <cuántos>: para probar el partido suspendido
+      int t = 0, n = 1;
+      sscanf(arg.c_str(), "%i %i", &t, &n);
+      Match *m = GetGameTask()->GetMatch();
+      if (n == 0) { // 0: al que está más cerca de la pelota (el que maneja la persona)
+        m->GetTeam(t & 1)->GetDesignatedTeamPossessionPlayer()->SendOff();
+        Log(e_Notice, "script", "expulsar", "al de la pelota");
+      }
+      for (; n > 0; n--) {
+        std::vector<Player*> players;
+        m->GetTeam(t & 1)->GetActivePlayers(players);
+        if (!players.empty()) players.back()->SendOff();
+        Log(e_Notice, "script", "expulsar", "quedan " + int_to_str((int)players.size() - 1) + ", " + int_to_str(m->GetScore(0)) + "-" + int_to_str(m->GetScore(1)));
+      }
+    }
     else if (cmd == "cartel" && GetGameTask()->GetMatch()) { // cartel <0|1>[r]: el cartel de tarjeta de un jugador de ese equipo (amarilla, o roja con r)
       Match *m = GetGameTask()->GetMatch();
       int t = atoi(arg.c_str()) & 1;

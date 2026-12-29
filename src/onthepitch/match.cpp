@@ -444,6 +444,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   lastBodyBallCollisionTime_ms = 0;
 
   gameOver = false;
+  abandonedBy = -1;
 
   possessionSideHistory = new ValueHistory<float>(6000);
 
@@ -838,6 +839,15 @@ signed int Match::GetBestPossessionTeamID() {
 
 void Match::GameOver() {
   gameOver = true;
+}
+
+// el equipo se quedó sin jugadores: lo pierde por 3 a 0, o por lo que ya iba perdiendo si era más
+void Match::Abandon(int loserID) {
+  if (gameOver) return;
+  abandonedBy = loserID;
+  if (GetScore(1 - loserID) - GetScore(loserID) < 3) { matchData->SetGoalCount(loserID, 0); matchData->SetGoalCount(1 - loserID, 3); }
+  for (int t = 0; t < 2; t++) scoreboard->SetGoalCount(t, GetScore(t));
+  GameOver();
 }
 
 void Match::GetCameraParams(float &zoom, float &height, float &fov, float &angleFactor) {
@@ -1280,6 +1290,22 @@ void Match::Process() {
       for (Player *p : ps) if (p->GetFormationEntry().role != e_PlayerRole_GK) { float d = (p->GetPosition() - b).GetLength(); a5 += d < 5.0f; a10 += d < 10.0f; }
     }
     Estadisticas::Amontonados(a5, a10);
+    for (int t = 0; t < 2; t++) { // velocidad máxima de cada uno
+      std::vector<Player*> ps; teams[t]->GetActivePlayers(ps);
+      for (Player *p : ps) { auto &x = Estadisticas::X().tope[p->GetPlayerData()->GetLastName()]; x.first = p->GetPlayerData()->GetStat("physical_velocity"); x.second = std::max(x.second, (float)p->GetMovement().GetLength()); }
+    }
+    Player *lleva = GetDesignatedPossessionPlayer();
+    if (lleva->HasPossession()) { // compañeros sueltos cerca del que la lleva
+      std::vector<Player*> mios, otros; lleva->GetTeam()->GetActivePlayers(mios); teams[1 - lleva->GetTeamID()]->GetActivePlayers(otros);
+      Estadisticas::X().muestras++;
+      for (Player *m : mios) {
+        const float d = (m->GetPosition() - lleva->GetPosition()).GetLength();
+        if (m == lleva || d > 22.0f * std::max(AIPitchScale(), 0.7f)) continue;
+        float libre = 99; for (Player *o : otros) libre = std::min(libre, (float)(o->GetPosition() - m->GetPosition()).GetLength());
+        if (libre > 3.0f) Estadisticas::X().apoyos++;
+      }
+    }
+    if (lleva->HasPossession()) { float d = (Vector3(-lleva->GetTeam()->GetSide() * pitchHalfW, 0, 0) - lleva->GetPosition()).GetLength(); Estadisticas::D().zona[lleva->GetTeamID()][d < 10 ? 0 : d < 16 ? 1 : d < 24 ? 2 : 3]++; }
   }
   Intro::Tick(this);
   Cinematic::Tick(this);

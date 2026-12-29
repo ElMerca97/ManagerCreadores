@@ -69,6 +69,8 @@ class IHIDevice {
     virtual void SetButton(e_ButtonFunction buttonFunction, bool state) = 0;
     virtual bool GetPreviousButtonState(e_ButtonFunction buttonFunction) = 0;
     virtual Vector3 GetDirection() = 0;
+    virtual float GetTilt() { return TestTilt(); } // cuánto se inclina el stick, 0..1; las teclas van siempre a fondo
+    static float &TestTilt() { static float tilt = 1.0f; return tilt; } // comando de prueba "inclinacion"
 
     e_HIDeviceType GetDeviceType() const { return deviceType; }
     std::string GetIdentifier() const { return identifier; }

@@ -36,6 +36,7 @@ class HumanController : public PlayerController {
   protected:
 
     void _GetHidInput(Vector3 &rawInputDirection, float &rawInputVelocityFloat);
+    bool _Shielding(Vector3 &away); // ¿cubre la pelota? away: para el lado contrario al rival más cercano
 
     IHIDevice *hid;
 

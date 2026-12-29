@@ -191,12 +191,13 @@ void GoalieDefaultStrategy::RequestInput(const MentalImage *mentalImage, Vector3
         targetPos = Vector3((pitchHalfW - 0.4f) * team->GetSide(), ballBoundForGoal_ycoord, 0);
         const Vector3 desde = player->GetPosition() + player->GetMovement() * 0.08f;
         float cerca = (targetPos - desde).GetLength();
+        const bool eligioMal = match->GetReferee()->PenaltyWrongSide(match->GetActualTime_ms(), 450);
         for (int t = 100; t < 2500; t += 20) {
           const Vector3 p = mentalImage->GetBallPrediction(t);
           if (p.coords[0] * team->GetSide() > pitchHalfW - 0.3f) break;
           if (p.coords[2] > goalHeight + 0.1f) continue;
           const float d = (p.Get2D() - desde).GetLength();
-          if (d < cerca) { cerca = d; targetPos = p.Get2D(); }
+          if (d < cerca && !eligioMal) { cerca = d; targetPos = p.Get2D(); }
         }
         direction = targetPos - player->GetPosition();
         velocity = clamp(direction.GetLength() * distanceToVelocityMultiplier, idleVelocity, maxVelocity);
@@ -264,6 +265,7 @@ void GoalieDefaultStrategy::CalculateIfBallIsBoundForGoal(const MentalImage *men
         if (fabs(cruce.coords[1]) < goalHalfWidth * margen + 0.15f && cruce.coords[2] < goalHeight * margen + 0.15f) {
           ballBoundForGoal = true;
           ballBoundForGoal_ycoord = cruce.coords[1];
+          if (match->GetReferee()->PenaltyWrongSide(match->GetActualTime_ms(), 450)) ballBoundForGoal_ycoord = -signSide(cruce.coords[1]) * goalHalfWidth * 0.6f;
         }
         return;
       }

@@ -83,7 +83,8 @@ namespace Pies {
     // cantidad de movimiento + restitución: resuelto para la pelota
     const float natural = (M * (1.0f + rebote) * aprox + (m - rebote * M) * entra) / (M + m);
     // el jugador le pega más fuerte o más suave que la animación, pero no cualquier cosa: una pierna lenta no saca un misil
-    const float sale = clamp(fuerza, natural * 0.6f, natural * 1.2f);
+    // y nunca menos del 85% de lo pedido: con la pierna en mal momento un remate de 30 m/s salía a 10
+    const float sale = clamp(fuerza, natural * 0.6f, std::max(natural * 1.2f, fuerza * 0.85f));
     // lo que el botín cruza la línea roza la pelota (roce del cuero ~0,28) y la hace girar: w = 5/(2 r^2) * (r x dv)
     Vector3 cruza = (botin - n * botin.GetDotProduct(n)) * 0.28f;
     Vector3 w = (n * -radio).GetCrossProduct(cruza) * (2.5f / (radio * radio));

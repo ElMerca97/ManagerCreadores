@@ -420,7 +420,7 @@ void AI_GetBestDribbleMovement(Match *match, int thisPlayerID, const MentalImage
     spot.magnetType = e_MagnetType_Repel;
     spot.decayType = e_DecayType_Variable;
     spot.power = 2.0f * powerMultiplier;//1.0f;
-    spot.scale = 10.0f;//16.0f;
+    spot.scale = 6.0f;//16.0f; con 10 m, cinco defensores lejanos ya lo espantaban del arco
     spot.exp = 1.0f;//0.7f;
     forceField.push_back(spot);
 
@@ -441,15 +441,16 @@ void AI_GetBestDribbleMovement(Match *match, int thisPlayerID, const MentalImage
     spot.magnetType = e_MagnetType_Repel;
     spot.decayType = e_DecayType_Variable;
     spot.power = 4.0f * powerMultiplier;
-    spot.scale = 20.0f;
+    spot.scale = 20.0f * AIPitchScale();
     spot.exp = 0.7f;
     forceField.push_back(spot);
 
     spot.origin = Vector3((pitchHalfW + 5.0f) * signSide(myPos.coords[0]), myPos.coords[1], 0);
     spot.magnetType = e_MagnetType_Repel;
     spot.decayType = e_DecayType_Variable;
-    spot.power = 4.0f * powerMultiplier;
-    spot.scale = 20.0f;
+    // frente al arco la línea de fondo no espanta: empujaba más que lo que atrae el arco y nadie pasaba de los 13 m
+    spot.power = 4.0f * powerMultiplier * NormalizedClamp(fabs(myPos.coords[1]), goalHalfWidth, penaltyBoxHalfH);
+    spot.scale = 20.0f * AIPitchScale();
     spot.exp = 0.7f;
     forceField.push_back(spot);
   }
@@ -466,6 +467,14 @@ void AI_GetBestDribbleMovement(Match *match, int thisPlayerID, const MentalImage
 
   //Vector3 forceFieldPosition = AI_GetForceFieldPosition(forceField, myPos);
   Vector3 forceFieldMovement = AI_GetForceFieldMovement(forceField, myPos + myMov * future_sec, 1.0f);
+
+  // un defensor adelante lo corre al costado, pero no lo frena del todo: con uno solo a 3 m se quedaba parado. Con uno encima, no se lo lleva por delante
+  if (!opponentPlayerImages.empty()) {
+    const Vector3 toGoal = (oppGoalPos - myPos).GetNormalized(0);
+    const float advance = forceFieldMovement.GetDotProduct(toGoal);
+    const float minAdvance = sprintVelocity * 0.45f * NormalizedClamp((opponentPlayerImages.at(0).position - myPos).GetLength(), 1.5f, 4.5f);
+    if (advance < minAdvance) forceFieldMovement += toGoal * (minAdvance - advance) * 0.75f;
+  }
 
   desiredDirection = forceFieldMovement.GetNormalized(player->GetDirectionVec());
   desiredVelocity = clamp(forceFieldMovement.GetLength() * distanceToVelocityMultiplier, idleVelocity, sprintVelocity);
@@ -1023,7 +1032,7 @@ void AI_GetClosestPlayers(Team *team, const Vector3 &position, bool onlyAIContro
 
 }
 
-Player *AI_GetBestSwitchTargetPlayer(Match *match, Team *team, const Vector3 &desiredMovement) {
+Player *AI_GetBestSwitchTargetPlayer(Match *match, Team *team, const Vector3 &desiredMovement, Player *current) {
 
   // find most interesting position on pitch
 
@@ -1056,7 +1065,7 @@ Player *AI_GetBestSwitchTargetPlayer(Match *match, Team *team, const Vector3 &de
   // get sorted list of closest players
 
   std::vector<Player*> teamPlayers;
-  AI_GetClosestPlayers(team, resultingPosition, true, teamPlayers, 8);
+  AI_GetClosestPlayers(team, resultingPosition, true, teamPlayers, 11);
   std::vector<Player*>::iterator iter = teamPlayers.begin();
   while (iter != teamPlayers.end()) {
     if ((*iter)->GetFormationEntry().role == e_PlayerRole_GK) {
@@ -1068,6 +1077,22 @@ Player *AI_GetBestSwitchTargetPlayer(Match *match, Team *team, const Vector3 &de
 
   if (teamPlayers.size() == 0) return 0;
 
+
+  // con las flechas o el stick apretados manda la persona: el más cercano a la jugada hacia ese lado, visto desde su jugador
+  if (current && desiredMovement.GetLength() > 0.3f) {
+    const Vector3 dir = desiredMovement.GetNormalized(0);
+    Player *best = 0;
+    float bestCost = 0;
+    for (Player *mate : teamPlayers) {
+      if (mate == current || team->IsHumanControlled(mate->GetID())) continue;
+      const Vector3 rel = mate->GetPosition() - current->GetPosition();
+      const float cosine = rel.GetNormalized(0).GetDotProduct(dir);
+      if (cosine < 0.35f) continue; // hasta unos 70 grados para cada lado
+      const float cost = rel.GetLength() * (2.0f - cosine) + (mate->GetPosition() - actionPosition).GetLength() * 0.7f;
+      if (!best || cost < bestCost) { best = mate; bestCost = cost; }
+    }
+    if (best) return best;
+  }
 
   // in case of defending, we ideally need someone who is closer to our goal than the opponent
 

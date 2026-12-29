@@ -136,6 +136,12 @@ bool HIDGamepad::GetPreviousButtonState(e_ButtonFunction buttonFunction) {
   return previousControllerButtonState[functionMapping[buttonFunction]];
 }
 
+float HIDGamepad::GetTilt() {
+  float x = GetButtonValue(e_ButtonFunction_Right) - GetButtonValue(e_ButtonFunction_Left);
+  float y = GetButtonValue(e_ButtonFunction_Up) - GetButtonValue(e_ButtonFunction_Down);
+  return NormalizedClamp(std::sqrt(x * x + y * y), analogStickDeadzone, 0.9f); // a fondo un poco antes del tope: hay mandos que no llegan
+}
+
 Vector3 HIDGamepad::GetDirection() {
   Vector3 inputDirection;
   inputDirection.coords[0] -= GetButtonValue(e_ButtonFunction_Left);

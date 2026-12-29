@@ -529,6 +529,7 @@ void Player::SendOff() {
   (void)message; // sin texto: el cartel de la tarjeta ya lo muestra (menu/ingame/scoreboard.cpp)
 
   Deactivate();
+  team->PlayerSentOff(this);
 
   if (GetFormationEntry().role == e_PlayerRole_GK) {
     FormationEntry entry = GetFormationEntry();
@@ -542,10 +543,8 @@ void Player::SendOff() {
   std::vector<Player*> activePlayers;
   team->GetActivePlayers(activePlayers);
   int remainingPlayers = activePlayers.size();
-  if (remainingPlayers <= 6) {
-    // too many red cards - forfeit
-    // todo: referee should do this. also, make sure the forfeiting team will actually lose :P
-    match->GameOver();
+  if (remainingPlayers < (matchF11 ? 7 : 5)) {
+    match->Abandon(team->GetID()); // muy pocos para seguir (7 en F11, 5 en F8)
   }
 }
 

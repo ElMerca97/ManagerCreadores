@@ -41,7 +41,8 @@ GameOverPage::GameOverPage(Gui2WindowManager *windowManager, const Gui2PageData 
   std::string clock = Tr("Final", "Full time");
   { int hp, ap; if (Shootout::Result(hp, ap)) clock = Tr("Penales ", "Penalties ") + int_to_str(hp) + " - " + int_to_str(ap); }
   if (drill) clock = Tr("Entrenamiento: ", "Training: ") + int_to_str(Drill::Score(match)) + Tr(" de ", " of ") + int_to_str(Drill::Attempts());
-  MatchSummary(windowManager, this, match, drill ? Tr("ENTRENAMIENTO", "TRAINING") : Tr("FINAL DEL PARTIDO", "FULL TIME"), clock, Tr("Estadísticas", "Statistics"));
+  MatchSummary(windowManager, this, match, drill ? Tr("ENTRENAMIENTO", "TRAINING") : match->AbandonedBy() >= 0 ? Tr("PARTIDO SUSPENDIDO", "MATCH ABANDONED") : Tr("FINAL DEL PARTIDO", "FULL TIME"),
+               match->AbandonedBy() >= 0 ? match->GetTeam(match->AbandonedBy())->GetTeamData()->GetShortName() + Tr(" SE QUEDÓ SIN JUGADORES", " RAN OUT OF PLAYERS") : clock, Tr("Estadísticas", "Statistics"));
 
   UiStyle::Panel(windowManager, this, "gameover_panel", 8, 27, 30, 63);
   buttonOkay = new Gui2Button(windowManager, "button_gameover_ok", 10, 30, 26, 4.2f, Tr("Continuar", "Continue"));
