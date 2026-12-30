@@ -32,6 +32,7 @@
 
 #include "../main.hpp"
 #include "legendpages.hpp"
+#include "ciudadpages.hpp"
 #include "utils/gui2/widgets/image.hpp"
 #include "utils/gui2/widgets/button.hpp"
 #include "utils/gui2/widgets/caption.hpp"
@@ -101,7 +102,7 @@ namespace {
   void AddChrome(Gui2WindowManager *wm, Gui2Page *page, int id) {
     std::string section;
     if (id >= e_PageID_Career_Start && id <= e_PageID_Career_Stadium) section = Tr("Modo carrera", "Career mode");
-    else if ((id >= e_PageID_Legend_Start && id <= e_PageID_Legend_Table) || id == e_PageID_Legend_Training) section = Tr("Ser Leyenda", "Become a Legend");
+    else if ((id >= e_PageID_Legend_Start && id <= e_PageID_Legend_Table) || id == e_PageID_Legend_Training || id == e_PageID_Legend_Skills) section = Tr("Ser Leyenda", "Become a Legend");
     else if (id == e_PageID_Settings || (id >= e_PageID_Gameplay && id <= e_PageID_Audio) || id == e_PageID_Language || id == e_PageID_ControlsList) section = Tr("Ajustes", "Settings");
     else if (id >= e_PageID_Editor && id <= e_PageID_EditorPlayer) section = Tr("Equipos", "Teams");
     if (section.empty()) return;
@@ -399,6 +400,10 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
     case e_PageID_Legend: page = new LegendPage(windowManager, pageData); break;
     case e_PageID_Legend_Table: page = new LegendTablePage(windowManager, pageData); break;
     case e_PageID_Legend_Training: page = new LegendTrainingPage(windowManager, pageData); break;
+    case e_PageID_Legend_Skills: page = new LegendSkillsPage(windowManager, pageData); break;
+    case e_PageID_Ciudad: page = new CiudadPage(windowManager, pageData); break;
+    case e_PageID_Ciudad_Mapa: page = new CiudadMapaPage(windowManager, pageData); break;
+    case e_PageID_Ciudad_Lugar: page = new CiudadLugarPage(windowManager, pageData); break;
     case e_PageID_Torneo_Start: page = new TorneoStartPage(windowManager, pageData); break;
     case e_PageID_Torneo_New: page = new TorneoNewPage(windowManager, pageData); break;
     case e_PageID_Torneo_Pick: page = new TorneoPickPage(windowManager, pageData); break;
@@ -437,7 +442,8 @@ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
     }
     // fuera del partido, detrás de todo, el fondo de "arena" verde (tools/creadores/menu_fifa.ps1); el inicio, la carga y la intro traen el suyo
     bool ownBackground = pageData.pageID == e_PageID_MainMenu || pageData.pageID == e_PageID_Game || pageData.pageID == e_PageID_Intro ||
-                         pageData.pageID == e_PageID_Outro || pageData.pageID == e_PageID_LoadingMatch;
+                         pageData.pageID == e_PageID_Outro || pageData.pageID == e_PageID_LoadingMatch ||
+                         pageData.pageID == e_PageID_Ciudad || pageData.pageID == e_PageID_Ciudad_Lugar; // se ve la calle
     // las que muestran un jugador en 3D (PlayerPreview): la arena es una imagen opaca y lo tapaba; se ve la escena 3D del menú
     bool player3D = pageData.pageID == e_PageID_Legend || pageData.pageID == e_PageID_EditorPlayer || pageData.pageID == e_PageID_Career_Manager;
     if (!ownBackground && !GetGameTask()->GetMatch()) {

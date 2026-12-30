@@ -189,6 +189,9 @@ namespace blunted {
     renderer->SetUniformMatrix4("ambient", "inverseProjectionViewMatrix", inverseProjectionViewMatrix);
     renderer->SetUniformMatrix4("ambient", "projectionMatrix", projectionMatrix);
     renderer->SetUniformMatrix4("ambient", "viewMatrix", viewMatrix);
+    const float skyDepth = cinemaFX.ciudad ? 0.999999f : 0.999f; // desde qué profundidad es cielo
+    renderer->SetUniformFloat("ambient", "skyDepth", skyDepth);
+    renderer->SetUniformFloat("ambient", "ambiente", cinemaFX.ambiente);
 
     renderer->SetDepthTesting(false);
     renderer->SetDepthMask(false);
@@ -212,6 +215,7 @@ namespace blunted {
     renderer->SetUniformMatrix4("lighting", "inverseProjectionViewMatrix", inverseProjectionViewMatrix);
     renderer->SetUniformMatrix4("lighting", "projectionMatrix", projectionMatrix);
     renderer->SetUniformMatrix4("lighting", "viewMatrix", viewMatrix);
+    renderer->SetUniformFloat("lighting", "skyDepth", skyDepth);
 
     //renderer->SetUniformFloat2("lighting", "cameraClip", depthParamNear, depthParamFar);
 
@@ -256,6 +260,9 @@ namespace blunted {
     renderer->SetUniformFloat("postprocess", "contextY", (float)(height - (view.y + view.height)));
     renderer->SetUniformFloat("postprocess", "night", cinemaFX.night);
     renderer->SetUniformFloat("postprocess", "natural", cinemaFX.natural);
+    renderer->SetUniformFloat("postprocess", "skyDepth", skyDepth);
+    renderer->SetUniformFloat("postprocess", "horizonte", cinemaFX.ciudad ? cinemaFX.horizonte : -1.0f);
+    renderer->SetUniformFloat2("postprocess", "cameraClip", depthParamNear, depthParamFar);
 
     renderer->SetViewport(view.x, height - (view.y + view.height), view.width, view.height);
 

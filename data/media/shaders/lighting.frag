@@ -21,6 +21,7 @@ uniform float contextY;
 
 //uniform vec2 cameraClip;
 
+uniform float skyDepth; // desde acá es cielo
 uniform bool has_shadow;
 uniform int blob_count;  // sombras de contacto sin mapa de sombras: (x, y, altura); altura > 1 = persona, si no la pelota
 uniform vec3 blobs[40]; // z: altura de la persona (> 0) o -altura de la pelota sobre el césped
@@ -90,7 +91,7 @@ void main(void) {
   falloff = falloff * falloff;
   // la luz se suma (blend One, One): fuera de su radio aporta 0, y el cielo lo repinta postprocess.frag (depth > 0.999).
   // Saltear esos píxeles da la misma imagen sin leer el mapa de sombras.
-  if (falloff <= 0.0 || depth > 0.999) discard;
+  if (falloff <= 0.0 || depth > skyDepth) discard;
   // (above calculation is highly incorrect but gives a nice mix between exp and linear. see
   // http://tomdalling.com/blog/modern-opengl/07-more-lighting-ambient-specular-attenuation-gamma/ for more info about the correct methods
   // (basically: "1.0 / (1.0 + x ^ 2)" )

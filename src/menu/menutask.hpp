@@ -23,6 +23,8 @@ using namespace blunted;
 enum e_MenuAction {
   e_MenuAction_Menu, // start main menu
   e_MenuAction_Game, // start game
+  e_MenuAction_City, // Ser Leyenda: a caminar por Maldonado (src/ciudad)
+  e_MenuAction_MainMenu, // de la ciudad al menú principal
   e_MenuAction_None
 };
 

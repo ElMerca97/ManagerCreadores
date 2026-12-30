@@ -13,6 +13,9 @@ uniform float contextY;
 
 uniform float night; // 1 = partido de noche (cinemática): cielo oscuro y destellos en forma de estrella sobre los focos
 uniform float natural; // 1 = video con imagen natural: poco contraste extra, sin tinte, viñeta y halo mínimos
+uniform float skyDepth;  // desde acá es cielo
+uniform float horizonte; // ciudad: altura del horizonte en la pantalla, y bruma a lo lejos; negativo = no hay ciudad
+uniform vec2 cameraClip;
 uniform int ssaoOn;     // 0 = calidad sin SSAO: su blur no hace falta
 uniform vec2 uvScale;   // resolución dinámica: la parte de los buffers que se dibujó (1,1 = entera)
 
@@ -72,8 +75,8 @@ vec3 FXAA(vec2 uv, vec3 rgbM, vec3 rgbNW, vec3 rgbNE, vec3 rgbSW, vec3 rgbSE, ve
   float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
   dir = clamp(dir * rcpDirMin, vec2(-8.0), vec2(8.0)) * px;
 
-  vec3 rgbA = 0.5 * (texture(map_accumulation, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture(map_accumulation, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
-  vec3 rgbB = rgbA * 0.5 + 0.25 * (texture(map_accumulation, uv - dir * 0.5).rgb + texture(map_accumulation, uv + dir * 0.5).rgb);
+  vec3 rgbA = 0.5 * (textureLod(map_accumulation, uv + dir * (1.0 / 3.0 - 0.5), 0.0).rgb + textureLod(map_accumulation, uv + dir * (2.0 / 3.0 - 0.5), 0.0).rgb);
+  vec3 rgbB = rgbA * 0.5 + 0.25 * (textureLod(map_accumulation, uv - dir * 0.5, 0.0).rgb + textureLod(map_accumulation, uv + dir * 0.5, 0.0).rgb);
   float lumaB = Luma(rgbB);
   return (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
 }
@@ -133,7 +136,7 @@ void main(void) {
   // sin niebla ni brillo difuso alrededor de lo claro: la imagen queda nítida
 
   // de noche: destello en estrella (largo en horizontal, corto en vertical) sobre lo que brilla mucho, como los focos
-  if (night > 0.0) {
+  if (night > 0.0 && horizonte < 0.0) {
     vec3 flare = vec3(0.0);
     for (int i = 1; i <= 4; i++) {
       float d = float(i) * 9.0;
@@ -146,7 +149,11 @@ void main(void) {
     fragColor += flare * vec3(0.8, 0.9, 1.0) * 0.12 * night;
   }
 
-  if (depth > 0.999f) fragColor = mix(horizonColor, zenithColor, smoothstep(0.35f, 1.0f, texCoord.y)); // cielo
+  if (horizonte > -0.5) {
+    vec3 sky = mix(horizonColor, zenithColor, smoothstep(horizonte, horizonte + 0.9, texCoord.y));
+    float d = cameraClip.y / (depth - cameraClip.x);
+    fragColor = depth > skyDepth ? sky : mix(fragColor, horizonColor, smoothstep(90.0, 440.0, d) * 0.96); // bruma: tapa el borde de lo cargado
+  } else if (depth > skyDepth) fragColor = mix(horizonColor, zenithColor, smoothstep(0.35f, 1.0f, texCoord.y)); // cielo
 
   float brightness = 1.0f;
   float contrastBias = mix(0.35f, 0.1f, natural); // 0 == normal .. 1 == 'fake hdri'

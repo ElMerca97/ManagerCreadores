@@ -216,10 +216,11 @@ namespace blunted {
     float bottom = -65;
     float top = 65;
 
-    left = -75;
-    right = 75;
-    bottom = -75;
-    top = 75;
+    const float half = cinemaFX.ciudad ? 55 : 75;
+    left = -half;
+    right = half;
+    bottom = -half;
+    top = half;
 
     float nearCap = -150;//-80;
     float farCap = 150;//80;
@@ -237,7 +238,7 @@ namespace blunted {
 
     // view matrix
     Quaternion ident(QUATERNION_IDENTITY);
-    Vector3 pos = (caller->GetPosition().GetNormalized(Vector3(0, 0, -1))) + camera->GetDerivedPosition().Get2D() + Vector3(0, 70, 0);
+    Vector3 pos = (caller->GetPosition().GetNormalized(Vector3(0, 0, -1))) + (cinemaFX.ciudad ? Vector3(0) : camera->GetDerivedPosition().Get2D() + Vector3(0, 70, 0)); // ciudad: el jugador está siempre cerca del origen
     //Vector3 pos = caller->GetPosition().GetNormalized();
     Quaternion rot; rot = caller->GetPosition().GetNormalized(Vector3(0, 0, -1));
     caller->shadowMaps.at(index).lightViewMatrix.ConstructInverse(pos, Vector3(1, 1, 1), rot);

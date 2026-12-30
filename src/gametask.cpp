@@ -50,6 +50,7 @@ GameTask::GameTask() {
 
   match = 0;
   menuScene = 0;
+  ciudad = 0;
 
   // prohibits deletion of the scene before this object is dead
   scene3D = GetScene3D();
@@ -65,6 +66,7 @@ void GameTask::Exit() {
 
   Action(e_GameTaskMessage_StopMatch);
   Action(e_GameTaskMessage_StopMenuScene);
+  Action(e_GameTaskMessage_StopCity);
   Music::Shutdown();
 
   ResourceManagerPool::GetInstance().CleanUp();
@@ -143,6 +145,26 @@ void GameTask::Action(e_GameTaskMessage message) {
       menuSceneLifetimeMutex.unlock();
       GetGraphicsSystem()->getPhaseMutex.unlock();
       break;
+
+    // la ciudad arma y desarma sus cosas sola (tiene su hilo de carga): los candados de dibujo los toma ella
+    case e_GameTaskMessage_StartCity: {
+      if (ciudad) break;
+      Ciudad::Escena *nueva = new Ciudad::Escena();
+      ciudadMutex.lock();
+      ciudad = nueva;
+      ciudadMutex.unlock();
+      GetScheduler()->ResetTaskSequenceTime("game");
+      break;
+    }
+
+    case e_GameTaskMessage_StopCity: {
+      ciudadMutex.lock();
+      Ciudad::Escena *vieja = ciudad;
+      ciudad = 0;
+      ciudadMutex.unlock();
+      delete vieja;
+      break;
+    }
 
     default:
       break;
@@ -225,7 +247,7 @@ void GameTask::ProcessPhase() {
   }
 
   // sin partido ni escena de menú es la intro (con su propio audio): música apagada
-  Music::Update(match ? Music::C_None : menuScene ? Music::C_Menu : Music::C_None); // en el partido, sin música: la hinchada y el relator
+  Music::Update(match ? Music::C_None : menuScene || ciudad ? Music::C_Menu : Music::C_None); // en el partido, sin música: la hinchada y el relator
 
 }
 
@@ -319,5 +341,9 @@ void GameTask::PutPhase() {
   menuSceneLifetimeMutex.lock();
   if (menuScene) menuScene->Put();
   menuSceneLifetimeMutex.unlock();
+
+  ciudadMutex.lock();
+  if (ciudad) ciudad->Put();
+  ciudadMutex.unlock();
 
 }

@@ -1,5 +1,6 @@
 #include "legendpages.hpp"
 #include "legend.hpp"
+#include "../ciudad/ciudad.hpp"
 #include "torneo.hpp"
 #include "career.hpp"
 #include "careerpages.hpp"
@@ -74,6 +75,13 @@ namespace {
   }
 }
 
+// a la calle: el menú cambia de escena (MenuTask) y abre CiudadPage
+static void EnterCity(Gui2Page *page) {
+  page->Exit();
+  GetMenuTask()->SetMenuAction(e_MenuAction_City);
+  delete page;
+}
+
 // ---------- inicio ----------
 
 LegendStartPage::LegendStartPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {
@@ -97,8 +105,7 @@ LegendStartPage::LegendStartPage(Gui2WindowManager *windowManager, const Gui2Pag
 
 void LegendStartPage::Continue() {
   Legend::Open();
-  windowManager->GetPagePath()->Clear();
-  CreatePage(e_PageID_Legend);
+  EnterCity(this);
 }
 
 void LegendStartPage::NewLegend() { CreatePage(e_PageID_Legend_New); }
@@ -198,16 +205,14 @@ void LegendNewPage::Create() {
   if (existing) {
     if (playerIDs.empty()) return;
     Legend::NewExisting(playerIDs[player->GetIndex()], format->GetIndex() == 1);
-    windowManager->GetPagePath()->Clear();
-    CreatePage(e_PageID_Legend);
+    EnterCity(this);
     return;
   }
   std::string first = firstName->GetText(), last = lastName->GetText();
   if (last.empty()) { last = first.empty() ? Tr("Leyenda", "Legend") : first; first = ""; }
   Legend::New(first, last, ROLES[position->GetIndex()], 16 + age->GetIndex(), skin->GetIndex() + 1, HAIRS[hair->GetIndex()],
               HAIRCOLORS[hairColor->GetIndex()], (165 + height->GetIndex() * 5) / 100.0f, format->GetIndex() == 1);
-  windowManager->GetPagePath()->Clear();
-  CreatePage(e_PageID_Legend);
+  EnterCity(this);
 }
 
 // ---------- la leyenda ----------
@@ -247,6 +252,7 @@ LegendPage::LegendPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
 
   // en el medio: lo que toca ahora (el mosaico grande)
   Legend::Next next;
+  Legend::Life life = Legend::Today();
   if (info.state == Legend::Signed) next = Legend::NextMatch();
   const float mw = 40;
   std::string label = info.state == Legend::FreeAgent ? Tr("Agente libre", "Free agent") : info.state == Legend::Trial ? Tr("A prueba", "On trial") :
@@ -264,33 +270,34 @@ LegendPage::LegendPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
     }
     UiStyle::Centered(wm, a, "legend_next_vs", mw * 0.5f, 10.5f, 5, "VS", 8, UiStyle::GOLD);
     UiStyle::Centered(wm, a, "legend_next_role", mw * 0.5f, 26, 2.2f, next.starter ? Tr("Sos titular", "You start") : Tr("Arrancás en el banco", "You start on the bench"), mw - 4, next.starter ? UiStyle::GOLD : UiStyle::MUTED);
-    UiStyle::TileAction(wm, a, next.starter ? Tr("Jugar el partido", "Play the match") : Tr("Simular la fecha", "Simulate the round"), 3.6f);
-    if (next.starter) a->sig_OnClick.connect(boost::bind(&LegendPage::Play, this));
-    else a->sig_OnClick.connect(boost::bind(&LegendPage::Simulate, this));
+    int days = life.matchDay - life.day;
+    UiStyle::TileAction(wm, a, days <= 0 ? Tr("Hoy: marcar el estadio en el mapa", "Today: mark the stadium on the map") : days == 1 ? Tr("Es mañana, en el estadio", "Tomorrow, at the stadium") : Tr("En ", "In ") + int_to_str(days) + Tr(" días, en el estadio", " days, at the stadium"), 2.9f);
+    a->sig_OnClick.connect([this](Gui2Button*) { GoTo(Legend::MatchPlace()); });
   } else {
     if (info.club >= 0) UiStyle::CrestImage(wm, a, "legend_club", mw * 0.5f, 6, 14, Logo(info.club));
     std::string what = info.state == Legend::FreeAgent ? Tr("Sin club", "No club") : info.club >= 0 ? Legend::TeamName(info.club) : "";
     UiStyle::Centered(wm, a, "legend_main_club", mw * 0.5f, info.club >= 0 ? 21.5f : 14, 3, what, mw - 4, UiStyle::GOLD);
     if (info.state == Legend::Trial)
       UiStyle::Centered(wm, a, "legend_main_d", mw * 0.5f, 26, 2.0f, Tr("Para firmar: nota media ", "To sign: average ") + OneDecimal(Legend::SIGN_RATING), mw - 4, UiStyle::MUTED);
-    std::string act = info.state == Legend::FreeAgent ? Tr("Esperar el llamado de un club", "Wait for a club to call") :
-                      info.state == Legend::Trial ? Tr("Jugar partido de prueba ", "Play trial match ") + int_to_str(info.trialPlayed + 1) + "/" + int_to_str(Legend::TRIAL_MATCHES) :
-                      info.state == Legend::Offer ? Tr("Firmar contrato", "Sign contract") : Tr("Empezar la temporada ", "Start season ") + int_to_str(info.season + 1);
-    UiStyle::TileAction(wm, a, act, 3.6f);
-    if (info.state == Legend::FreeAgent) a->sig_OnClick.connect(boost::bind(&LegendPage::CallTrial, this));
-    else if (info.state == Legend::Trial) a->sig_OnClick.connect(boost::bind(&LegendPage::Play, this));
-    else if (info.state == Legend::Offer) a->sig_OnClick.connect(boost::bind(&LegendPage::Sign, this));
-    else a->sig_OnClick.connect(boost::bind(&LegendPage::NewSeason, this));
+    std::string act = info.state == Legend::FreeAgent ? Tr("Ir a la sede más cercana", "Go to the nearest club") :
+                      info.state == Legend::Trial ? Tr("Ir a la cancha de la prueba ", "Go to trial match ") + int_to_str(info.trialPlayed + 1) + "/" + int_to_str(Legend::TRIAL_MATCHES) :
+                      info.state == Legend::Offer ? Tr("Ir a la sede a firmar", "Go to the club to sign") : Tr("Empezar la temporada ", "Start season ") + int_to_str(info.season + 1);
+    UiStyle::TileAction(wm, a, act, 3.2f);
+    if (info.state == Legend::Signed) a->sig_OnClick.connect(boost::bind(&LegendPage::NewSeason, this));
+    else {
+      Ciudad::Estado e = Ciudad::Ver();
+      int lugar = info.state == Legend::FreeAgent ? Ciudad::Buscar("sede", e.x, e.y) : info.state == Legend::Trial ? Legend::MatchPlace() : Ciudad::Sede(info.club);
+      a->sig_OnClick.connect([this, lugar](Gui2Button*) { GoTo(lugar); });
+    }
   }
 
   // derecha: las demás acciones, una debajo de la otra
   struct Act { std::string text; std::function<void()> fn; };
   std::vector<Act> acts;
-  if (info.state == Legend::Signed && !next.seasonOver && next.starter) acts.push_back({ Tr("Simular el partido", "Simulate the match"), boost::bind(&LegendPage::Simulate, this) });
-  if (info.state == Legend::Offer) acts.push_back({ Tr("Rechazar la oferta", "Turn it down"), boost::bind(&LegendPage::Reject, this) });
+  acts.push_back({ Tr("Seguir caminando", "Keep walking"), [this] { GoTo(-2); } });
+  acts.push_back({ Tr("Subir atributos (", "Raise attributes (") + int_to_str(life.xp) + " XP)", [this] { PlayerPreview::Hide(); CreatePage(e_PageID_Legend_Skills); } });
+  acts.push_back({ Tr("Mapa", "Map"), [this] { PlayerPreview::Hide(); CreatePage(e_PageID_Ciudad_Mapa); } });
   if (info.state == Legend::Signed) acts.push_back({ Tr("Tabla de posiciones", "League table"), boost::bind(&LegendPage::ShowTable, this) });
-  if (info.club >= 0) acts.push_back({ Tr("Entrenamiento (", "Training (") + int_to_str(Legend::TrainingsLeft()) + "/" + int_to_str(Legend::TRAININGS) + ")", [this] { PlayerPreview::Hide(); CreatePage(e_PageID_Legend_Training); } });
-  acts.push_back({ Tr("Cambiar apariencia", "Change appearance"), boost::bind(&LegendPage::Appearance, this) });
   acts.push_back({ Tr("Guardar y salir", "Save and exit"), boost::bind(&LegendPage::GoMainMenu, this) });
   float ah = (rowH - 4) / 5;
   for (size_t i = 0; i < acts.size(); i++) {
@@ -319,7 +326,7 @@ LegendPage::LegendPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
     UiStyle::Centered(wm, e, "legend_numl" + int_to_str(i), cx, 17, 2.0f, nums[i].second, colW - 1, UiStyle::MUTED);
   }
   if (info.state == Legend::Signed)
-    UiStyle::Text(wm, e, "legend_soon", 1.2f, row2H - 4, 1.8f, Tr("Próximamente: crecimiento, retiro, traspasos y la Selección.", "Coming soon: growth, retirement, transfers and the national team."), UiStyle::MUTED)->SetMaxWidth(mw - 2.4f);
+    UiStyle::Text(wm, e, "legend_soon", 1.2f, row2H - 4, 1.8f, Tr("Próximamente: retiro y la Selección.", "Coming soon: retirement and the national team."), UiStyle::MUTED)->SetMaxWidth(mw - 2.4f);
 
   Gui2Button *f = UiStyle::Tile(wm, this, "legend_t_news", 72, row2, 24, row2H, Tr("Noticias", "News"));
   std::vector<std::string> lines = Wrap(Legend::News(), 36);
@@ -334,11 +341,11 @@ void LegendPage::Reload() {
   CreatePage(e_PageID_Legend);
 }
 
-void LegendPage::ShowPlayer() {
+PlayerPreview::Look LegendLook() {
+  PlayerPreview::Look preview;
   int id = Legend::PlayerID();
   auto look = Q("select skincolor, hairstyle, haircolor, height, coalesce(eyes, 0), coalesce(eyecolor, 0), coalesce(nose, 0), coalesce(lips, 0), role from players where id = " + int_to_str(id));
-  if (look.empty()) return;
-  PlayerPreview::Look preview;
+  if (look.empty()) return preview;
   preview.skin = atoi(look[0][0].c_str());
   preview.hairstyle = look[0][1];
   preview.haircolor = look[0][2];
@@ -349,10 +356,16 @@ void LegendPage::ShowPlayer() {
   preview.nose = face[PlayerData::faceNose]; preview.lips = face[PlayerData::faceLips];
   int club = Legend::Get().club;
   auto kit = Q("select kit_url from teams where id = " + int_to_str(club));
+  preview.kit = "media/objects/players/textures/kit_calle.png"; // sin club: ropa de calle
   if (club >= 0 && !kit.empty()) {
     std::string file = look[0][8].compare(0, 2, "GK") == 0 ? "media/objects/players/textures/goalie_kit.png" : "databases/default/" + kit[0][0] + "_kit_01.png";
     if (boost::filesystem::exists(file)) preview.kit = file;
   }
+  return preview;
+}
+
+void LegendPage::ShowPlayer() {
+  PlayerPreview::Look preview = LegendLook();
   preview.x0 = previewRect[0]; preview.y0 = previewRect[1]; preview.x1 = previewRect[2]; preview.y1 = previewRect[3];
   PlayerPreview::Show(preview);
 }
@@ -363,21 +376,16 @@ void LegendPage::Process() {
   Gui2Page::Process();
 }
 
-void LegendPage::Appearance() {
-  Properties properties;
-  properties.Set("playerID", Legend::PlayerID());
-  properties.Set("appearance", 1);
-  CreatePage(e_PageID_EditorPlayer, properties); // el editor de jugadores, sólo la apariencia; guarda en la partida de la leyenda
+void LegendPage::GoTo(int lugar) {
+  if (lugar >= -1) Ciudad::Destino(lugar);
+  PlayerPreview::Hide();
+  windowManager->GetPagePath()->Clear();
+  CreatePage(e_PageID_Ciudad);
 }
-
-void LegendPage::CallTrial() { Legend::CallTrial(); Reload(); }
-void LegendPage::Sign() { Legend::Sign(); Reload(); }
-void LegendPage::Reject() { Legend::Reject(); Reload(); }
-void LegendPage::Simulate() { Legend::SimulateMatch(); Reload(); }
 void LegendPage::NewSeason() { Legend::NewSeason(); Reload(); }
 void LegendPage::ShowTable() { PlayerPreview::Hide(); CreatePage(e_PageID_Legend_Table); }
 
-void LegendPage::Play() {
+void PlayLegendMatch(Gui2Page *page) {
   bool home = true;
   int club = Legend::Get().club, rival = Legend::StartMatch(&home);
   if (rival < 0) return;
@@ -396,14 +404,15 @@ void LegendPage::Play() {
   GetMenuTask()->SetControllerSetup(sides);
   PlayerPreview::Hide();
   nextMatchF11 = Legend::IsF11(); // fútbol 8 u 11, lo que se eligió al crear la leyenda
-  OpenMatchOptions(this, [] { Legend::CancelMatch(); }); // estadio, pelota, árbitro y camisetas antes de empezar
+  OpenMatchOptions(page, [] { Legend::CancelMatch(); }); // estadio, pelota, árbitro y camisetas antes de empezar
 }
 
 void LegendPage::GoMainMenu() {
   PlayerPreview::Hide();
   Legend::Close(); // todo se guarda al momento en la partida
-  windowManager->GetPagePath()->Clear();
-  CreatePage(e_PageID_MainMenu);
+  this->Exit();
+  GetMenuTask()->SetMenuAction(e_MenuAction_MainMenu); // de la ciudad a la escena del menú
+  delete this;
 }
 
 // ---------- entrenamiento ----------
@@ -414,10 +423,10 @@ LegendTrainingPage::LegendTrainingPage(Gui2WindowManager *windowManager, const G
   int left = Legend::TrainingsLeft();
   UiStyle::Panel(wm, this, "legendtrain_bg", 5, 6, 90, 86);
   UiStyle::Title(wm, this, "legendtrain_title", 8, 8, Tr("Entrenamiento", "Training"));
-  UiStyle::Text(wm, this, "legendtrain_left", 8, 14, 2.4f, Tr("Sesiones antes del próximo partido: ", "Sessions before the next match: ") + int_to_str(left) + Tr(" de ", " of ") + int_to_str(Legend::TRAININGS),
+  UiStyle::Text(wm, this, "legendtrain_left", 8, 14, 2.4f, Tr("Te da la energía para ", "You have energy for ") + int_to_str(left) + (left == 1 ? Tr(" entrenamiento", " session") : Tr(" entrenamientos", " sessions")),
                 left > 0 ? UiStyle::GOLD : UiStyle::MUTED);
-  UiStyle::Text(wm, this, "legendtrain_help", 8, 17.5f, 2.0f, Tr("Minijuegos en la cancha con tu jugador. Cada acierto suma puntos a esa estadística: fácil x1, normal x2, difícil x3.",
-                "On-pitch minigames with your player. Every success adds points to that stat: easy x1, normal x2, hard x3."), UiStyle::MUTED)->SetMaxWidth(84);
+  UiStyle::Text(wm, this, "legendtrain_help", 8, 17.5f, 2.0f, Tr("Minijuegos en la cancha con tu jugador. Cada acierto da experiencia para subir tus atributos: fácil x1, normal x2, difícil x3.",
+                "On-pitch minigames with your player. Every success gives experience to raise your attributes: easy x1, normal x2, hard x3."), UiStyle::MUTED)->SetMaxWidth(84);
   UiStyle::Hints(wm, this, "legendtrain_hints", Tr("Flechas: elegir  ·  Enter: entrenar  ·  Esc: volver", "Arrows: select  ·  Enter: train  ·  Esc: back"));
   // arriba la dificultad; abajo una columna por estadística, tres minijuegos en cada una
   const char *LEVELS[3][2] = { { "Fácil  x1", "Easy  x1" }, { "Normal  x2", "Normal  x2" }, { "Difícil  x3", "Hard  x3" } };
@@ -470,10 +479,9 @@ void LegendTrainingPage::ProcessWindowingEvent(WindowingEvent *event) {
 
 void LegendTrainingPage::OnDrill(int kind) {
   if (!Legend::CanTrain()) return;
-  int club = Legend::Get().club;
-  auto rivals = Q("select id from teams where id != " + int_to_str(club) + " order by random() limit 1");
-  if (club < 0 || rivals.empty()) return;
   Legend::BeginTraining(kind, level);
+  int club = Legend::TrainingTeam();
+  auto rivals = Q("select id from teams where id != " + int_to_str(club) + " order by random() limit 1");
   GetMenuTask()->SetTeamIDs(int_to_str(club), rivals[0][0]);
   // como los partidos: el teclado (o el segundo mando, si hay) maneja al club de la leyenda (de local)
   const std::vector<IHIDevice*> &controllers = GetControllers();
@@ -505,7 +513,7 @@ LegendTablePage::LegendTablePage(Gui2WindowManager *windowManager, const Gui2Pag
 }
 
 void LegendPage::ProcessWindowingEvent(WindowingEvent *event) {
-  if (event->IsEscape()) { GoMainMenu(); return; }
+  if (event->IsEscape()) { GoTo(-2); return; } // otra vez a la calle
   Vector3 d = event->GetDirection();
   if (!nav.empty() && (d.coords[0] != 0 || d.coords[1] != 0)) { UiStyle::NavigateNearest(nav, d); return; } // mosaicos: al más cercano en esa dirección
   Gui2Page::ProcessWindowingEvent(event);

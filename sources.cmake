@@ -530,6 +530,11 @@ set(MENU_HEADERS
    src/menu/torneo.hpp
    src/menu/torneopages.hpp
    src/menu/legendpages.hpp
+   src/menu/ciudadpages.hpp
+   src/ciudad/ciudad.hpp
+   src/ciudad/terreno.hpp
+   src/ciudad/cuerpo.hpp
+   src/ciudad/transito.hpp
    src/menu/ingame/phasemenu.hpp
    src/menu/ingame/replaymenu.hpp
    src/menu/ingame/tacticsdebug.hpp
@@ -550,6 +555,11 @@ set(MENU_SOURCES
    src/menu/torneo.cpp
    src/menu/torneopages.cpp
    src/menu/legendpages.cpp
+   src/menu/ciudadpages.cpp
+   src/ciudad/ciudad.cpp
+   src/ciudad/terreno.cpp
+   src/ciudad/cuerpo.cpp
+   src/ciudad/transito.cpp
    src/menu/league/league_system.cpp
    src/menu/league/league_team.cpp
    src/menu/league/league_management.cpp

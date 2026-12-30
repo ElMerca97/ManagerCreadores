@@ -303,6 +303,8 @@ static LONG WINAPI CrashLog(EXCEPTION_POINTERS *e) {
   unsigned long pc = (unsigned long)e->ExceptionRecord->ExceptionAddress;
   fprintf(f, "codigo %08lx  direccion %08lx (exe+%08lx)  hilo %lu\n", (unsigned long)e->ExceptionRecord->ExceptionCode, pc, pc - base, GetCurrentThreadId());
 #ifdef _M_IX86
+  const CONTEXT *c = e->ContextRecord;
+  fprintf(f, "dato %08lx  eax %08lx ebx %08lx ecx %08lx edx %08lx esi %08lx edi %08lx\n", e->ExceptionRecord->NumberParameters > 1 ? (unsigned long)e->ExceptionRecord->ExceptionInformation[1] : 0, c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi);
   unsigned long *sp = (unsigned long*)e->ContextRecord->Esp;
   MEMORY_BASIC_INFORMATION mbi;
   if (VirtualQuery(sp, &mbi, sizeof(mbi))) {

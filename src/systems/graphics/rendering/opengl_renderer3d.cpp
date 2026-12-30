@@ -262,37 +262,6 @@ struct GLfunctions {
     SetCullingMode(e_CullingMode_Back);
   }
 
-  void drawSphere(float r, int lats, int longs) {
-  // Never called (because light.type is always set to 0) and uses deprecated methods.
-  // Possible implementation, that uses modern OpenGl can be found here:
-  // https://gist.github.com/zwzmzd/0195733fa1210346b00d
-  /*
-    int i, j;
-    for (i = 0; i <= lats; i++) {
-      float lat0 = pi * (-0.5 + (float) (i - 1) / lats);
-      float z0 = std::sin(lat0);
-      float zr0 = std::cos(lat0);
-
-      float lat1 = pi * (-0.5 + (float) i / lats);
-      float z1 = std::sin(lat1);
-      float zr1 = std::cos(lat1);
-
-      mapping.glBegin(GL_QUAD_STRIP);
-      for (j = 0; j <= longs; j++) {
-          float lng = 2 * pi * (float) (j - 1) / longs;
-          float x = std::cos(lng);
-          float y = std::sin(lng);
-
-          mapping.glNormal3f(x * zr0, y * zr0, z0);
-          mapping.glVertex3f(x * zr0 * r, y * zr0 * r, z0 * r);
-          mapping.glNormal3f(x * zr1, y * zr1, z1);
-          mapping.glVertex3f(x * zr1 * r, y * zr1 * r, z1 * r);
-      }
-      mapping.glEnd();
-    }
-   */
-  }
-
   namespace { GLuint sinDatos = 0; } // VAO vacío: los vértices los arma el shader con gl_VertexID y gl_InstanceID
 
   void OpenGLRenderer3D::RenderGrass(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height) {
@@ -414,59 +383,43 @@ struct GLfunctions {
       SetUniformFloat(currentShader->first, "lightRadius", light.radius);
       SetUniformFloat3(currentShader->first, "lightPosition", light.position.coords[0], light.position.coords[1], light.position.coords[2]);
 
-      int quad_or_sphere = 1;
-      if (light.type == 0) {
-
-      quad_or_sphere = 0;  // directional light: visible anyway, everywhere.
-                           // draw fullscreen quad
-
-      } else if (light.type == 1) { // sphere
-        AABB aabb = light.aabb;
-        // get the spherical bounding box of the aabb
-        // if the camera is inside this sphere, draw a fullscreen quad instead of a sphere
-        // else, the sphere wouldn't be rendered..
-        //float boundingSphereRadius = aabb.GetRadius();//light.position.GetDistance(Vector3(aabb.minxyz.coords[0], aabb.minxyz.coords[1], aabb.minxyz.coords[2]));
-        if (cameraPos.GetDistance(light.position) <= aabb.GetRadius()) {
-          // cam is within light radius, draw all
-          quad_or_sphere = 0;
-        } else {
-          quad_or_sphere = 1;
+      // siempre un cuadrado de pantalla entera; las luces puntuales (faroles de la ciudad) se recortan a donde llegan
+      bool recorte = false;
+      if (light.type == 1) {
+        const Matrix4 m = projectionMatrix * viewMatrix;
+        float x0 = 1, y0 = 1, x1 = -1, y1 = -1;
+        recorte = true;
+        for (int c = 0; c < 8 && recorte; c++) {
+          const float p[3] = { light.position.coords[0] + (c & 1 ? light.radius : -light.radius), light.position.coords[1] + (c & 2 ? light.radius : -light.radius), light.position.coords[2] + (c & 4 ? light.radius : -light.radius) };
+          auto fila = [&](int k) { return (float)(m.elements[k * 4] * p[0] + m.elements[k * 4 + 1] * p[1] + m.elements[k * 4 + 2] * p[2] + m.elements[k * 4 + 3]); };
+          float w = fila(3);
+          if (w < 0.2f) { recorte = false; break; } // la cámara está adentro o al lado: pantalla entera
+          float x = clamp(fila(0) / w, -1.0f, 1.0f), y = clamp(fila(1) / w, -1.0f, 1.0f);
+          x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y);
+        }
+        if (recorte) {
+          GLint v[4];
+          mapping.glGetIntegerv(GL_VIEWPORT, v);
+          mapping.glEnable(GL_SCISSOR_TEST);
+          mapping.glScissor(v[0] + int((x0 * 0.5f + 0.5f) * v[2]), v[1] + int((y0 * 0.5f + 0.5f) * v[3]), int((x1 - x0) * 0.5f * v[2]) + 2, int((y1 - y0) * 0.5f * v[3]) + 2);
         }
       }
 
-      if (quad_or_sphere == 0) {
+      SetCullingMode(e_CullingMode_Off);
+      SetDepthFunction(e_DepthFunction_Always);
 
-        // QUAD
-
-        SetCullingMode(e_CullingMode_Off);
-        SetDepthFunction(e_DepthFunction_Always);
-
-        Matrix4 orthoMatrix = CreateOrthoMatrix(-1, 1, -1, 1, 0.0f, 1.0f);
-        SetMatrix("projectionMatrix", orthoMatrix);
-        Matrix4 xviewMatrix(MATRIX4_IDENTITY);
-        xviewMatrix.SetTranslation(Vector3(0, 0, -0.5f));
-        SetMatrix("viewMatrix", xviewMatrix);
-        Matrix4 modelMatrix(MATRIX4_IDENTITY);
-        SetMatrix("modelMatrix", modelMatrix);
+      Matrix4 orthoMatrix = CreateOrthoMatrix(-1, 1, -1, 1, 0.0f, 1.0f);
+      SetMatrix("projectionMatrix", orthoMatrix);
+      Matrix4 xviewMatrix(MATRIX4_IDENTITY);
+      xviewMatrix.SetTranslation(Vector3(0, 0, -0.5f));
+      SetMatrix("viewMatrix", xviewMatrix);
+      Matrix4 modelMatrix(MATRIX4_IDENTITY);
+      SetMatrix("modelMatrix", modelMatrix);
 
       mapping.glBindVertexArray(quadBuffer.vertexArrayID);
       mapping.glDrawArrays(GL_TRIANGLES, 0, 6);
       mapping.glBindVertexArray(0);
-    } else {  // Never called (because light.type is always set to 0)
-        // SPHERE
-
-        SetCullingMode(e_CullingMode_Back);
-        SetDepthFunction(e_DepthFunction_Less);
-
-        AABB aabb = light.aabb;
-
-        SetMatrix("projectionMatrix", projectionMatrix);
-        SetMatrix("viewMatrix", viewMatrix);
-        Matrix4 modelMatrix(MATRIX4_IDENTITY);
-        modelMatrix.SetTranslation(light.position);
-        SetMatrix("modelMatrix", modelMatrix);
-        drawSphere(aabb.GetRadius() * 0.52f, 6, 6);
-      }
+      if (recorte) mapping.glDisable(GL_SCISSOR_TEST);
 
       if (light.hasShadow) {
         mapping.glBindTexture(GL_TEXTURE_2D, 0);
@@ -1216,6 +1169,8 @@ struct GLfunctions {
     }
 
     void OpenGLRenderer3D::UpdateVertexBuffer(VertexBufferID vertexBufferID, float *vertices, unsigned int verticesDataSize) {
+      // el driver puede esperar acá a que la placa termine el cuadro anterior: también es tiempo de render
+      struct Espera { std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now(); ~Espera() { if (!dynFrameBegun) dynBusy += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); } } espera;
       int writeVertexBufferID = vertexBufferID.bufferID;
       int writeVertexArrayID = vertexBufferID.vertexArrayID;
 

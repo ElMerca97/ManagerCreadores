@@ -28,6 +28,8 @@ namespace blunted {
       void TriangleMeshWasUpdatedExternally(unsigned int verticesDataSize, std::vector<unsigned int> indices);
       VertexBufferID CreateOrUpdateVertexBuffer(Renderer3D *renderer3D, bool dynamicBuffer);
 
+      void FreeCopy() { delete [] vertices; vertices = 0; std::vector<unsigned int>().swap(indices); } // ya está en la placa y no se va a cambiar
+
       float *GetTriangleMesh();
 
       int GetID();

@@ -7,6 +7,7 @@
 #include "utils/gui2/widgets/button.hpp"
 #include "utils/gui2/widgets/editline.hpp"
 #include "utils/gui2/widgets/choice.hpp"
+#include "playerpreview.hpp"
 
 using namespace blunted;
 
@@ -34,15 +35,10 @@ class LegendNewPage : public Gui2Page {
 class LegendPage : public Gui2Page {
   public:
     LegendPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
-    void CallTrial();
-    void Play();
-    void Sign();
-    void Reject();
-    void Simulate();
+    void GoTo(int lugar); // lo marca en el GPS y vuelve a la calle
     void NewSeason();
     void ShowTable();
     void GoMainMenu();
-    void Appearance();
     virtual void ProcessWindowingEvent(WindowingEvent *event);
     virtual void Process();
   protected:
@@ -51,6 +47,9 @@ class LegendPage : public Gui2Page {
     int previewRect[4];
     std::vector<Gui2Button*> nav; // los mosaicos
 };
+
+PlayerPreview::Look LegendLook(); // cómo se ve tu jugador, con la camiseta de su club
+void PlayLegendMatch(Gui2Page *page); // el próximo partido: opciones de partido y a la cancha
 
 class LegendTrainingPage : public Gui2Page {
   public:

@@ -16,6 +16,7 @@ in vec3 frag_normal;
 in vec3 frag_texcoord;
 in vec3 frag_tangent;
 in vec3 frag_bitangent;
+flat in float frag_tint; // -(color 565 + 65536 si tiñe toda la textura); sin eso, sólo donde el alfa es 0.5
 
 out vec4 stdout0;
 out vec4 stdout1;
@@ -25,6 +26,10 @@ void main(void) {
 
   vec4 base = texture2D(map_albedo, frag_texcoord.st);
   if (base.a < 0.12) discard;
+  if (frag_tint < -0.5) {
+    int t = int(0.5 - frag_tint);
+    if (t >= 65536 || base.a < 0.75) base.rgb *= pow(vec3((t >> 11) & 31, (t >> 5) & 63, t & 31) / vec3(31.0, 63.0, 31.0), vec3(2.2));
+  }
   vec3 bump;
   if (materialbools.x == 1.0f) {
     bump = normalize(texture2D(map_normal, frag_texcoord.st).xyz * 2.0 - 1.0);

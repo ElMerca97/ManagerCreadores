@@ -10,6 +10,7 @@
 
 #include "onthepitch/match.hpp"
 #include "menu/menuscene.hpp"
+#include "ciudad/ciudad.hpp"
 
 #include "hid/keyboard.hpp"
 #include "hid/gamepad.hpp"
@@ -64,6 +65,8 @@ enum e_GameTaskMessage {
   e_GameTaskMessage_StopMatch,
   e_GameTaskMessage_StartMenuScene,
   e_GameTaskMessage_StopMenuScene,
+  e_GameTaskMessage_StartCity,
+  e_GameTaskMessage_StopCity,
   e_GameTaskMessage_None
 };
 
@@ -94,8 +97,9 @@ class GameTask : public IUserTask {
   protected:
     Match *match;
     MenuScene *menuScene;
+    Ciudad::Escena *ciudad;
 
-    boost::mutex menuSceneLifetimeMutex;
+    boost::mutex menuSceneLifetimeMutex, ciudadMutex;
 
     boost::shared_ptr<Scene3D> scene3D;
 

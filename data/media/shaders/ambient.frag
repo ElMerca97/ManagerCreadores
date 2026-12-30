@@ -21,6 +21,8 @@ uniform float contextX;
 uniform float contextY;
 
 uniform vec2 cameraClip;
+uniform float skyDepth; // desde acá es cielo
+uniform float ambiente; // 1 = de día; la ciudad la baja de noche
 uniform vec2 uvScale; // resolución dinámica: la parte de los buffers que se dibujó (1,1 = entera)
 
 const int SSAO_kernelSize = 32; // don't make larger than this: 32 is hardcoded in source, so no more sample positions exist
@@ -77,7 +79,7 @@ void main(void) {
   float up = clamp(normal.z * 0.5 + 0.5, 0.0, 1.0);
   vec3 ambient = mix(vec3(0.11, 0.12, 0.12), vec3(0.16, 0.18, 0.22), up);
   vec3 baseDesaturated = vec3((base.r + base.g + base.b) / 3);
-  base = mix(baseDesaturated, base, 0.45) * ambient; // antes 0.3: las sombras conservan algo más de color
+  base = mix(baseDesaturated, base, 0.45) * ambient * ambiente; // antes 0.3: las sombras conservan algo más de color
 
   // screen space ambient occlusion
   // normal-oriented hemisphere method, (c) john chapman
@@ -87,7 +89,7 @@ void main(void) {
   float SSAO_radius = 0.18f;//0.12f;
 
   float SSAO = 1.0;
-  if (SSAO_samples > 0 && depth < 0.999) { // el cielo no tiene oclusión: se ahorra todo el bucle
+  if (SSAO_samples > 0 && depth < skyDepth) { // el cielo no tiene oclusión: se ahorra todo el bucle
   SSAO = 0.0;
 
   vec3 viewPosition = vec3(viewMatrix * vec4(worldPosition, 1.0f));

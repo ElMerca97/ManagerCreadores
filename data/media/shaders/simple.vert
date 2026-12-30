@@ -34,6 +34,7 @@ out vec3 frag_normal;
 out vec3 frag_texcoord;
 out vec3 frag_tangent;
 out vec3 frag_bitangent;
+flat out float frag_tint; // ciudad: color de cada casa, árbol o auto (src/ciudad); 0 = el de la textura
 
 void main(void) {
   mat4 modelViewMatrix = viewMatrix * modelMatrix;
@@ -44,6 +45,7 @@ void main(void) {
 	frag_tangent = normalMatrix * tangent;
 	frag_bitangent = normalMatrix * bitangent;
   frag_texcoord.st = texcoord.st;
+  frag_tint = texcoord.z;
 
   gl_Position = projectionMatrix * frag_position;
 }

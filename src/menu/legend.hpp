@@ -44,14 +44,13 @@ namespace Legend {
   Info Get();
   std::string News();            // lo último que pasó, para la pantalla de la leyenda
   std::string TeamName(int teamID);
-  void CallTrial();              // agente libre: un club al azar (que no te haya probado) te llama
   int StartMatch(bool *clubHome = 0); // rival del próximo partido (en la prueba, uno al azar y tu club de local); -1 sin club
   bool MatchPending();
   void CancelMatch();            // se abandonó: no cuenta
   void FinishMatch(int goalsFor, int goalsAgainst, float rating, int goals);
   void Sign();                   // aceptar la oferta: empieza la temporada
   Next NextMatch();
-  void SimulateMatch();          // la próxima fecha sin jugarla (titular o desde el banco)
+  void SimulateMatch(bool absent = false); // la próxima fecha sin jugarla (titular o desde el banco); absent: no fuiste
   void NewSeason();              // terminada la liga, la siguiente (un año más)
   std::vector<Career::TableRow> Table();
   SeasonStats Stats(int season); // 0: toda la carrera
@@ -59,16 +58,47 @@ namespace Legend {
   int PlayerID();                // id en la base del jugador de la leyenda
   int LockedPlayerID();
 
-  // entrenamiento: hasta TRAININGS minijuegos entre partido y partido (onthepitch/drill.cpp); level 0-2 (más difícil, más puntos)
-  const int TRAININGS = 5;
+  // entrenamiento: minijuegos en la cancha (onthepitch/drill.cpp); level 0-2 (más difícil, más experiencia)
+  const int TRAIN_ENERGY = 20; // lo que cansa cada sesión (y una hora del día)
   enum TrainStat { T_Attack, T_Movement, T_Stamina, T_Defense, T_Count };
   int TrainingsLeft();
-  bool CanTrain();               // tenés club y te quedan sesiones
+  bool CanTrain();               // te alcanza la energía; sin club se juega con un equipo prestado
+  int TrainingTeam();            // con qué equipo se entrena
   int TrainStatOf(int drillKind);
   std::string TrainStatName(int stat);
-  void BeginTraining(int drillKind, int level); // descuenta la sesión al empezar (abandonar no la devuelve)
+  void BeginTraining(int drillKind, int level); // gasta la energía al empezar (abandonar no la devuelve)
   bool Training();
   void FinishTraining(int score);          // el mismo, sólo mientras se juega su partido (el control queda fijo en él); si no, -1
+
+  // ---------- mundo abierto (src/ciudad): el día a día de la leyenda, tabla "ciudad" de la partida
+  const int WAKE = 480, PASS_OUT = 1560; // minutos del día: te levantás a las 8; a las 2 de la mañana te dormís donde estés
+  const int FOOD_PRICE = 250, FOOD_ENERGY = 25, GYM_PRICE = 150, GYM_XP = 25, WIN_PAY = 1500, BENCH_PAY = 700, GOAL_PAY = 500, TAXI_PRICE = 200, APPLY_DAYS = 3;
+  struct Life {
+    int day = 1, money = 0, xp = 0, matchDay = 0, boots = 0; // matchDay: día del próximo partido, 0 si no hay
+    float minute = WAKE, energy = 100;
+    bool matchToday() const { return matchDay > 0 && matchDay <= day; }
+  };
+  Life Today();
+  void EnterCity();              // pasa lo guardado a la escena (antes de armarla)
+  void SaveCity();               // y al revés: hora, energía y dónde estás
+  int MatchPlace();              // dónde se juega el próximo partido (Ciudad::Lugares), -1 si no hay
+  std::string Goal();            // qué te conviene hacer ahora
+  void Sleep(bool passedOut = false); // al otro día, en tu casa; si te perdiste el partido, se nota
+  bool Eat();
+  bool Gym();
+  int BootsPrice();              // el próximo par; 0: ya tenés los mejores
+  bool BuyBoots();
+
+  // solicitudes en las sedes
+  enum Answer { A_None = 0, A_Rejected = 1, A_Trial = 2, A_Contract = 3 };
+  int ClubLevel(int club);       // media del plantel
+  Answer LastAnswer(int club, int *daysLeft); // lo que te contestaron en los últimos APPLY_DAYS días
+  Answer Apply(int club);
+  void SignWith(int club);       // con contrato ofrecido: te vas a ese club
+
+  // experiencia: sube los 6 atributos de la carta (CARD_LABELS)
+  int UpgradeCost(int attribute); // 0: ya no sube más
+  bool Upgrade(int attribute);
 }
 
 #endif

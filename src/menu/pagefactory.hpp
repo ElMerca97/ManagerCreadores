@@ -105,7 +105,11 @@ enum e_PageID {
   e_PageID_Torneo_Table,
   e_PageID_Torneo_Champion,
   e_PageID_Career_Choice,
-  e_PageID_Legend_Training
+  e_PageID_Legend_Training,
+  e_PageID_Legend_Skills,
+  e_PageID_Ciudad,
+  e_PageID_Ciudad_Mapa,
+  e_PageID_Ciudad_Lugar
 };
 
 class PageFactory : public Gui2PageFactory {

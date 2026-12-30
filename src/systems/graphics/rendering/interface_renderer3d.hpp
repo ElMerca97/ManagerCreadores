@@ -25,6 +25,9 @@ namespace blunted {
 
   // Cinemática (onthepitch/cinematic.cpp): la escribe el partido y la leen los shaders; carreras benignas (floats sueltos).
   struct CinemaFX {
+    bool ciudad = false;   // mundo abierto (src/ciudad): se ve a 500 m, con bruma a lo lejos, y la sombra va centrada en el jugador
+    float horizonte = 0.5f; // ciudad: altura del horizonte en la pantalla (0 abajo, 1 arriba)
+    float ambiente = 1;     // ciudad: luz de ambiente según la hora
     float night = 0;     // 1 = partido de noche: cielo oscuro y destellos en los focos (postprocess)
     float natural = 0;   // 1 = imagen natural para el video: sin el contraste, tinte, halo y viñeta del juego (postprocess)
     int logo = 0;        // 1 Nexora, 2 Maldonado Creadores: las imágenes "cinema_*" se dibujan con el shader cinema

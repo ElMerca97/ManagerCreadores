@@ -44,6 +44,8 @@
 #include <fstream>
 #include <boost/thread/mutex.hpp>
 #include "legend.hpp"
+#include "legendpages.hpp"
+#include "../ciudad/ciudad.hpp"
 
 extern boost::mutex creadoresShotMutex; // systems/graphics/rendering/opengl_renderer3d.cpp
 extern std::string creadoresShotPath;
@@ -432,6 +434,23 @@ namespace {
       std::vector<Gui2View*> children = GetMenuTask()->GetWindowManager()->GetRoot()->GetChildren();
       for (int i = (int)children.size() - 1; i >= 0; i--) if (Gui2Page *p = dynamic_cast<Gui2Page*>(children[i])) { p->CreatePage(atoi(arg.c_str())); break; }
     }
+    else if (cmd == "leyenda") { // leyenda nueva | leyenda seguir: a la ciudad sin pasar por los menús
+      if (arg == "nueva") Legend::New("Prueba", "Ciudad", "CF", 18, 2, "short01", "brown", 1.78f); else Legend::Open();
+      std::vector<Gui2View*> children = GetMenuTask()->GetWindowManager()->GetRoot()->GetChildren();
+      for (int i = (int)children.size() - 1; i >= 0; i--) if (Gui2Page *p = dynamic_cast<Gui2Page*>(children[i])) { p->Exit(); delete p; break; }
+      GetMenuTask()->SetMenuAction(e_MenuAction_City);
+    } else if (cmd == "ciudad") { // ciudad <x> <y> <rumbo en grados> <hora> | ciudad <tipo de lugar> [club]: aparecer ahí
+      Ciudad::Estado e = Ciudad::Ver();
+      char tipo[32] = ""; int club = 0; float g = 0, h = -1;
+      if (sscanf(arg.c_str(), "%f %f %f %f", &e.x, &e.y, &g, &h) >= 2) e.rumbo = g * pi / 180;
+      else if (sscanf(arg.c_str(), "%31s %d", tipo, &club) >= 1) {
+        int i = club ? Ciudad::Sede(club) : Ciudad::Buscar(tipo, e.x, e.y);
+        if (i >= 0) { const Ciudad::Lugar &l = Ciudad::Lugares()[i]; e.x = l.x; e.y = l.y; e.rumbo = l.rumbo; }
+      }
+      if (h >= 0) e.minuto = h * 60;
+      e.camara = e.rumbo;
+      Ciudad::Poner(e);
+    } else if (cmd == "dondeestoy") { Ciudad::Estado e = Ciudad::Ver(); Log(e_Notice, "Ciudad", "estado", real_to_str(e.x) + " " + real_to_str(e.y) + " rumbo " + real_to_str(e.rumbo) + " min " + real_to_str(e.minuto) + " energia " + real_to_str(e.energia) + " lista " + int_to_str(e.lista) + " cerca " + (e.cerca >= 0 ? Ciudad::Lugares()[e.cerca].nombre : "-") + " calle " + e.calle); }
     else if (cmd == "quit") EnvironmentManager::GetInstance().SignalQuit();
     else Log(e_Warning, "script", "run", "orden desconocida: " + line);
   }
@@ -443,7 +462,34 @@ void MenuTask::ProcessPhase() {
   RunScript();
   SyncGamepads();
 
-  if (menuAction == e_MenuAction_Menu) {
+  if (menuAction == e_MenuAction_Menu && Legend::IsActive() && !Torneo::IsActive() && !MatchBridge::Active()) {
+    // Ser Leyenda, después de un partido o un entrenamiento: otra vez a la ciudad; si se abandonó, no cuenta
+    Legend::CancelMatch();
+    menuAction = e_MenuAction_City;
+  }
+
+  if (menuAction == e_MenuAction_City) {
+
+    windowManager->GetPagePath()->Clear();
+    bool fromMatch = GetGameTask()->GetMatch() != 0;
+    GetGameTask()->Action(e_GameTaskMessage_StopMatch);
+    GetGameTask()->Action(e_GameTaskMessage_StopMenuScene);
+    Legend::EnterCity();
+    Ciudad::Aspecto(LegendLook());
+    GetGameTask()->Action(e_GameTaskMessage_StartCity);
+    Properties properties;
+    properties.Set("news", fromMatch ? 1 : 0);
+    windowManager->GetPageFactory()->CreatePage((int)e_PageID_Ciudad, properties, 0);
+
+  } else if (menuAction == e_MenuAction_MainMenu) {
+
+    windowManager->GetPagePath()->Clear();
+    GetGameTask()->Action(e_GameTaskMessage_StopCity);
+    GetGameTask()->Action(e_GameTaskMessage_StartMenuScene);
+    Properties properties;
+    windowManager->GetPageFactory()->CreatePage((int)e_PageID_MainMenu, properties, 0);
+
+  } else if (menuAction == e_MenuAction_Menu) {
 
     windowManager->GetPagePath()->Clear();
 
@@ -462,10 +508,6 @@ void MenuTask::ProcessPhase() {
       // Liga: al centro del torneo (o al campeón, si fue la final); si el partido se abandonó, no cuenta
       Torneo::CancelMatch();
       windowManager->GetPageFactory()->CreatePage((int)(Torneo::GetState() == Torneo::S_Finished && Torneo::JustFinished() ? e_PageID_Torneo_Champion : e_PageID_Torneo), properties, 0);
-    } else if (Legend::IsActive()) {
-      // Ser Leyenda: a la pantalla de la leyenda; si el partido se abandonó, no cuenta
-      Legend::CancelMatch();
-      windowManager->GetPageFactory()->CreatePage((int)e_PageID_Legend, properties, 0);
     } else if (Career::IsActive()) {
       // volver al centro de mando; si el partido se abandonó antes del final, no cuenta
       Career::CancelUserMatch();
@@ -487,6 +529,7 @@ void MenuTask::ProcessPhase() {
   } else if (menuAction == e_MenuAction_Game) {
 
     GetGameTask()->Action(e_GameTaskMessage_StopMenuScene);
+    GetGameTask()->Action(e_GameTaskMessage_StopCity);
     GetGameTask()->Action(e_GameTaskMessage_StartMatch);
 
   }
