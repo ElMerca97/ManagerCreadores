@@ -74,7 +74,7 @@ namespace Legend {
   const int WAKE = 480, PASS_OUT = 1560; // minutos del día: te levantás a las 8; a las 2 de la mañana te dormís donde estés
   const int FOOD_PRICE = 250, FOOD_ENERGY = 25, GYM_PRICE = 150, GYM_XP = 25, WIN_PAY = 1500, BENCH_PAY = 700, GOAL_PAY = 500, TAXI_PRICE = 200, APPLY_DAYS = 3;
   struct Life {
-    int day = 1, money = 0, xp = 0, matchDay = 0, boots = 0; // matchDay: día del próximo partido, 0 si no hay
+    int day = 1, money = 0, xp = 0, matchDay = 0, boots = 0, vehicle = 0; // matchDay: día del próximo partido, 0 si no hay
     float minute = WAKE, energy = 100;
     bool matchToday() const { return matchDay > 0 && matchDay <= day; }
   };
@@ -88,6 +88,8 @@ namespace Legend {
   bool Gym();
   int BootsPrice();              // el próximo par; 0: ya tenés los mejores
   bool BuyBoots();
+  int VehiclePrice(int vehicle); // Ciudad::Datos; te toman el que tenés a mitad de precio
+  bool BuyVehicle(int vehicle);
 
   // solicitudes en las sedes
   enum Answer { A_None = 0, A_Rejected = 1, A_Trial = 2, A_Contract = 3 };

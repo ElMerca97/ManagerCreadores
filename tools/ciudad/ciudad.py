@@ -126,6 +126,11 @@ casas.edificios(); casas.canchas(); casas.estadio(); casas.comercios(); casas.se
 
 # ---------- piso: cada cuadra se triangula con todos los polígonos juntos y cada triángulo se queda con el de más prioridad
 import time; print('piso', len(POLI), 's', round(time.process_time()), flush=True)
+def dentro_de(q, X, Y): # par-impar, para muchos puntos a la vez
+    r = np.zeros(len(X), bool)
+    for (xa, ya), (xb, yb) in zip([q[-1], *q[:-1]], q):
+        if ya != yb: r ^= ((ya > Y) != (yb > Y)) & (X < xa + (Y - ya) * (xb - xa) / (yb - ya))
+    return r
 cajas = [(min(p[0] for p in z[3]), min(p[1] for p in z[3]), max(p[0] for p in z[3]), max(p[1] for p in z[3])) for z in POLI]; tris = 0
 for cj in range(NY):
     print('fila', cj, 's', round(time.process_time(), 1), flush=True)
@@ -133,10 +138,12 @@ for cj in range(NY):
         ox, oy = X0 + ci * C, Y0 + cj * C; l = [i for i, b in enumerate(cajas) if b[2] > ox and b[0] < ox + C and b[3] > oy and b[1] < oy + C]
         V, F = [Vector(v) for v in ((0, 0), (C, 0), (C, C), (0, C))], [[0, 1, 2, 3]]
         for i in l: k = len(V); q = POLI[i][3]; V += [Vector((x - ox, y - oy)) for x, y in q]; F.append(list(range(k, k + len(q))))
-        v, _, f, _, _, of = delaunay_2d_cdt(V, [], F, 0, 1e-3); m = chunk(ox + 1, oy + 1)[0]; borde = {}; grupos = {}
-        for t, o in zip(f, of):
-            if 0 not in o or len(t) != 3: continue
-            g = max(((POLI[l[k - 1]][0], l[k - 1]) for k in o if k), default=None); mat, tin = (POLI[g[1]][1], POLI[g[1]][2]) if g else (PAS, SECO)
+        v, _, f, _, _, _ = delaunay_2d_cdt(V, [], F, 0, 1e-3); m = chunk(ox + 1, oy + 1)[0]; borde = {}; grupos = {}
+        f = [t for t in f if len(t) == 3]; X, Y = (np.array([sum(v[i][e] for i in t) / 3 for t in f]) for e in (0, 1)); de = np.full(len(f), -1)
+        for i in sorted(l, key=lambda i: (POLI[i][0], i)): de[dentro_de([(x - ox, y - oy) for x, y in POLI[i][3]], X, Y)] = i # por el centro del triángulo: la lista de caras de origen que da Blender viene mal en algunas cuadras
+        for t, x, y, g in zip(f, X, Y, de):
+            if not (0 < x < C and 0 < y < C): continue
+            mat, tin = (POLI[g][1], POLI[g][2]) if g >= 0 else (PAS, SECO)
             alto = 0 if mat == ASF else ALTO; grupos.setdefault((mat, tin), []).append(t)
             for k in range(3): borde[(t[k], t[(k + 1) % 3])] = alto
         for (mat, tin), ts in grupos.items():

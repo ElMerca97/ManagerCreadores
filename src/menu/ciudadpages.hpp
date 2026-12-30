@@ -23,7 +23,7 @@ class CiudadPage : public Gui2Page {
     void Datos();     // hora, energía, plata, calle, dónde entrar
     void Minimapa();
     Gui2Image *mapa = 0, *barra = 0, *tapa = 0;
-    Gui2Caption *hora = 0, *plata = 0, *calle = 0, *accion = 0, *meta = 0, *lejos = 0, *cargando = 0;
+    Gui2Caption *hora = 0, *plata = 0, *calle = 0, *accion = 0, *meta = 0, *lejos = 0, *velocidad = 0, *ayuda = 0, *cargando = 0;
     std::vector<Gui2View*> aviso; // la noticia del partido o del entrenamiento, unos segundos
     unsigned long avisoHasta = 0, guardado = 0;
     int vuelta = 0, cerca = -2, energia = -1;

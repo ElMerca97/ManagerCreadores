@@ -20,6 +20,7 @@
 #include "menu/music.hpp"
 #include "menu/career.hpp"
 #include "menu/legend.hpp"
+#include "ciudad/ciudad.hpp"
 #include "onthepitch/team.hpp"
 
 // Velocidad del partido como en ManagerCreadores_Final (MatchConfig.SPEEDS, teclas 1-5): se procesan varios pasos

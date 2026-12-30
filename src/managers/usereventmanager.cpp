@@ -23,6 +23,7 @@
 
 #include <algorithm>
 
+bool creadoresMouseCamera = false; // la ciudad mueve la cámara con el botón derecho apretado (ciudad/ciudad.cpp)
 int creadoresMouseWheel = 0; // la lee (y pone a cero) la cámara del partido, onthepitch/match.cpp
 // mando, lo mismo que el teclado tiene en el partido: R3 = otra cámara (F1-F10), L3 = restablecerla (Retroceso),
 // stick derecho arriba/abajo = zoom (+ -; suma a la rueda) y a los costados = velocidad (1-5). Los leen match.cpp y gametask.cpp
@@ -238,6 +239,7 @@ namespace blunted {
         mousePressedMutex.lock();
         mousePressed[event.button.button] = true;
         mousePressedMutex.unlock();
+        if (event.button.button == SDL_BUTTON_RIGHT && creadoresMouseCamera) SDL_SetRelativeMouseMode(SDL_TRUE); // sin tope en el borde de la pantalla
         break;
       case SDL_MOUSEWHEEL:
         creadoresMouseWheel += event.wheel.y;
@@ -246,6 +248,7 @@ namespace blunted {
         mousePressedMutex.lock();
         mousePressed[event.button.button] = false;
         mousePressedMutex.unlock();
+        if (event.button.button == SDL_BUTTON_RIGHT) SDL_SetRelativeMouseMode(SDL_FALSE);
         break;
       case SDL_JOYAXISMOTION:
         joyID = Slot(event.jaxis.which);

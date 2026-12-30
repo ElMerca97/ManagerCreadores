@@ -2523,7 +2523,8 @@ struct GLfunctions {
         }
 
         bool pad = event.type >= SDL_JOYAXISMOTION && event.type <= SDL_CONTROLLERDEVICEREMAPPED; // el mando, siempre
-        if (contextIsActive || pad) { // context must be active
+        bool soltar = event.type == SDL_MOUSEBUTTONUP; // siempre: si no, al volver el botón quedaría apretado
+        if (contextIsActive || pad || soltar) { // context must be active
           UserEventManager::GetInstance().InputSDLEvent(event);
         }
 

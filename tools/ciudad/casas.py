@@ -1,7 +1,7 @@
 # Casas, edificios, comercios, canchas, estadio, plazas y todo lo que va en la vereda.
 from base import *
 import sqlite3
-def iniciar(g): globals().update({k: v for k, v in g.items() if not k.startswith('__')}); indice(); TIPO.update({**{RUBRO[k]: 'comida' for k in COMIDA}, 'CASA DE DEPORTES': 'deportes', 'BARBERÍA': 'barberia', 'GIMNASIO': 'gimnasio'})
+def iniciar(g): globals().update({k: v for k, v in g.items() if not k.startswith('__')}); indice(); TIPO.update({**{RUBRO[k]: 'comida' for k in COMIDA}, 'CASA DE DEPORTES': 'deportes', 'BARBERÍA': 'barberia', 'GIMNASIO': 'gimnasio', 'AUTOMOTORA': 'vehiculos'})
 LUG, MINI = [], [] # lugares donde se puede entrar: tipo, x, y, hacia dónde mira la puerta, nombre
 MUROS = [hexa(c) for c in 'f3efe4 f3efe4 efe6d2 e9dcc0 f6f4ef f6f4ef e8d3b0 dcc7a0 e3c9b4 d9e2e4 c9d6da dfe6d3 e6d9e0 d8a98a c98d6b e7c66f b9c4b0 cfd3d6 f0d9c8 a9bccb'.split()]
 TECHOS = [hexa(c) for c in 'ffffff d9d5cc c9b3a6 b85f48 a9adb0 e8e4da'.split()]
@@ -386,7 +386,7 @@ def calle():
                         if k % 7 == (0 if sd > 0 else 3): pon('farola' if gran or math.hypot(x, y) < 500 else 'poste', *Q(s, sd * (hw + .45)), ALTO, g + (math.pi if sd > 0 else 0)); bajo(disco(*Q(s, sd * (hw + .45)), .3, 6)); 
                         elif k % 2 == (sd > 0) and R.random() < (.62 if not gran else .4) and ocu.en(*Q(s, sd * (hw + 2.4))) & 8 == 0: pon(sp if R.random() < .8 else R.choice(('acacia', 'ceibo', 'roble', 'palmera')), x, y, ALTO, R.random() * 6, R.uniform(.45, .68) if sp == 'platano' else R.uniform(.7, 1) if sp in ('acacia', 'ceibo') else R.uniform(.35, .5)); bajo(disco(x, y, .3, 6))
                     x, y = Q(s, sd * (hw - 1.05))
-                    if (v['h'] == 'residential' or math.hypot(x, y) < 700) and not v['rot'] and R.random() < (.42 if math.hypot(x, y) < 450 else .2) and all(ocu.en(*Q(s + q, sd * (hw + .8))) & 1 == 0 for q in (-4, 0, 4)) and lejos_cruce(x, y, 13) and dentro(x, y, 5): # estacionados
+                    if (v['h'] == 'residential' or math.hypot(x, y) < 700) and not v['rot'] and (sd < 0 or v['uni'] or v['a'] > 8.8) and R.random() < (.42 if math.hypot(x, y) < 450 else .2) and all(ocu.en(*Q(s + q, sd * (hw + .8))) & 1 == 0 for q in (-4, 0, 4)) and lejos_cruce(x, y, 13) and dentro(x, y, 5): # estacionados; en las angostas de doble mano, de un solo lado: si no, no pasan dos autos
                         pon(R.choice(('hatchback', 'hatchback', 'hatchback', 'suv', 'pickup')), x, y, 0, g + (-math.pi / 2 if sd < 0 or v['uni'] else math.pi / 2), .95, R.choice(COCHES)); bajo(rect(x, y, g, 4.4, 1.9)); na += 1
             arr += l
     print('autos estacionados', na, flush=True)

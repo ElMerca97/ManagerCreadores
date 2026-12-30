@@ -43,13 +43,15 @@ namespace {
     }
   }
 
-  const char *TIPOS[9][3] = { { "casa", "Mi casa", "My home" }, { "cancha", "Cancha", "Pitch" }, { "estadio", "Estadio", "Stadium" }, { "sede", "Sede", "Club" }, { "comida", "Comida", "Food" },
-                              { "deportes", "Casa de deportes", "Sports shop" }, { "barberia", "Barbería", "Barber" }, { "gimnasio", "Gimnasio", "Gym" }, { "vista", "", "" } };
-  const Vector3 COLORES[9] = { Vector3(60, 130, 230), Vector3(40, 150, 70), Vector3(212, 167, 58), Vector3(200, 50, 50), Vector3(235, 130, 40), Vector3(150, 80, 190), Vector3(230, 110, 160), Vector3(60, 170, 180), Vector3(120, 120, 120) };
-  int Tipo(const std::string &t) { for (int i = 0; i < 9; i++) if (t == TIPOS[i][0]) return i; return 8; }
+  const char *TIPOS[10][3] = { { "casa", "Mi casa", "My home" }, { "cancha", "Cancha", "Pitch" }, { "estadio", "Estadio", "Stadium" }, { "sede", "Sede", "Club" }, { "comida", "Comida", "Food" },
+                              { "deportes", "Casa de deportes", "Sports shop" }, { "barberia", "Barbería", "Barber" }, { "gimnasio", "Gimnasio", "Gym" }, { "vehiculos", "Automotora", "Car dealer" }, { "vista", "", "" } };
+  const Vector3 COLORES[10] = { Vector3(60, 130, 230), Vector3(40, 150, 70), Vector3(212, 167, 58), Vector3(200, 50, 50), Vector3(235, 130, 40), Vector3(150, 80, 190), Vector3(230, 110, 160), Vector3(60, 170, 180), Vector3(70, 70, 80), Vector3(120, 120, 120) };
+  int Tipo(const std::string &t) { for (int i = 0; i < 10; i++) if (t == TIPOS[i][0]) return i; return 9; }
 
   std::string Hora(float minuto) { int m = int(minuto) % 1440; char b[8]; snprintf(b, sizeof(b), "%02d:%02d", m / 60, m % 60); return b; }
   std::string Metros(float d) { return d < 1000 ? int_to_str(int(d / 10) * 10) + " m" : real_to_str(int(d / 100) / 10.0f).substr(0, 3) + " km"; }
+
+  std::string Vehiculo(int i) { std::string s = Tr(Ciudad::Datos(i).es, Ciudad::Datos(i).en); s[0] = tolower(s[0]); return s; }
 
   std::string Logo(int teamID) {
     DatabaseResult *r = GetDB()->Query("select logo_url from teams where id = " + int_to_str(teamID));
@@ -95,7 +97,8 @@ CiudadPage::CiudadPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   calle->SetMaxWidth(28);
   lejos = UiStyle::Text(wm, this, "ciudad_lejos", 2 + mw + 1, 88.5f, 2.3f, " ", UiStyle::GOLD);
   accion = UiStyle::Centered(wm, this, "ciudad_accion", 50, 84, 3.4f, " ", 60, UiStyle::GOLD);
-  Gui2Caption *ayuda = UiStyle::Text(wm, this, "ciudad_ayuda", 40, 94, 1.9f, Tr("Flechas: caminar  ·  E: correr  ·  C: despacio  ·  M: mapa  ·  Esc: Mi carrera", "Arrows: walk  ·  E: run  ·  C: slow  ·  M: map  ·  Esc: My career"));
+  velocidad = UiStyle::Text(wm, this, "ciudad_velocidad", 2 + mw + 1, 83.5f, 3.6f, " ");
+  ayuda = UiStyle::Text(wm, this, "ciudad_ayuda", 40, 94, 1.9f, " ");
   ayuda->SetMaxWidth(58);
 
   if (pageData.properties && pageData.properties->GetInt("news", 0) && !Legend::News().empty()) {
@@ -122,6 +125,11 @@ void CiudadPage::Datos() {
   Legend::Life l = Legend::Today();
   hora->SetCaption(Tr("Día ", "Day ") + int_to_str(l.day) + "  ·  " + Hora(e.minuto));
   plata->SetCaption("$" + int_to_str(l.money) + "   ·   " + int_to_str(l.xp) + " XP");
+  std::string t = e.manejando ? Tr("Arriba: acelerar  ·  Abajo: frenar  ·  Costados: doblar  ·  M: mapa  ·  Click derecho: cámara", "Up: accelerate  ·  Down: brake  ·  Sides: steer  ·  M: map  ·  Right click: camera")
+                              : Tr("Flechas: caminar  ·  E: correr  ·  C: despacio  ·  M: mapa  ·  Click derecho: cámara  ·  Esc: Mi carrera", "Arrows: walk  ·  E: run  ·  C: slow  ·  M: map  ·  Right click: camera  ·  Esc: My career");
+  if (ayuda->GetCaption() != t) ayuda->SetCaption(t);
+  t = e.manejando ? int_to_str(int(std::fabs(e.velocidad) * 3.6f + 0.5f)) + " km/h" : " ";
+  if (velocidad->GetCaption() != t) velocidad->SetCaption(t);
   if (energia != int(e.energia)) { energia = int(e.energia); barra->SetSize(std::max(0.2f, 16.6f * energia / 100), 1.4f); barra->Redraw(); }
   if (calle->GetCaption() != (e.calle.empty() ? "Maldonado" : e.calle)) calle->SetCaption(e.calle.empty() ? "Maldonado" : e.calle);
   std::string d = " ";
@@ -155,15 +163,16 @@ void CiudadPage::Minimapa() {
   }
   const std::vector<Ciudad::Lugar> &l = Ciudad::Lugares();
   float rp = std::max(3.0f, s->w * 0.018f);
-  auto poner = [&](int i, float radio, const Vector3 &color, bool borde) {
-    float x = s->w * 0.5f + (l[i].x - e.x) * ppm, y = s->h * 0.5f - (l[i].y - e.y) * ppm, q = radio + 3;
+  auto poner = [&](float lx, float ly, float radio, const Vector3 &color, bool borde) {
+    float x = s->w * 0.5f + (lx - e.x) * ppm, y = s->h * 0.5f - (ly - e.y) * ppm, q = radio + 3;
     if (!borde && (x < q || y < q || x > s->w - q || y > s->h - q)) return;
     float k = std::max(std::fabs(x - s->w * 0.5f) / (s->w * 0.5f - q), std::fabs(y - s->h * 0.5f) / (s->h * 0.5f - q)); // el destino lejano, en el borde
     if (k > 1) { x = s->w * 0.5f + (x - s->w * 0.5f) / k; y = s->h * 0.5f + (y - s->h * 0.5f) / k; }
     Punto(s, x, y, radio, color);
   };
-  for (size_t i = 0; i < l.size(); i++) if (l[i].tipo != "vista") poner(i, rp, COLORES[Tipo(l[i].tipo)], false);
-  if (e.destino >= 0) poner(e.destino, rp * 1.6f, Vector3(255, 210, 60), true);
+  for (size_t i = 0; i < l.size(); i++) if (l[i].tipo != "vista") poner(l[i].x, l[i].y, rp, COLORES[Tipo(l[i].tipo)], false);
+  if (e.vehiculo && !e.manejando) poner(e.vx, e.vy, rp * 1.3f, Vector3(255, 255, 255), true); // dónde quedó tu vehículo
+  if (e.destino >= 0) poner(l[e.destino].x, l[e.destino].y, rp * 1.6f, Vector3(255, 210, 60), true);
   Flecha(s, s->w * 0.5f, s->h * 0.5f, e.rumbo, s->w * 0.035f, Vector3(255, 255, 255));
   r->resourceMutex.unlock();
   im->OnChange();
@@ -188,13 +197,16 @@ void CiudadPage::Process() {
   if (vuelta % 25 == 0) Datos();
   if (vuelta % 500 == 0) meta->SetCaption(Legend::Goal());
   vuelta++;
-  if (e.cerca != cerca) {
-    cerca = e.cerca;
+  const int que = e.manejando ? (std::fabs(e.velocidad) < 2 ? -2 : -3) : e.alVehiculo ? -4 : e.cerca;
+  if (que != cerca) {
+    cerca = que;
     std::string t = " ";
     if (cerca >= 0) {
       const Ciudad::Lugar &l = Ciudad::Lugares()[cerca];
       t = l.tipo == "vista" ? l.nombre : std::string("Enter: ") + (l.tipo == "cancha" ? Tr("entrenar o jugar en ", "train or play at ") : Tr("entrar a ", "enter ")) + l.nombre;
     }
+    if (cerca == -2) t = Tr("Enter: bajarte", "Enter: get off");
+    if (cerca == -4) t = Tr("Enter: subir a tu ", "Enter: use your ") + Vehiculo(e.vehiculo);
     accion->SetCaption(t);
     accion->SetPosition(50 - accion->GetTextWidthPercent() * 0.5f, 84);
   }
@@ -218,7 +230,9 @@ void CiudadPage::ProcessWindowingEvent(WindowingEvent *event) {
   if (tapa) return;
   if (event->IsEscape()) { Legend::SaveCity(); CreatePage(e_PageID_Legend); return; }
   if (event->IsActivate()) {
-    int c = Ciudad::Ver().cerca;
+    Ciudad::Estado e = Ciudad::Ver();
+    if (e.manejando || e.alVehiculo) { Ciudad::Subir(); return; }
+    int c = e.cerca;
     if (c < 0 || Ciudad::Lugares()[c].tipo == "vista") return;
     Legend::SaveCity();
     Properties p;
@@ -247,6 +261,7 @@ CiudadMapaPage::CiudadMapaPage(Gui2WindowManager *windowManager, const Gui2PageD
   cerca("gimnasio", Tr("Gimnasio", "Gym"));
   cerca("deportes", Tr("Casa de deportes", "Sports shop"));
   cerca("barberia", Tr("Barbería", "Barber"));
+  cerca("vehiculos", Tr("Automotora", "Car dealer"));
   size_t utiles = d.size();
   for (size_t i = 0; i < l.size(); i++) if (l[i].tipo == "sede") d.push_back({ l[i].nombre, (int)i });
 
@@ -270,15 +285,16 @@ CiudadMapaPage::CiudadMapaPage(Gui2WindowManager *windowManager, const Gui2PageD
     float px, py;
     for (const Ciudad::Lugar &p : l) if (p.tipo != "vista") { en(p.x, p.y, px, py); Punto(s, px, py, p.tipo == "comida" ? 1.6f : 3.2f, COLORES[Tipo(p.tipo)]); }
     if (e.destino >= 0) { en(l[e.destino].x, l[e.destino].y, px, py); Punto(s, px, py, 6, Vector3(255, 210, 60)); }
+    if (e.vehiculo && !e.manejando) { en(e.vx, e.vy, px, py); Punto(s, px, py, 4.5f, Vector3(255, 255, 255)); }
     en(e.x, e.y, px, py);
     Flecha(s, px, py, e.rumbo, 9, Vector3(255, 255, 255));
     r->resourceMutex.unlock();
     im->GetImage2D()->OnChange();
   }
   float lx = 3;
-  for (int i = 0; i < 8; i++) { // referencias
-    UiStyle::Text(wm, this, "ciudadmapa_ref" + int_to_str(i), lx, 15 + H, 1.9f, i == 5 ? Tr("Deportes", "Sports") : Tr(TIPOS[i][1], TIPOS[i][2]), COLORES[i] * 0.6f + Vector3(255) * 0.4f);
-    lx += 7.6f;
+  for (int i = 0; i < 9; i++) { // referencias
+    UiStyle::Text(wm, this, "ciudadmapa_ref" + int_to_str(i), lx, 15 + H, 1.75f, i == 5 ? Tr("Deportes", "Sports") : i == 8 ? Tr("Autos", "Cars") : Tr(TIPOS[i][1], TIPOS[i][2]), COLORES[i] * 0.6f + Vector3(255) * 0.4f);
+    lx += 7.1f;
   }
   UiStyle::Text(wm, this, "ciudadmapa_osm", 3, 18.5f + H, 1.7f, Tr("Calles y edificios: © colaboradores de OpenStreetMap", "Streets and buildings: © OpenStreetMap contributors"), UiStyle::MUTED);
 
@@ -400,6 +416,18 @@ CiudadLugarPage::CiudadLugarPage(Gui2WindowManager *windowManager, const Gui2Pag
       texto = precio ? Tr("Con mejores botines sos más rápido y le pegás mejor. Tenés: nivel ", "Better boots make you faster and improve your shot. You have: level ") + int_to_str(v.boots) + "." : Tr("Ya tenés los mejores botines de la tienda.", "You already own the best boots in the shop.");
       if (precio) ops.push_back({ std::string(Tr(pares[std::min(2, v.boots)][0], pares[std::min(2, v.boots)][1])) + "  ·  $" + int_to_str(precio), [this] { Otra(Legend::BuyBoots() ? Tr("¡Te quedan pintados! Subiste ritmo, tiro y regate.", "Perfect fit! Your pace, shooting and dribbling went up.") : ""); }, v.money >= precio });
     }
+  } else if (l.tipo == "vehiculos") {
+    if (!cerrado(9, 20)) {
+      texto = Tr("Para no ir caminando a todos lados. Te lo dejan estacionado en la calle, acá cerca.", "So you don't have to walk everywhere. They leave it parked on the street, close by.");
+      if (v.vehicle) texto += Tr(" Por tu ", " For your ") + Vehiculo(v.vehicle) + Tr(" te dan $", " they give you $") + int_to_str(Ciudad::Datos(v.vehicle).precio / 2) + Tr(" (ya descontados).", " (already deducted).");
+      for (int i = std::max(1, v.vehicle); i < Ciudad::VEHICULOS; i++) { // los peores que el tuyo, no: un Enter de más te lo cambiaría
+        const Ciudad::Vehiculo &d = Ciudad::Datos(i);
+        int precio = Legend::VehiclePrice(i);
+        std::string nombre = std::string(Tr(d.es, d.en)) + "  ·  " + int_to_str(int(d.vmax * 3.6f + 0.5f)) + " km/h  ·  ";
+        if (i == v.vehicle) ops.push_back({ nombre + Tr("es el tuyo", "yours"), [] {}, false });
+        else ops.push_back({ nombre + "$" + int_to_str(precio), [this, i] { Otra(Legend::BuyVehicle(i) ? Tr("¡Es tuyo! Está en la calle: el punto blanco del minimapa.", "It's yours! It's on the street: the white dot on the minimap.") : ""); }, v.money >= precio });
+      }
+    }
   } else if (l.tipo == "barberia") {
     if (!cerrado(9, 20)) {
       texto = Tr("Corte, color y barba. Hoy invita la casa.", "Haircut, colour and beard. On the house today.");
@@ -455,7 +483,7 @@ CiudadLugarPage::CiudadLugarPage(Gui2WindowManager *windowManager, const Gui2Pag
   y = std::max(y + 1, 40.0f);
   for (const Op &o : ops) Opcion(o.texto, o.fn, o.activa);
   Opcion(Tr("Salir a la calle", "Back to the street"), [this] { Salir(); });
-  nav[0]->SetFocus();
+  (l.tipo == "vehiculos" && !mensaje.empty() ? nav.back() : nav[0])->SetFocus(); // recién comprado: que otro Enter no compre el siguiente
   this->Show();
 }
 

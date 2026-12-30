@@ -111,4 +111,5 @@ def varios():
     for i in range(3): a = i * math.pi / 3; x, y = math.cos(a) * .7, math.sin(a) * .7; m.celda([(-x, -y, 0), (x, y, 0), (x, y, 1.1), (-x, -y, 1.1)], 29, 0, (0, 0, .5, .4), True)
     m = nuevo('maceta', M()); m.tubo((0, 0, 0), (0, 0, .5), .35, HOR, 8, .45); m.tubo((0, 0, .4), (0, 0, .95), .4, VE, 7, .12)
     m = nuevo('esquinero', M()); m.tubo((0, 0, 0), (0, 0, 3.0), .035, GO, 5)
+    m = nuevo('monopatin', M()); m.caja((-.09, -.42, .12, .09, .36, .17), NEGRO, abajo=True); m.tubo((0, .36, .15), (0, .5, .13), .035, hexa('e2571e'), 6); m.tubo((0, .5, .13), (0, .4, 1.06), .024, G, 6); m.tubo((-.25, .4, 1.06), (.25, .4, 1.06), .018, NEGRO, 6); [m.tubo((-.028, y, .12), (.028, y, .12), .12, NEGRO, 12) for y in (-.5, .5)]; [m.tubo((x, y, .12), (x + .004, y, .12), .06, hexa('e2571e'), 8) for y in (-.5, .5) for x in (-.032, .028)]; m.caja((-.05, -.62, .2, .05, -.38, .23), hexa('e2571e'), abajo=True)
 CEL = None

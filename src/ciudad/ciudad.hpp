@@ -20,7 +20,7 @@
 namespace Ciudad {
 
   struct Lugar {
-    std::string tipo, nombre; // tipo: casa, sede, cancha, estadio, comida, deportes, barberia, gimnasio, vista
+    std::string tipo, nombre; // tipo: casa, sede, cancha, estadio, comida, deportes, barberia, gimnasio, vehiculos, vista
     int club = 0;             // sede: el id del equipo
     float x = 0, y = 0, rumbo = 0, largo = 0, ancho = 0; // canchas: medidas (el rumbo es el del lado largo)
   };
@@ -28,6 +28,11 @@ namespace Ciudad {
   int Buscar(const std::string &tipo, float x, float y); // el más cercano de ese tipo, -1 si no hay
   int Sede(int club);
   int CanchaDe(int club); // donde juega: la cancha más cercana a su sede
+
+  // lo que vende la automotora; el 0 es ir a pie
+  struct Vehiculo { const char *modelo, *es, *en; int precio; float vmax, acel, radio, largo, ancho; unsigned int color; }; // m/s, m/s2, radio de giro
+  const int VEHICULOS = 5;
+  const Vehiculo &Datos(int vehiculo);
 
   // lo que comparten la escena (hilo del juego) y las pantallas (hilo del menú)
   struct Estado {
@@ -38,12 +43,18 @@ namespace Ciudad {
     int cerca = -1;                            // lugar donde se puede entrar, índice en Lugares()
     int destino = -1;                          // el del GPS
     std::string calle;
+    int vehiculo = 0;                          // el que tiene (Datos), dónde quedó y si va arriba
+    float vx = 0, vy = 0, vrumbo = 0, velocidad = 0;
+    bool manejando = false, alVehiculo = false; // alVehiculo: está al lado, se puede subir
+    bool cambia = false, entrega = false;      // pedidos: subir o bajar; dejar el recién comprado en la calle más cercana
   };
   Estado Ver();
   void Poner(const Estado &e);       // todo de una vez (al abrir la partida, al dormir)
   void Ajustar(float minuto, float energia);
   void Control(bool activo);
   void Destino(int lugar);
+  void Subir();                      // o bajar, si va arriba y está casi parado
+  void Entregar(int vehiculo);
   void Aspecto(const PlayerPreview::Look &look); // cómo se ve el jugador en la calle
 
   class Terreno;
@@ -66,6 +77,8 @@ namespace Ciudad {
       void Agregar(boost::intrusive_ptr<blunted::Geometry> &donde, int i, int j, boost::intrusive_ptr<blunted::Geometry> g);
       void Sacar(boost::intrusive_ptr<blunted::Geometry> &g);
       void Mover(float dt);
+      bool Cabe(const Vehiculo &v, float x, float y, float rumbo) const;
+      void Estacionar(const Vehiculo &v, float &x, float &y, float &rumbo); // lugar libre junto al cordón más cercano al jugador
       void Camara(float dt);
       void Luz();
       void Recentrar();
@@ -73,6 +86,7 @@ namespace Ciudad {
       boost::intrusive_ptr<blunted::Node> nodo;
       boost::intrusive_ptr<blunted::Camera> camara;
       boost::intrusive_ptr<blunted::Light> sol, focos[8];
+      boost::intrusive_ptr<blunted::Geometry> vehiculos[VEHICULOS];
       Terreno *terreno;
       Cuerpo *cuerpo;
       Transito *transito;
@@ -82,9 +96,9 @@ namespace Ciudad {
       std::atomic<bool> fin;
       std::atomic<float> px, py;
       blunted::Vector3 origen; // el mundo se dibuja corrido para que el jugador esté cerca del (0, 0)
-      float vel = 0, z = 0, camYaw = 0, camPitch = 0.2f, camDist = 4.4f, manual = 0, calleEn = 0;
+      float vel = 0, z = 0, camYaw = 0, camPitch = 0.2f, camDist = 4.4f, manual = 0, calleEn = 0, volante = 0;
       double antesMs = 0;
-      bool camaraLista = false, enCielo = false;
+      bool camaraLista = false, enCielo = false, adentro = false;
   };
 
 }

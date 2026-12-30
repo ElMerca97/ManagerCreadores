@@ -1,5 +1,6 @@
 #include "transito.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -17,6 +18,7 @@ namespace Ciudad {
     const float LEJOS = 130; // más allá desaparecen y nacen en otro lado
     float Dif(float a) { while (a > pi) a -= 2 * pi; while (a < -pi) a += 2 * pi; return a; }
     float Rumbo(const Vector3 &d) { return std::atan2(-d.coords[0], d.coords[1]); }
+    bool Avenida(const Calle &c) { return c.ancho >= 9 || (c.mano && c.ancho > 7 && c.ancho < 7.5f); } // anchos de tools/ciudad/ciudad.py: las de barrio miden 7.6
   }
 
   Transito::Transito(boost::intrusive_ptr<Node> padre, Terreno *terreno) : terreno(terreno), azar(std::random_device{}()) {
@@ -82,6 +84,8 @@ namespace Ciudad {
       v.g = terreno->Modelo(modelos[k], colores[k]);
       if (!v.g) continue;
       v.velMax = k == 3 ? 8 : 9 + k * 0.4f;
+      const float medios[AUTOS] = { 2, 2.4f, 2.8f, 6, 2, 2.4f, 2 };
+      v.medio = medios[k];
       v.g->Disable();
       padre->AddObject(v.g);
       moviles.push_back(v);
@@ -97,80 +101,177 @@ namespace Ciudad {
     return a + (b - a) * m.t + Vector3(d.coords[1], -d.coords[0], 0) * m.lado;
   }
 
+  bool Transito::Carril(const Movil &m, float *lado) const {
+    const Calle &c = terreno->Calles()[m.calle];
+    Movil q = m;
+    q.lado = 0;
+    Vector3 d, p = Lugar(q, &d), der(d.coords[1], -d.coords[0], 0);
+    const float normal = c.mano ? c.ancho * 0.12f : c.ancho * 0.25f, menos = c.mano ? -c.ancho * 0.25f : 0;
+    int menosTapado = 1000;
+    for (float o = normal; o > menos - 0.01f; o -= 0.2f) {
+      int tapado = 0;
+      // lo que va a ocupar el auto: de donde está (o, si recién nace, 7 m atrás) hasta la guía y un poco más
+      Vector3 fin = p + der * o + d * 2, r = fin - (m.vivo ? m.pos : fin - d * 9);
+      float l = r.GetLength();
+      if (l < 0.5f) continue;
+      r = r / l;
+      for (float s = m.vivo ? m.medio * 0.5f : 0; s <= l; s += 1.2f) for (float w = -1.05f; w < 1.1f; w += 1.05f) {
+        Vector3 v = fin - r * (l - s) + Vector3(r.coords[1], -r.coords[0], 0) * w;
+        bool libre = terreno->En(v.coords[0], v.coords[1]) < 2;
+        for (const Obstaculo &x : frente) if (x.quieto) { // el auto del jugador, estacionado
+          Vector3 g(-std::sin(x.rumbo), std::cos(x.rumbo), 0), e = v - x.pos;
+          libre &= (e - g * clamp(e.GetDotProduct(g), -x.medio, x.medio)).GetLength() > 1.15f;
+        }
+        tapado += !libre;
+      }
+      if (tapado < menosTapado) { menosTapado = tapado; *lado = o; }
+      if (tapado == 0) return true;
+    }
+    return m.vivo && menosTapado < 1000; // andando: el que menos toca
+  }
+
+  bool Transito::Vereda(const Movil &m) const {
+    const Calle &c = terreno->Calles()[m.calle];
+    const Vector3 &a = c.p[m.tramo], &b = c.p[m.tramo + m.sentido];
+    float largo = (b - a).GetLength(), asfalto = 0;
+    auto esquina = [&](int punto) { // 3 calles o más; en una curva, la punta del tramo no es una esquina
+      int brazos = 0;
+      for (auto &x : cruces.at(c.nodo[punto])) { const Calle &k = terreno->Calles()[x.first]; if (!k.servicio) brazos += (x.second > 0) + (x.second < (int)k.p.size() - 1); }
+      return brazos >= 3;
+    };
+    bool desde = esquina(m.tramo), hasta = esquina(m.tramo + m.sentido);
+    Movil q = m;
+    for (float s = 0.5f; s < largo; s += 0.75f) {
+      q.t = s / largo;
+      Vector3 v = Lugar(q, 0);
+      int en = terreno->En(v.coords[0], v.coords[1]);
+      asfalto = en == 1 && !(desde && s <= 9) && !(hasta && s >= largo - 9) ? asfalto + 0.75f : 0; // cruza una entrada de autos o una esquina, pero no camina por la calle
+      if (en >= 2 || asfalto > 4) return false;
+    }
+    return true;
+  }
+
   bool Transito::Nacer(Movil &m, const Vector3 &p, float camYaw) {
     const std::vector<Calle> &calles = terreno->Calles();
     for (int intento = 0; intento < 40; intento++) {
       int c = std::uniform_int_distribution<int>(0, calles.size() - 1)(azar);
       const Calle &k = calles[c];
-      if (k.servicio) continue;
+      if (k.servicio || (m.medio > 4 && !Avenida(k))) continue;
       int i = std::uniform_int_distribution<int>(0, k.p.size() - 2)(azar);
       if ((k.p[i] - p).GetLength() > LEJOS + 60) continue;
       m.calle = c;
-      m.sentido = k.mano || azar() % 2 ? 1 : -1;
-      if (!m.auto_ && azar() % 2) m.sentido = -m.sentido;
+      m.sentido = (m.auto_ && k.mano) || azar() % 2 ? 1 : -1;
       m.tramo = m.sentido > 0 ? i : i + 1;
       m.t = std::uniform_real_distribution<float>(0, 1)(azar);
-      m.lado = m.auto_ ? (k.mano ? k.ancho * 0.12f : k.ancho * 0.25f) : (k.ancho * 0.5f + 1.5f) * (azar() % 2 ? 1 : -1);
+      m.lado = (k.ancho * 0.5f + 1.5f) * (azar() % 2 ? 1 : -1);
+      if (m.auto_ ? !Carril(m, &m.lado) : !Vereda(m)) continue;
       Vector3 d, q = Lugar(m, &d), r = q - p;
       float l = r.GetLength(), frente = std::fabs(Dif(Rumbo(r) - camYaw));
       if (l > LEJOS - 10 || l < 25 || (frente < 0.9f && l < (m.auto_ ? 90 : 70))) continue; // que no aparezcan a la vista
-      if (!m.auto_ && terreno->En(q.coords[0], q.coords[1]) >= 2) continue;
-      m.pos = q; m.rumbo = Rumbo(d); m.vel = m.velMax; m.vivo = true;
+      if (terreno->En(q.coords[0], q.coords[1]) != (m.auto_ ? 1 : 0)) continue;
+      bool ocupado = false;
+      for (const Movil &o : moviles) ocupado |= &o != &m && o.vivo && (o.pos - q).GetLength() < o.medio + m.medio + 2;
+      if (ocupado) continue;
+      m.pos = q; m.rumbo = Rumbo(d); m.vel = m.velMax; m.parado = 0; m.vivo = true;
       return true;
     }
     return false;
   }
 
-  void Transito::Andar(Movil &m, const Vector3 &jugador, float dt) {
+  bool Transito::Seguir(Movil &m) {
     const std::vector<Calle> &calles = terreno->Calles();
-    const Calle &c = calles[m.calle];
-    Vector3 d, meta = Lugar(m, &d);
-    float largo = std::max(0.1f, (float)(c.p[m.tramo + m.sentido] - c.p[m.tramo]).GetLength()), quiere = m.velMax;
-    if (m.auto_) {
-      float resta = largo * (1 - m.t);
-      if (resta < 14 && cruces[c.nodo[m.tramo + m.sentido]].size() > 1) quiere = std::min(quiere, 4.0f); // esquina
-      Vector3 frente(-std::sin(m.rumbo), std::cos(m.rumbo), 0);
-      auto frenar = [&](const Vector3 &q, float ancho) {
-        Vector3 r = q - m.pos;
-        float a = r.GetDotProduct(frente), l = std::fabs(r.coords[0] * frente.coords[1] - r.coords[1] * frente.coords[0]);
-        if (a > 0 && a < 13 && l < ancho) quiere = a < 6.5f ? 0 : std::min(quiere, (a - 6.5f) * 1.2f);
-      };
-      frenar(jugador, 1.9f);
-      for (const Movil &o : moviles) if (&o != &m && o.vivo) frenar(o.pos, o.auto_ ? 1.8f : 1.5f);
-    } else if ((jugador - m.pos).GetLength() < 1.1f) quiere = 0; // se para a mirarte
-    m.vel += clamp(quiere - m.vel, -9.0f * dt, 3.0f * dt);
-    m.t += m.vel * dt / largo;
-    while (m.t >= 1) {
-      m.t = (m.t - 1) * largo;
-      int punto = m.tramo + m.sentido, nodo = c.nodo[punto];
-      std::vector<Movil> salidas; // las calles que salen de esa esquina, menos volver por donde vino
-      for (auto &x : cruces[nodo]) for (int s = -1; s <= 1; s += 2) {
-        const Calle &k = calles[x.first];
-        if (x.second + s < 0 || x.second + s >= (int)k.p.size() || (x.first == m.calle && x.second == punto && s == -m.sentido)) continue;
-        if (m.auto_ && ((k.mano && s < 0) || k.servicio)) continue;
-        Movil n = m;
-        n.calle = x.first; n.tramo = x.second; n.sentido = s;
-        n.lado = m.auto_ ? (k.mano ? k.ancho * 0.12f : k.ancho * 0.25f) : (k.ancho * 0.5f + 1.5f) * (m.lado > 0 ? 1 : -1);
-        salidas.push_back(n);
-        if (x.first == m.calle) salidas.push_back(n); // lo más común es seguir derecho
-      }
-      if (salidas.empty()) { m.vivo = false; return; }
-      const Movil &n = salidas[azar() % salidas.size()];
-      m.calle = n.calle; m.tramo = n.tramo; m.sentido = n.sentido; m.lado = n.lado;
-      const Calle &k = calles[m.calle];
-      m.t /= std::max(0.1f, (float)(k.p[m.tramo + m.sentido] - k.p[m.tramo]).GetLength());
-      if (m.t >= 1) m.t = 0.99f;
-      meta = Lugar(m, &d);
-      break;
+    int punto = m.tramo + m.sentido, nodo = calles[m.calle].nodo[punto];
+    Vector3 d0, d1, p0 = Lugar(m, &d0);
+    std::vector<Movil> salidas; // las calles que salen de esa esquina, menos volver por donde vino
+    for (auto &x : cruces[nodo]) for (int s = -1; s <= 1; s += 2) {
+      const Calle &k = calles[x.first];
+      if (x.second + s < 0 || x.second + s >= (int)k.p.size() || (x.first == m.calle && x.second == punto && s == -m.sentido)) continue;
+      if (k.servicio || (m.auto_ && k.mano && s < 0) || (m.medio > 4 && k.ancho < 7)) continue;
+      Movil n = m;
+      n.calle = x.first; n.tramo = x.second; n.sentido = s;
+      n.lado = m.auto_ ? (k.mano ? k.ancho * 0.12f : k.ancho * 0.25f) : (k.ancho * 0.5f + 1.5f) * (m.lado > 0 ? 1 : -1);
+      if (!m.auto_ && !Vereda(n)) continue;
+      // empieza donde se cruzan los dos carriles: así la curva no hace un zigzag
+      n.t = 0;
+      Vector3 p1 = Lugar(n, &d1), r = p1 - p0;
+      float cruz = d0.coords[0] * d1.coords[1] - d0.coords[1] * d1.coords[0], largo = std::max(0.1f, (float)(k.p[x.second + s] - k.p[x.second]).GetLength());
+      if (m.auto_ && d0.GetDotProduct(d1) < -0.7f) continue; // no pega la vuelta en U
+      if (std::fabs(cruz) > 0.17f) n.t = clamp((r.coords[1] * d0.coords[0] - r.coords[0] * d0.coords[1]) / -cruz, -12.0f, std::min(12.0f, largo)) / largo;
+      salidas.push_back(n);
+      if (x.first == m.calle) salidas.push_back(n); // lo más común es seguir derecho
     }
-    // las esquinas se doblan de a poco: persigue el punto de la calle
-    meta = Lugar(m, &d);
-    Vector3 r = meta - m.pos;
-    float l = r.GetLength();
-    if (l > 25) m.pos = meta; else if (l > 0.01f) m.pos += r * std::min(1.0f, (m.vel + 0.4f) * 1.6f * dt / l);
-    Vector3 mira = d * 3.0f + r;
-    if (m.vel > 0.05f) m.rumbo += Dif(Rumbo(mira) - m.rumbo) * std::min(1.0f, dt * (m.auto_ ? 3.0f : 6.0f));
+    if (m.medio > 4 && std::any_of(salidas.begin(), salidas.end(), [&](const Movil &s) { return Avenida(calles[s.calle]); })) // los colectivos, por las avenidas mientras se pueda: en las de barrio muerden el cordón al doblar
+      salidas.erase(std::remove_if(salidas.begin(), salidas.end(), [&](const Movil &s) { return !Avenida(calles[s.calle]); }), salidas.end());
+    if (salidas.empty()) {
+      if (m.auto_) return false;
+      m.tramo = punto; m.sentido = -m.sentido; m.lado = -m.lado; m.t = 0; // el peatón da la vuelta por la misma vereda
+      return true;
+    }
+    Movil n = salidas[azar() % salidas.size()];
+    m.calle = n.calle; m.tramo = n.tramo; m.sentido = n.sentido; m.lado = n.lado; m.t = n.t;
+    return true;
+  }
+
+  bool Transito::Avanzar(Movil &m, float metros) {
+    const Calle &c = terreno->Calles()[m.calle];
+    m.t += metros / std::max(0.1f, (float)(c.p[m.tramo + m.sentido] - c.p[m.tramo]).GetLength());
+    if (m.t >= 1 && !Seguir(m)) { m.t = 1; return false; }
+    float lado;
+    if (m.auto_ && Carril(m, &lado)) m.lado += clamp(lado - m.lado, -metros * 0.5f, metros * 0.5f);
+    return true;
+  }
+
+  void Transito::Andar(Movil &m, const Vector3 &jugador, float dt, bool maneja, bool alaVista) {
+    const float delante = m.auto_ ? 3 + m.medio : 1.0f; // cuánto se adelanta la guía
+    bool sigue = true;
+    for (int i = 0; i < 80 && sigue && (Lugar(m, 0) - m.pos).GetLength() < delante; i++) sigue = Avanzar(m, 0.25f);
+    Vector3 r = Lugar(m, 0) - m.pos;
+    float giro = Dif(Rumbo(r) - m.rumbo), quiere = m.velMax;
+    if (!sigue) { // la calle se termina: espera ahí y desaparece cuando no lo mirás
+      quiere = 0;
+      if (!alaVista) { m.vivo = false; return; }
+    }
+    if (m.auto_) {
+      if (std::fabs(giro) > 0.12f) quiere = std::min(quiere, 4.0f); // esquina
+      const Calle &c = terreno->Calles()[m.calle];
+      if ((c.p[m.tramo + m.sentido] - m.pos).GetLength() < 16 && cruces[c.nodo[m.tramo + m.sentido]].size() > 1) quiere = std::min(quiere, 5.0f);
+      Vector3 f(-std::sin(m.rumbo), std::cos(m.rumbo), 0);
+      auto frenar = [&](const Vector3 &q, float medio, float ancho) {
+        Vector3 r = q - m.pos;
+        float a = r.GetDotProduct(f) - m.medio - medio, l = std::fabs(r.coords[0] * f.coords[1] - r.coords[1] * f.coords[0]);
+        if (a > -medio && a < 9 && l < ancho) quiere = std::min(quiere, std::max(0.0f, (a - 1.8f) * 1.2f));
+      };
+      for (const Obstaculo &o : frente) frenar(o.pos, o.medio, 1.9f);
+      for (const Movil &o : moviles) if (&o != &m && o.vivo && !(m.parado > 3 && o.auto_ && o.parado > 3 && &m < &o)) frenar(o.pos, o.auto_ ? o.medio : 0.3f, o.auto_ ? 1.8f : 1.5f); // trabados entre dos: pasa uno
+    } else {
+      if (!maneja && (jugador - m.pos).GetLength() < 1.1f) quiere = 0; // se para a mirarte
+      if (std::fabs(giro) > 0.9f) quiere = std::min(quiere, 0.3f); // gira en el lugar
+    }
+    m.vel += clamp(quiere - m.vel, -9.0f * dt, 3.0f * dt);
+    m.parado = m.vel < 0.2f ? m.parado + dt : 0;
+    if (m.parado > 15 && !alaVista) { m.vivo = false; return; }
+    // avanza siempre hacia donde mira: nunca de costado. El auto dobla sobre el eje de atrás
+    const float eje = m.auto_ ? m.medio * 0.6f : 0;
+    m.pos -= Vector3(-std::sin(m.rumbo), std::cos(m.rumbo), 0) * (eje - m.vel * dt);
+    if (m.auto_) m.rumbo += m.vel * dt * clamp(2 * std::sin(clamp(giro, -pi * 0.5f, pi * 0.5f)) / delante, -1 / 4.2f, 1 / 4.2f);
+    else if (m.velMax > 0) m.rumbo += giro * std::min(1.0f, dt * 7);
+    m.rumbo = Dif(m.rumbo);
+    m.pos += Vector3(-std::sin(m.rumbo), std::cos(m.rumbo), 0) * eje;
     m.fase += m.vel * dt;
+  }
+
+  bool Transito::Choca(const Vector3 &p, float rumbo, float largo, float ancho) const {
+    Vector3 f(-std::sin(rumbo), std::cos(rumbo), 0);
+    for (const Movil &o : moviles) if (o.vivo) {
+      float oa = o.auto_ ? 1.0f : 0.25f, lejos = (o.pos - p).GetLength();
+      if (lejos > largo * 0.5f + o.medio + 1) continue;
+      Vector3 g(-std::sin(o.rumbo), std::cos(o.rumbo), 0);
+      for (float a = -1; a <= 1; a += 0.25f) for (float b = -1; b <= 1; b += 0.25f) { // cada uno, una fila de discos a lo largo
+        Vector3 d = p + f * (a * (largo * 0.5f - ancho * 0.5f)) - o.pos - g * (b * (o.medio - oa));
+        if (d.GetLength() < ancho * 0.5f + oa) return true;
+      }
+    }
+    return false;
   }
 
   void Transito::Dibujar(Movil &m, bool deformar) {
@@ -190,8 +291,9 @@ namespace Ciudad {
     m.g->OnUpdateGeometryData(false);
   }
 
-  void Transito::Paso(const Vector3 &p, float camYaw, const Vector3 &origen, float noche, float dt) {
+  void Transito::Paso(const Vector3 &p, float camYaw, const Vector3 &origen, float noche, float dt, const std::vector<Obstaculo> &obstaculos, bool maneja) {
     vuelta++;
+    frente = obstaculos;
     int gente = 0, sombras = 1; // sin mapa de sombras: la 0 es el jugador (ciudad.cpp) y siguen los peatones cercanos
     for (size_t k = 0; k < moviles.size(); k++) {
       Movil &m = moviles[k];
@@ -202,18 +304,32 @@ namespace Ciudad {
         if ((vuelta + k) % 10 != 0 || !Nacer(m, p, camYaw)) continue;
         m.g->Enable();
       }
-      Andar(m, p, dt);
-      if (!m.vivo) { m.g->Disable(); continue; }
       Vector3 r = m.pos - p;
       float l = r.GetLength();
       bool alaVista = std::fabs(Dif(Rumbo(r) - camYaw)) < 1.0f || l < 6;
+      Andar(m, p, dt, maneja, alaVista);
+      if (!m.vivo) { m.g->Disable(); continue; }
       Dibujar(m, alaVista && (l < 30 || (vuelta + k) % 3 == 0));
-      Quaternion q; q.SetAngleAxis(m.rumbo + (m.auto_ ? pi * 0.5f : pi), Vector3(0, 0, 1)); // los autos miran a +x; la gente, a -y
-      m.g->SetRotation(q, false);
-      m.g->SetPosition(m.pos - origen + Vector3(0, 0, terreno->En(m.pos.coords[0], m.pos.coords[1]) == 1 ? 0 : 0.15f), true);
+      Quaternion q; q.SetAngleAxis(m.rumbo + (m.auto_ ? 0 : pi), Vector3(0, 0, 1)); // los autos miran a +y; la gente, a -y
+      m.g->SetPosition(m.pos - origen + Vector3(0, 0, terreno->En(m.pos.coords[0], m.pos.coords[1]) == 1 ? 0 : 0.15f), false);
+      m.g->SetRotation(q, true); // la última y con aviso: SetPosition sola no pasa el giro a la pantalla
       if (!m.auto_ && l < 35 && sombras < 14) { float *s = &blobShadows.data[sombras++ * 3]; s[0] = m.pos.coords[0] - origen.coords[0]; s[1] = m.pos.coords[1] - origen.coords[1]; s[2] = 1.8f; }
     }
     blobShadows.count = sombras;
+
+    static const bool perf = getenv("CREADORES_PERF") != 0; // control: autos con una rueda fuera de la calle, atravesados o encimados, y gente fuera de la vereda
+    static int n = 0, fuera = 0, cruzados = 0, encima = 0, gentes = 0, enCalle = 0, tapados = 0;
+    if (!perf || vuelta % 10) return;
+    for (const Movil &m : moviles) if (m.vivo) {
+      Vector3 f(-std::sin(m.rumbo), std::cos(m.rumbo), 0), s(f.coords[1], -f.coords[0], 0), d;
+      Lugar(m, &d);
+      if (!m.auto_) { int en = terreno->En(m.pos.coords[0], m.pos.coords[1]); gentes++; enCalle += en == 1; tapados += en > 1; continue; }
+      bool mal = false, toca = false;
+      for (float a : { -0.8f, 0.0f, 0.8f }) for (float b : { -0.8f, 0.8f }) { Vector3 q = m.pos + f * (a * m.medio) + s * b; int en = terreno->En(q.coords[0], q.coords[1]); mal |= en != 1; toca |= en > 1; }
+      if (mal) Log(e_Notice, "Ciudad", "fuera", real_to_str(m.pos.coords[0]) + " " + real_to_str(m.pos.coords[1]) + " rumbo " + real_to_str(m.rumbo) + " medio " + real_to_str(m.medio) + " vel " + real_to_str(m.vel) + " lado " + real_to_str(m.lado) + (toca ? " TOCA " : " ") + terreno->Calles()[m.calle].nombre);
+      n++; fuera += mal; encima += toca; cruzados += std::fabs(Dif(Rumbo(d) - m.rumbo)) > 0.6f;
+    }
+    if (vuelta % 600 == 0 && n) { Log(e_Notice, "Ciudad", "transito", "autos " + int_to_str(n) + " fuera " + int_to_str(fuera) + " tocando " + int_to_str(encima) + " girando " + int_to_str(cruzados) + " gente " + int_to_str(gentes) + " en la calle " + int_to_str(enCalle) + " tapada " + int_to_str(tapados)); n = fuera = encima = cruzados = gentes = enCalle = tapados = 0; }
   }
 
 }

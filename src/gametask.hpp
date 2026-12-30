@@ -10,7 +10,6 @@
 
 #include "onthepitch/match.hpp"
 #include "menu/menuscene.hpp"
-#include "ciudad/ciudad.hpp"
 
 #include "hid/keyboard.hpp"
 #include "hid/gamepad.hpp"
@@ -18,6 +17,8 @@
 #include "menu/menutask.hpp"
 
 using namespace blunted;
+
+namespace Ciudad { class Escena; } // sin incluirla: de este archivo depende casi todo el juego
 
 
 class UpdateFullbodyModel : public Command {

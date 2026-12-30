@@ -439,10 +439,11 @@ namespace {
       std::vector<Gui2View*> children = GetMenuTask()->GetWindowManager()->GetRoot()->GetChildren();
       for (int i = (int)children.size() - 1; i >= 0; i--) if (Gui2Page *p = dynamic_cast<Gui2Page*>(children[i])) { p->Exit(); delete p; break; }
       GetMenuTask()->SetMenuAction(e_MenuAction_City);
-    } else if (cmd == "ciudad") { // ciudad <x> <y> <rumbo en grados> <hora> | ciudad <tipo de lugar> [club]: aparecer ahí
+    } else if (cmd == "ciudad") { // ciudad <x> <y> <rumbo en grados> <hora> | ciudad <tipo de lugar> [club] | ciudad vehiculo: aparecer ahí
       Ciudad::Estado e = Ciudad::Ver();
       char tipo[32] = ""; int club = 0; float g = 0, h = -1;
       if (sscanf(arg.c_str(), "%f %f %f %f", &e.x, &e.y, &g, &h) >= 2) e.rumbo = g * pi / 180;
+      else if (arg == "vehiculo") { e.x = e.vx + std::cos(e.vrumbo) * 1.6f; e.y = e.vy + std::sin(e.vrumbo) * 1.6f; e.rumbo = e.vrumbo; } // al lado, por la vereda
       else if (sscanf(arg.c_str(), "%31s %d", tipo, &club) >= 1) {
         int i = club ? Ciudad::Sede(club) : Ciudad::Buscar(tipo, e.x, e.y);
         if (i >= 0) { const Ciudad::Lugar &l = Ciudad::Lugares()[i]; e.x = l.x; e.y = l.y; e.rumbo = l.rumbo; }
@@ -450,7 +451,7 @@ namespace {
       if (h >= 0) e.minuto = h * 60;
       e.camara = e.rumbo;
       Ciudad::Poner(e);
-    } else if (cmd == "dondeestoy") { Ciudad::Estado e = Ciudad::Ver(); Log(e_Notice, "Ciudad", "estado", real_to_str(e.x) + " " + real_to_str(e.y) + " rumbo " + real_to_str(e.rumbo) + " min " + real_to_str(e.minuto) + " energia " + real_to_str(e.energia) + " lista " + int_to_str(e.lista) + " cerca " + (e.cerca >= 0 ? Ciudad::Lugares()[e.cerca].nombre : "-") + " calle " + e.calle); }
+    } else if (cmd == "dondeestoy") { Ciudad::Estado e = Ciudad::Ver(); Log(e_Notice, "Ciudad", "estado", real_to_str(e.x) + " " + real_to_str(e.y) + " rumbo " + real_to_str(e.rumbo) + " min " + real_to_str(e.minuto) + " energia " + real_to_str(e.energia) + " lista " + int_to_str(e.lista) + " cerca " + (e.cerca >= 0 ? Ciudad::Lugares()[e.cerca].nombre : "-") + " calle " + e.calle + " vehiculo " + int_to_str(e.vehiculo) + (e.manejando ? " arriba a " + real_to_str(e.velocidad * 3.6f) + " km/h" : e.alVehiculo ? " al lado" : "") + " en " + real_to_str(e.vx) + " " + real_to_str(e.vy)); }
     else if (cmd == "quit") EnvironmentManager::GetInstance().SignalQuit();
     else Log(e_Warning, "script", "run", "orden desconocida: " + line);
   }

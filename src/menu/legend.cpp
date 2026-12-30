@@ -178,7 +178,9 @@ namespace Legend {
     void CityTable() {
       Q("create table if not exists ciudad (day INTEGER, minute REAL, energy REAL, money INTEGER, xp INTEGER, x REAL, y REAL, heading REAL, match_day INTEGER, boots INTEGER);"
         "create table if not exists ciudad_solicitudes (club INTEGER, day INTEGER, result INTEGER);"
-        "create table if not exists leyenda_prestamo (team INTEGER, other INTEGER, slot INTEGER);");
+        "create table if not exists leyenda_prestamo (team INTEGER, other INTEGER, slot INTEGER);"
+        "create table if not exists ciudad_vehiculo (kind INTEGER, x REAL, y REAL, heading REAL, driving INTEGER);");
+      if (QInt("select count(*) from ciudad_vehiculo") == 0) Q("insert into ciudad_vehiculo values (0, 0, 0, 0, 0);");
       if (QInt("select count(*) from ciudad") > 0) return;
       const std::vector<Ciudad::Lugar> &l = Ciudad::Lugares();
       int home = Ciudad::Buscar("casa", 0, 0);
@@ -189,7 +191,8 @@ namespace Legend {
       CityTable();
       if (!cityLoaded) return;
       Ciudad::Estado e = Ciudad::Ver();
-      Q("update ciudad set minute = " + F(e.minuto) + ", energy = " + F(e.energia) + ", x = " + F(e.x) + ", y = " + F(e.y) + ", heading = " + F(e.rumbo) + ";");
+      Q("update ciudad set minute = " + F(e.minuto) + ", energy = " + F(e.energia) + ", x = " + F(e.x) + ", y = " + F(e.y) + ", heading = " + F(e.rumbo) + ";"
+        "update ciudad_vehiculo set kind = " + S(e.vehiculo) + ", x = " + F(e.vx) + ", y = " + F(e.vy) + ", heading = " + F(e.vrumbo) + ", driving = " + S(e.manejando) + ";");
     }
     void Push() { if (cityLoaded) Ciudad::Ajustar(QFloat("select minute from ciudad"), QFloat("select energy from ciudad")); }
     // cambia plata, experiencia, energía y minutos de una
@@ -539,6 +542,7 @@ namespace Legend {
     auto r = Q("select day, minute, energy, money, xp, match_day, boots from ciudad");
     l.day = atoi(r[0][0].c_str()); l.minute = (float)atof(r[0][1].c_str()); l.energy = (float)atof(r[0][2].c_str());
     l.money = atoi(r[0][3].c_str()); l.xp = atoi(r[0][4].c_str()); l.boots = atoi(r[0][6].c_str());
+    l.vehicle = QInt("select kind from ciudad_vehiculo");
     int state = QInt("select state from leyenda");
     if (state == Trial || (state == Signed && CurrentRound() > 0)) {
       l.matchDay = atoi(r[0][5].c_str());
@@ -555,6 +559,9 @@ namespace Legend {
     e.x = (float)atof(r[0][0].c_str()); e.y = (float)atof(r[0][1].c_str()); e.rumbo = e.camara = (float)atof(r[0][2].c_str());
     e.minuto = (float)atof(r[0][3].c_str()); e.energia = (float)atof(r[0][4].c_str());
     e.destino = Ciudad::Ver().destino;
+    auto v = Q("select kind, x, y, heading, driving from ciudad_vehiculo");
+    e.vehiculo = atoi(v[0][0].c_str()); e.vx = (float)atof(v[0][1].c_str()); e.vy = (float)atof(v[0][2].c_str()); e.vrumbo = (float)atof(v[0][3].c_str());
+    e.manejando = e.vehiculo > 0 && v[0][4] == "1";
     Ciudad::Poner(e);
     cityLoaded = true;
   }
@@ -592,7 +599,7 @@ namespace Legend {
     } else if (passedOut) news = Tr("Te quedaste dormido en la calle: un taxi te llevó a tu casa (-$", "You fell asleep on the street: a taxi took you home (-$") + S(TAXI_PRICE) + ").";
     int home = Ciudad::Buscar("casa", 0, 0);
     Ciudad::Lugar p = home >= 0 ? Ciudad::Lugares()[home] : Ciudad::Lugar();
-    Q("update ciudad set day = day + 1, minute = " + S(WAKE) + ", energy = " + S(passedOut ? 60 : 100) + ", money = max(0, money - " + S(passedOut ? TAXI_PRICE : 0) + "), x = " + F(p.x) + ", y = " + F(p.y) + ", heading = " + F(p.rumbo) + ";");
+    Q("update ciudad set day = day + 1, minute = " + S(WAKE) + ", energy = " + S(passedOut ? 60 : 100) + ", money = max(0, money - " + S(passedOut ? TAXI_PRICE : 0) + "), x = " + F(p.x) + ", y = " + F(p.y) + ", heading = " + F(p.rumbo) + "; update ciudad_vehiculo set driving = 0;"); // el vehículo queda donde estaba
     if (!news.empty()) SetNews(news);
     if (cityLoaded) EnterCity();
   }
@@ -608,6 +615,17 @@ namespace Legend {
     Life l = Today();
     if (l.money < GYM_PRICE || l.energy < TRAIN_ENERGY) return false;
     Live(-GYM_PRICE, GYM_XP, -TRAIN_ENERGY, 60);
+    return true;
+  }
+
+  int VehiclePrice(int vehicle) { return std::max(0, Ciudad::Datos(vehicle).precio - Ciudad::Datos(Today().vehicle).precio / 2); }
+
+  bool BuyVehicle(int vehicle) {
+    Life l = Today();
+    int price = VehiclePrice(vehicle);
+    if (vehicle == l.vehicle || l.money < price) return false;
+    Live(-price, 0, 0, 20);
+    Ciudad::Entregar(vehicle);
     return true;
   }
 

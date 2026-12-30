@@ -16,6 +16,8 @@
 
 using namespace blunted;
 
+extern bool creadoresMouseCamera; // managers/usereventmanager.cpp
+
 namespace Ciudad {
 
   namespace {
@@ -81,10 +83,23 @@ namespace Ciudad {
     return s < 0 ? Buscar("cancha", 0, 0) : Buscar("cancha", Lugares()[s].x, Lugares()[s].y);
   }
 
+  const Vehiculo &Datos(int vehiculo) {
+    static const Vehiculo lista[VEHICULOS] = {
+      { "", "A pie", "On foot", 0, 0, 0, 1, 0, 0, 0 },
+      { "monopatin", "Monopatín eléctrico", "Electric scooter", 600, 9, 3.5f, 2, 1.2f, 0.5f, 0 },
+      { "hatchback", "Auto usado", "Used car", 4500, 18, 4.5f, 4.6f, 4.0f, 1.75f, 0xC104 },
+      { "suv", "Todoterreno", "Off-roader", 9000, 22, 5, 5, 4.8f, 1.95f, 0x2966 },
+      { "pickup", "Camioneta 4x4", "4x4 pickup", 14000, 25, 5.5f, 5.6f, 5.6f, 2.0f, 0xF79E },
+    };
+    return lista[std::min(std::max(vehiculo, 0), VEHICULOS - 1)];
+  }
+
   Estado Ver() { std::lock_guard<std::mutex> l(estadoMutex); return estado; }
   void Poner(const Estado &e) { std::lock_guard<std::mutex> l(estadoMutex); bool lista = estado.lista && std::hypot(e.x - estado.x, e.y - estado.y) < 40; estado = e; estado.lista = lista; versionLugar++; }
   void Ajustar(float minuto, float energia) { std::lock_guard<std::mutex> l(estadoMutex); estado.minuto = minuto; estado.energia = energia; }
   void Control(bool activo) { std::lock_guard<std::mutex> l(estadoMutex); estado.control = activo; }
+  void Subir() { std::lock_guard<std::mutex> l(estadoMutex); estado.cambia = true; }
+  void Entregar(int vehiculo) { std::lock_guard<std::mutex> l(estadoMutex); estado.vehiculo = vehiculo; estado.manejando = false; estado.entrega = true; }
   void Destino(int lugar) { std::lock_guard<std::mutex> l(estadoMutex); estado.destino = lugar; }
   void Aspecto(const PlayerPreview::Look &k) {
     std::lock_guard<std::mutex> l(estadoMutex);
@@ -126,6 +141,7 @@ namespace Ciudad {
     }
     cuerpo = 0;
     transito = new Transito(nodo, terreno);
+    for (int i = 1; i < VEHICULOS; i++) if ((vehiculos[i] = terreno->Modelo(Datos(i).modelo, Datos(i).color))) { vehiculos[i]->Disable(); nodo->AddObject(vehiculos[i]); }
     cinemaFX.ciudad = true;
     GetGraphicsSystem()->getPhaseMutex.lock();
     GetScene3D()->AddNode(nodo);
@@ -137,6 +153,7 @@ namespace Ciudad {
     fin = true;
     hilo.join();
     blobShadows.count = 0;
+    creadoresMouseCamera = false;
     delete transito;
     delete cuerpo;
     GetGraphicsSystem()->getPhaseMutex.lock();
@@ -144,6 +161,7 @@ namespace Ciudad {
     cuadras.clear();
     camara.reset(); sol.reset();
     for (auto &f : focos) f.reset();
+    for (auto &v : vehiculos) v.reset();
     GetScene3D()->DeleteNode(nodo);
     nodo.reset();
     cinemaFX.ciudad = false; cinemaFX.night = 0; cinemaFX.ambiente = 1;
@@ -247,6 +265,33 @@ namespace Ciudad {
     }
   }
 
+  bool Escena::Cabe(const Vehiculo &v, float x, float y, float rumbo) const {
+    Vector3 f = Adelante(rumbo);
+    int n = std::max(1, int(std::ceil(v.largo / 0.5f)));
+    for (int i = 0; i <= n; i++) for (float b : { -0.45f, 0.0f, 0.45f }) {
+      float a = (i / float(n) - 0.5f) * v.largo, w = b * v.ancho;
+      if (terreno->En(x + f.coords[0] * a + f.coords[1] * w, y + f.coords[1] * a - f.coords[0] * w) >= 2) return false;
+    }
+    return true;
+  }
+
+  void Escena::Estacionar(const Vehiculo &v, float &x, float &y, float &rumbo) {
+    float mejor = 1e9f;
+    x = px; y = py;
+    for (const Calle &c : terreno->Calles()) if (!c.servicio) for (size_t i = 1; i < c.p.size(); i++) {
+      Vector3 d = c.p[i] - c.p[i - 1];
+      float l = d.GetLength();
+      if (l < 16 || std::hypot(c.p[i].coords[0] - px, c.p[i].coords[1] - py) > l + 200) continue;
+      d = d / l;
+      for (float s = 8; s < l - 8; s += 1) for (int lado = -1; lado <= 1; lado += 2) { // lejos de las esquinas, en el sentido de esa mano
+        Vector3 q = c.p[i - 1] + d * s + Vector3(d.coords[1], -d.coords[0], 0) * (lado * (c.ancho * 0.5f - v.ancho * 0.5f - 0.25f));
+        float r = std::atan2(-d.coords[0], d.coords[1]) + (lado < 0 && !c.mano ? pi : 0), lejos = std::hypot(q.coords[0] - px, q.coords[1] - py);
+        if (lejos >= mejor || terreno->En(q.coords[0], q.coords[1]) != 1 || !Cabe(v, q.coords[0], q.coords[1], r)) continue;
+        mejor = lejos; x = q.coords[0]; y = q.coords[1]; rumbo = Dif(r);
+      }
+    }
+  }
+
   void Escena::Mover(float dt) {
     static int visto = -1;
     Estado e;
@@ -265,7 +310,30 @@ namespace Ciudad {
       }
       for (float g : { 0.0f, 0.5f, -0.5f, 0.9f, -0.9f, 1.3f, -1.3f, 1.7f, -1.7f }) if (lugar(g) >= 3.8f) { camYaw = Dif(e.camara + g); break; }
     }
-    float quiere = 0, rumbo = e.rumbo;
+    float quiere = 0, rumbo = e.rumbo, gas = 0, giro = 0;
+    const Vehiculo &v = Datos(e.vehiculo);
+    bool maneja = e.manejando && e.vehiculo > 0;
+    auto alAuto = [&](float a, float b) { // metros hasta el borde del vehículo estacionado
+      Vector3 f = Adelante(e.vrumbo);
+      float dx = a - e.vx, dy = b - e.vy;
+      return std::hypot(std::max(0.0f, std::fabs(dx * f.coords[0] + dy * f.coords[1]) - v.largo * 0.5f), std::max(0.0f, std::fabs(dx * f.coords[1] - dy * f.coords[0]) - v.ancho * 0.5f));
+    };
+    if (e.entrega) Estacionar(v, e.vx, e.vy, e.vrumbo);
+    if (e.cambia && !maneja && e.alVehiculo) {
+      maneja = true;
+      px = e.vx; py = e.vy; rumbo = e.vrumbo; vel = volante = 0;
+    } else if (e.cambia && maneja && std::fabs(vel) < 2) { // se baja del lado de la vereda; si no hay lugar, del otro
+      maneja = false;
+      vel = 0;
+      Vector3 f = Adelante(rumbo);
+      const float ox = px, oy = py;
+      for (float w : { 1.0f, -1.0f }) for (float a : { 0.3f, -0.8f, 1.2f }) {
+        float s = w * (v.ancho * 0.5f + 0.6f), nx = ox + f.coords[1] * s + f.coords[0] * a, ny = oy - f.coords[0] * s + f.coords[1] * a;
+        if (px == ox && py == oy && terreno->Libre(nx, ny, 0.32f)) { px = nx; py = ny; }
+      }
+    }
+    creadoresMouseCamera = e.control && e.lista;
+    Vector3 raton = UserEventManager::GetInstance().GetMouseRelativePos(); // se lee siempre: si no, lo movido antes del click daría un salto
     if (e.control && e.lista) {
       Vector3 d(0);
       bool corre = false, pasea = false;
@@ -277,33 +345,51 @@ namespace Ciudad {
         corre |= c->GetButton(e_ButtonFunction_Sprint);
         pasea |= c->GetButton(e_ButtonFunction_Dribble);
       }
-      if (tilt > 0) {
+      if (maneja) {
+        float m = std::max(std::fabs(d.coords[0]), std::fabs(d.coords[1]));
+        if (tilt > 0 && m > 0) { gas = d.coords[1] / m * tilt; giro = -d.coords[0] / m * tilt; }
+      } else if (tilt > 0) {
         quiere = corre && e.energia > 0 ? 7.0f : pasea || tilt < 0.6f ? 1.6f : 3.6f;
         float meta = camYaw + std::atan2(-d.coords[0], d.coords[1]);
         rumbo += Dif(meta - rumbo) * (1 - std::exp(-dt * 9));
         rumbo = Dif(rumbo);
       }
-      Vector3 m = UserEventManager::GetInstance().GetMouseRelativePos();
-      float gx = m.coords[0] * 0.0035f, gy = m.coords[1] * 0.0025f;
+      bool gira = UserEventManager::GetInstance().GetMouseButtonState(SDL_BUTTON_RIGHT);
+      float gx = gira ? raton.coords[0] * 0.0035f : 0, gy = gira ? raton.coords[1] * 0.0025f : 0;
       if (UserEventManager::GetInstance().GetJoystickCount() > 0) {
         gx += UserEventManager::GetInstance().GetJoystickAxis(0, 3) * 2.4f * dt;
         gy += UserEventManager::GetInstance().GetJoystickAxis(0, 4) * 1.4f * dt;
       }
-      if (std::fabs(gx) + std::fabs(gy) > 0.0005f) manual = 1.6f;
+      if (gira || std::fabs(gx) + std::fabs(gy) > 0.0005f) manual = 1.6f;
       camYaw = Dif(camYaw - gx);
       camPitch = clamp(camPitch + gy, -0.25f, 1.1f);
     }
-    vel += clamp(quiere - vel, -14 * dt, 9 * dt);
+    if (maneja) {
+      const float tope = terreno->En(px, py) == 1 ? v.vmax : std::min(v.vmax, 6.0f); // fuera de la calle, despacio
+      if (vel > tope) vel -= 9 * dt;
+      else if (gas > 0.05f) vel += vel < 0 ? 12 * dt : v.acel * gas * std::min(1.0f, 2.5f * (1 - vel / tope)) * dt;
+      else if (gas < -0.05f) vel = vel > 0.3f ? vel - 13 * dt : std::max(-4.0f, vel - 3 * dt);
+      else vel -= clamp(vel, -2.5f * dt, 2.5f * dt);
+      volante += (giro - volante) * (1 - std::exp(-dt * 7));
+      const float r = rumbo + volante * std::min(1 / v.radio, 6.5f / std::max(1.0f, vel * vel)) * vel * dt, eje = v.largo * 0.3f; // a más velocidad, dobla menos
+      Vector3 q = Vector3(px, py, 0) + Adelante(rumbo) * (vel * dt - eje) + Adelante(r) * eje;
+      bool cabe = Cabe(v, q.coords[0], q.coords[1], r) || (!Cabe(v, px, py, rumbo) && terreno->En(q.coords[0], q.coords[1]) < 3); // si quedó contra algo, que pueda salir
+      if (cabe && transito->Choca(q, r, v.largo, v.ancho) && !transito->Choca(Vector3(px, py, 0), rumbo, v.largo, v.ancho)) cabe = false;
+      if (cabe) { px = q.coords[0]; py = q.coords[1]; rumbo = Dif(r); }
+      else vel = std::fabs(vel) > 3 ? vel * -0.2f : 0;
+      e.vx = px; e.vy = py; e.vrumbo = rumbo;
+    } else vel += clamp(quiere - vel, -14 * dt, 9 * dt);
 
     float x = px, y = py;
     const float x0 = x, y0 = y;
-    if (vel > 0.02f) {
+    if (!maneja && vel > 0.02f) {
       Vector3 d = Adelante(rumbo);
       const float R = 0.32f;
-      bool encerrado = !terreno->Libre(x, y, R); // apareció contra algo: que pueda salir
+      auto tapa = [&](float a, float b) { return e.vehiculo > 1 && alAuto(a, b) < R; };
+      bool encerrado = !terreno->Libre(x, y, R) || tapa(x, y); // apareció contra algo: que pueda salir
       for (float falta = vel * dt; falta > 0; falta -= 0.12f) {
         float paso = std::min(falta, 0.12f), nx = x + d.coords[0] * paso, ny = y + d.coords[1] * paso;
-        auto pasa = [&](float a, float b) { return terreno->Libre(a, b, R) || (encerrado && terreno->En(a, b) < 3); };
+        auto pasa = [&](float a, float b) { return (terreno->Libre(a, b, R) && !tapa(a, b)) || (encerrado && terreno->En(a, b) < 3); };
         if (pasa(nx, ny)) { x = nx; y = ny; }
         else if (pasa(nx, y)) x = nx;
         else if (pasa(x, ny)) y = ny;
@@ -319,7 +405,7 @@ namespace Ciudad {
     }
     px = x; py = y;
     float real = dt > 0 ? std::hypot(x - x0, y - y0) / dt : 0; // contra una pared no corre en el lugar
-    if (real < vel * 0.4f) vel = std::max(real, vel * (1 - std::min(1.0f, dt * 8)));
+    if (!maneja && real < vel * 0.4f) vel = std::max(real, vel * (1 - std::min(1.0f, dt * 8)));
     z += ((terreno->En(x, y) == 1 ? 0.0f : 0.15f) - z) * (1 - std::exp(-dt * 14));
 
     // dónde se puede entrar
@@ -336,6 +422,8 @@ namespace Ciudad {
       } else d = std::hypot(dx, dy) - (l.tipo == "estadio" || l.tipo == "vista" ? 8.0f : 3.2f);
       if (d < 0 && d < mejor) { mejor = d; cerca = i; }
     }
+    const bool alVehiculo = !maneja && e.vehiculo > 0 && alAuto(x, y) < 1.5f;
+    if (maneja || alVehiculo) cerca = -1;
     calleEn -= dt;
     std::string calle = e.calle;
     if (calleEn <= 0) { calleEn = 0.5f; calle = terreno->NombreDeCalle(x, y); }
@@ -343,9 +431,13 @@ namespace Ciudad {
     std::lock_guard<std::mutex> l(estadoMutex);
     if (visto != versionLugar) return; // el menú lo cambió de lugar recién
     estado.x = x; estado.y = y; estado.rumbo = rumbo; estado.camara = camYaw; estado.cerca = cerca; estado.calle = calle;
+    estado.manejando = maneja; estado.alVehiculo = alVehiculo; estado.velocidad = maneja ? vel : 0;
+    if (e.cambia) estado.cambia = false;
+    if (e.entrega) estado.entrega = false;
+    if (maneja || e.entrega) { estado.vx = e.vx; estado.vy = e.vy; estado.vrumbo = e.vrumbo; }
     if (e.control && e.lista) {
       estado.minuto = e.minuto + dt / 3.0f; // un segundo de juego, 20 de la ciudad
-      if (vel > 5) estado.energia = std::max(0.0f, estado.energia - dt * 0.05f);
+      if (!maneja && vel > 5) estado.energia = std::max(0.0f, estado.energia - dt * 0.05f);
     }
   }
 
@@ -354,11 +446,12 @@ namespace Ciudad {
     manual = std::max(0.0f, manual - dt);
     if (manual == 0 && vel > 0.8f) { // se acomoda sola detrás del jugador
       float d = Dif(e.rumbo - camYaw);
-      camYaw = Dif(camYaw + std::sin(d) * std::min(1.0f, vel / 3.6f) * 1.5f * dt);
+      camYaw = Dif(camYaw + std::sin(d) * std::min(1.0f, vel / 3.6f) * (e.manejando ? 2.6f : 1.5f) * dt);
       camPitch += (0.16f - camPitch) * std::min(1.0f, dt * 0.8f);
     }
-    Vector3 atras = Adelante(camYaw) * -1.0f, ojo(px, py, z + 1.62f);
-    float largo = 4.3f + std::max(0.0f, vel - 3.6f) * 0.25f, libre = largo, c = std::cos(camPitch), s = std::sin(camPitch);
+    const bool enAuto = e.manejando && e.vehiculo > 1;
+    Vector3 atras = Adelante(camYaw) * -1.0f, ojo(px, py, z + (enAuto ? 2.0f : 1.62f));
+    float largo = enAuto ? 6.8f + std::max(0.0f, vel) * 0.08f : 4.3f + clamp(vel - 3.6f, 0.0f, 4.0f) * 0.25f, libre = largo, c = std::cos(camPitch), s = std::sin(camPitch);
     for (float d = 0.3f; d <= largo + 0.3f; d += 0.2f)
       if (terreno->En(ojo.coords[0] + atras.coords[0] * d * c, ojo.coords[1] + atras.coords[1] * d * c) == 3) { libre = std::max(0.7f, d - 0.35f); break; }
     if (!camaraLista) { camDist = libre; camaraLista = true; }
@@ -430,10 +523,22 @@ namespace Ciudad {
     Luz();
     parte(1);
     Estado e = Ver();
-    if (cuerpo) cuerpo->Poner(Vector3(px, py, z) - origen, e.rumbo, vel, dt);
+    const bool enAuto = e.manejando && e.vehiculo > 1;
+    if (cuerpo && !(enAuto && adentro)) cuerpo->Poner(Vector3(px, py, enAuto ? -50 : e.manejando ? z + 0.17f : z) - origen, e.rumbo, e.manejando ? 0 : vel, dt); // en el auto no se ve; en el monopatín va parado
+    adentro = enAuto;
+    for (int i = 1; i < VEHICULOS; i++) if (vehiculos[i]) {
+      if (i != e.vehiculo) { vehiculos[i]->Disable(); continue; }
+      Quaternion q; q.SetAngleAxis(e.vrumbo, Vector3(0, 0, 1));
+      vehiculos[i]->Enable();
+      vehiculos[i]->SetPosition(Vector3(e.vx, e.vy, e.manejando ? z : terreno->En(e.vx, e.vy) == 1 ? 0 : 0.15f) - origen, false);
+      vehiculos[i]->SetRotation(q, true); // en este orden: SetPosition sola no pasa el giro a la pantalla
+    }
     parte(2);
-    blobShadows.data[0] = px - origen.coords[0]; blobShadows.data[1] = py - origen.coords[1]; blobShadows.data[2] = 1.8f;
-    transito->Paso(Vector3(px, py, 0), camYaw, origen, cinemaFX.night, dt);
+    blobShadows.data[0] = px - origen.coords[0]; blobShadows.data[1] = py - origen.coords[1]; blobShadows.data[2] = enAuto ? 4.5f : 1.8f;
+    const float medio = Datos(e.vehiculo).largo * 0.5f;
+    std::vector<Transito::Obstaculo> obstaculos = { { Vector3(px, py, 0), e.manejando ? medio : 0.3f, e.rumbo, false } };
+    if (e.vehiculo && !e.manejando) obstaculos.push_back({ Vector3(e.vx, e.vy, 0), medio, e.vrumbo, true });
+    transito->Paso(Vector3(px, py, 0), camYaw, origen, cinemaFX.night, dt, obstaculos, e.manejando);
     parte(3);
     if (perf && ++cuadros == 200) { Log(e_Notice, "Ciudad", "perf", "mover " + real_to_str(suma[0] / cuadros) + " luz " + real_to_str(suma[1] / cuadros) + " cuerpo " + real_to_str(suma[2] / cuadros) + " transito " + real_to_str(suma[3] / cuadros) + " ms"); cuadros = 0; for (double &x : suma) x = 0; }
 
