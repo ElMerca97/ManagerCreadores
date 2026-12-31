@@ -78,7 +78,8 @@ namespace Ciudad {
       m.diffuseTexture = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch(std::string(CARPETA) + TEXTURAS[i], i != SED, true);
       m.shininess = i == FAC || i == AUT ? 0.5f : 0.1f;
       m.specular_amount = i == AUT ? 0.12f : i == FAC ? 0.03f : 0.0f;
-      m.self_illumination = Vector3(0);
+      m.self_illumination = Vector3(i == FAC ? -1 : 0); // simple.frag: sólo las ventanas encendidas (Sumar)
+      if (i == FAC) m.illuminationTexture = ResourceManagerPool::GetInstance().GetManager<Surface>(e_ResourceType_Surface)->Fetch(std::string(CARPETA) + "fachadas_luz.png", true, true);
       materiales.push_back(m);
     }
   }
@@ -153,7 +154,16 @@ namespace Ciudad {
         const float u[3] = { uv[0] * uvs, uv[1] * uvs, color ? -float(color + (TodaTenida(mat) ? 65536 : 0)) : 0.0f }; // simple.vert
         d.pos.insert(d.pos.end(), v, v + 3); d.nor.insert(d.nor.end(), w, w + 3); d.uv.insert(d.uv.end(), u, u + 3);
       }
+      const size_t desde = d.idx.size();
       for (unsigned int i = 0; i < ni; i++) d.idx.push_back(base + (grande ? Leer<unsigned int>(p) : Leer<unsigned short>(p)));
+      if (mat == FAC) for (size_t i = desde; i + 6 <= d.idx.size();) { // cada paño (0 1 2, 0 2 3) es una ventana o una puerta: de noche, unas prendidas y otras no
+        const unsigned int *q = &d.idx[i];
+        if (q[0] != q[3] || q[2] != q[4]) { i += 3; continue; }
+        const float *a = &d.pos[q[0] * 3], *b = &d.pos[q[2] * 3];
+        const unsigned int azar = (unsigned int)(int(std::floor((a[0] + b[0]) * 2)) * 73856093 ^ int(std::floor((a[1] + b[1]) * 2)) * 19349663 ^ int(std::floor((a[2] + b[2]) * 2)) * 83492791) >> 7;
+        if (azar % 100 < 45) for (unsigned int k : { q[0], q[1], q[2], q[5] }) if (d.uv[k * 3 + 2] > -131071.5f) d.uv[k * 3 + 2] -= 131072;
+        i += 6;
+      }
     }
   }
 

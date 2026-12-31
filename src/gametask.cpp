@@ -248,7 +248,7 @@ void GameTask::ProcessPhase() {
   }
 
   // sin partido ni escena de menú es la intro (con su propio audio): música apagada
-  Music::Update(match ? Music::C_None : menuScene || ciudad ? Music::C_Menu : Music::C_None); // en el partido, sin música: la hinchada y el relator
+  Music::Update(match ? Music::C_None : menuScene || (ciudad && (Ciudad::Ver().manejando || !Ciudad::Ver().control)) ? Music::C_Menu : Music::C_None); // en el partido, sin música: la hinchada y el relator; en la ciudad, a pie se escucha la calle y manejando, la radio
 
 }
 

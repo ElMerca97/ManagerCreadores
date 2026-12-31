@@ -6,7 +6,6 @@
 // Uso: node tools/pruebas/prueba_version.js [carpeta del juego, por defecto out/]   (unos 8 minutos; no tocar la PC mientras corre)
 const fs = require("fs");
 const path = require("path");
-const os = require("os");
 const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -22,7 +21,7 @@ if (!fs.existsSync(EXE)) { console.error("No está el juego en " + EXE); process
 fs.mkdirSync(OUT, { recursive: true });
 
 // las partidas del jugador, a un costado; se devuelven siempre, aunque la prueba falle
-const backup = fs.mkdtempSync(path.join(os.tmpdir(), "creadores_saves_"));
+const backup = fs.mkdtempSync(path.join(GAME, "saves_copia_")) /* no en Temp: Windows borra ahí los archivos con fecha vieja */;
 if (fs.existsSync(SAVES)) for (const f of fs.readdirSync(SAVES)) fs.copyFileSync(path.join(SAVES, f), path.join(backup, f));
 fs.mkdirSync(SAVES, { recursive: true });
 function restore() {

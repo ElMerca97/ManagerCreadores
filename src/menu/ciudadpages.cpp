@@ -70,6 +70,58 @@ namespace {
     }
     return out;
   }
+
+  // los vecinos de la calle (ciudad/transito.cpp): se los cruza siempre con el mismo nombre. Van uno y una, como sus modelos
+  const char *VECINOS[12] = { "Don Walter", "Noelia", "Nico", "Lucía", "El Negro Silva", "Karina", "Washington", "Doña Marta", "Santi", "Vale", "Rubén", "Doña Elsa" };
+
+  // qué te dice: mira la hora, tu club, si hay partido, cómo venís de energía y en qué andás. No repite la última
+  std::string Frase(const Ciudad::Estado &e) {
+    const Legend::Life l = Legend::Today();
+    const Legend::Info info = Legend::Get();
+    const std::string nombre = info.firstName, club = info.club >= 0 ? Legend::TeamName(info.club) : "";
+    const int h = int(e.minuto / 60) % 24;
+    std::vector<std::string> f;
+    auto di = [&](const std::string &es, const std::string &en, int peso = 1) { while (peso-- > 0) f.push_back(Tr(es, en)); };
+    const bool firmado = info.state == Legend::Signed && !club.empty();
+    if (l.matchToday()) {
+      di("¡Hoy se juega, " + nombre + "! Toda la cuadra va a la cancha.", "Match day, " + nombre + "! The whole block is going.", 3);
+      di("Dejá todo hoy, que mi cuñado apostó un asado.", "Give it everything today, my brother-in-law bet a barbecue on it.", 2);
+      if (firmado) di("¡Vamo' arriba " + club + "!", "Come on " + club + "!", 3);
+      di("¿Qué hacés caminando? ¡Tenés partido!", "What are you doing walking around? You have a match!", 2);
+    }
+    if (info.state == Legend::Offer) di("Me dijeron que " + club + " te quiere. ¡Firmá, bo!", "I heard " + club + " wants you. Sign it!", 5);
+    if (info.state == Legend::Trial) di("¿Así que te prueban en " + club + "? Jugá tranquilo.", "So " + club + " is giving you a trial? Just play your game.", 4);
+    if (info.state == Legend::FreeAgent) {
+      di("¿Todavía sin club? Con lo que jugás en la canchita...", "Still no club? With the way you play down the park...", 2);
+      di("Andá por las sedes, siempre falta alguien que corra.", "Try the clubs, they always need someone who runs.", 2);
+    }
+    if (firmado) {
+      di("Yo soy de " + club + " desde que nací. No nos falles.", "I've been a " + club + " fan all my life. Don't let us down.", 2);
+      if (info.goals > 0) di("¡Qué gol hiciste el otro día! Lo grité hasta en la feria.", "What a goal the other day! I screamed it at the market.", 2);
+      if (info.matches > 2 && info.goals == 0) di("El gol ya va a venir, botija. Seguí metiendo.", "The goal will come, kid. Keep at it.", 2);
+      if (info.lastRating >= 7.5f) di("La rompiste el último partido.", "You were on fire last match.", 3);
+      if (info.lastRating > 0 && info.lastRating < 5.5f) di("El último partido no fue tu día. Pasa.", "Last match wasn't your day. It happens.", 3);
+    }
+    if (l.energy < 30) di("Tenés una cara de cansado... Andá a dormir.", "You look exhausted... Go get some sleep.", 4);
+    if (l.energy < 50) di("Comete algo, que así no aguantás ni un tiempo.", "Eat something, you won't last a half like that.", 2);
+    if (l.money > 20000) di("Con esa plata invitá una ronda, ¿no?", "With that money you could buy a round, right?", 2);
+    if (l.money < 200) di("¿Andás corto? El que gana, cobra. A entrenar.", "Short on cash? Winners get paid. Go train.", 2);
+    if (l.vehicle > 0) di("Lindo vehículo te compraste. No lo dejes en doble fila.", "Nice ride you got. Don't double-park it.");
+    else if (l.day > 3) di("¿Siempre a pie? En la automotora hay monopatines baratos.", "Always on foot? The dealer has cheap scooters.");
+    if (l.boots > 0) di("¡Qué botines! ¿Son nuevos?", "Nice boots! Are they new?");
+    if (h >= 5 && h < 12) { di("Buen día, " + nombre + ". ¿Ya tomaste mate?", "Morning, " + nombre + ". Had your mate yet?", 2); di("¡Qué mañana! Ideal para salir a correr.", "What a morning! Perfect for a run."); di("Voy a buscar bizcochos antes de que se terminen.", "Off to get pastries before they run out."); }
+    if (h >= 12 && h < 15) { di("Hora de comer: un chivito y a la siesta.", "Lunch time: a chivito and then a nap.", 2); di("A esta hora no anda ni el loro.", "Not a soul out at this hour."); }
+    if (h >= 15 && h < 19) { di("Buenas tardes, " + nombre + ". ¿Vas a la cancha?", "Afternoon, " + nombre + ". Off to the pitch?", 2); di("Mirá cómo viene bajando el sol... Lindo para un picado.", "Look at that sun going down... Nice for a kickabout."); }
+    if (h >= 18 && h < 23) { di("Se escuchan los tambores en la plaza. ¡Hay candombe!", "Hear the drums in the square? It's candombe night!", 2); di("Refrescó. Llevate un abrigo.", "It's getting chilly. Take a coat."); }
+    if (h >= 21 || h < 5) { di("¿A esta hora en la calle? Mañana hay que entrenar.", "Out at this hour? You have training tomorrow.", 3); di("Buenas noches. Ojo con el perro de la esquina.", "Good night. Watch out for the dog on the corner."); }
+    di("Dicen que de acá salió más de un crack.", "They say more than one star came from here.");
+    di("Si llegás a Primera, acordate del barrio.", "If you make it to the top, remember the neighbourhood.");
+    di("El sábado hay feria. Traigo pescado fresco.", "There's a market on Saturday. I'll bring fresh fish.");
+    static std::string ultima;
+    std::string s;
+    for (int i = 0; i < 8 && (s.empty() || s == ultima); i++) s = f[rand() % f.size()];
+    return ultima = s;
+  }
 }
 
 // ---------- la calle
@@ -101,6 +153,12 @@ CiudadPage::CiudadPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   ayuda = UiStyle::Text(wm, this, "ciudad_ayuda", 40, 94, 1.9f, " ");
   ayuda->SetMaxWidth(58);
 
+  globo = UiStyle::Image(wm, this, "ciudad_globo", 27, 66, 46, 12.5f, "media/menu/ui/panel.png"); // sin el borde de Panel: se muestra y se esconde
+  quien = UiStyle::Text(wm, this, "ciudad_quien", 28.5f, 67.2f, 2.3f, " ", UiStyle::GOLD);
+  for (int i = 0; i < 2; i++) dicho[i] = UiStyle::Text(wm, this, "ciudad_dicho" + int_to_str(i), 28.5f, 70.6f + i * 3.3f, 2.4f, " ");
+  Hablar("", "");
+  charla = Ciudad::Ver().charla;
+
   if (pageData.properties && pageData.properties->GetInt("news", 0) && !Legend::News().empty()) {
     std::vector<std::string> l = Renglones(Legend::News(), 92);
     aviso.push_back(UiStyle::Panel(wm, this, "ciudad_avisobg", 18, 22, 64, 4 + l.size() * 3.2f));
@@ -120,12 +178,23 @@ CiudadPage::CiudadPage(Gui2WindowManager *windowManager, const Gui2PageData &pag
 
 CiudadPage::~CiudadPage() { Ciudad::Control(false); }
 
+void CiudadPage::Hablar(const std::string &nombre, const std::string &que) {
+  std::vector<std::string> l = Renglones(que, 52);
+  if (!que.empty()) Log(e_Notice, "Ciudad", "vecino", nombre + ": " + que);
+  quien->SetCaption(nombre.empty() ? " " : nombre);
+  for (int i = 0; i < 2; i++) dicho[i]->SetCaption(i < (int)l.size() && !l[i].empty() ? l[i] : " ");
+  std::vector<Gui2View*> v = { globo, quien, dicho[0], dicho[1] };
+  for (Gui2View *w : v) if (que.empty()) w->Hide(); else w->Show();
+  dichoHasta = que.empty() ? 0 : EnvironmentManager::GetInstance().GetTime_ms() + 5500;
+}
+
 void CiudadPage::Datos() {
   Ciudad::Estado e = Ciudad::Ver();
   Legend::Life l = Legend::Today();
+  Ciudad::Fiesta(l.matchToday());
   hora->SetCaption(Tr("Día ", "Day ") + int_to_str(l.day) + "  ·  " + Hora(e.minuto));
   plata->SetCaption("$" + int_to_str(l.money) + "   ·   " + int_to_str(l.xp) + " XP");
-  std::string t = e.manejando ? Tr("Arriba: acelerar  ·  Abajo: frenar  ·  Costados: doblar  ·  M: mapa  ·  Click derecho: cámara", "Up: accelerate  ·  Down: brake  ·  Sides: steer  ·  M: map  ·  Right click: camera")
+  std::string t = e.manejando ? Tr("Arriba: acelerar  ·  Abajo: frenar  ·  Costados: doblar  ·  H: bocina  ·  M: mapa  ·  Click derecho: cámara", "Up: accelerate  ·  Down: brake  ·  Sides: steer  ·  H: horn  ·  M: map  ·  Right click: camera")
                               : Tr("Flechas: caminar  ·  E: correr  ·  C: despacio  ·  M: mapa  ·  Click derecho: cámara  ·  Esc: Mi carrera", "Arrows: walk  ·  E: run  ·  C: slow  ·  M: map  ·  Right click: camera  ·  Esc: My career");
   if (ayuda->GetCaption() != t) ayuda->SetCaption(t);
   t = e.manejando ? int_to_str(int(std::fabs(e.velocidad) * 3.6f + 0.5f)) + " km/h" : " ";
@@ -193,6 +262,9 @@ void CiudadPage::Process() {
     if (!avisoHasta) avisoHasta = ahora + 12000;
     if (ahora > avisoHasta) { for (Gui2View *v : aviso) v->Hide(); aviso.clear(); }
   }
+  if (e.charla != charla) { if (e.charla > 0) Hablar(VECINOS[e.vecino % 12], Frase(e)); charla = e.charla; }
+  if (dichoHasta && ahora > dichoHasta) Hablar("", "");
+  if (UserEventManager::GetInstance().GetKeyboardState(SDLK_h)) { UserEventManager::GetInstance().SetKeyboardState(SDLK_h, false); if (e.manejando) Ciudad::Bocina(); }
   if (vuelta % 5 == 0) Minimapa();   // los pasos son de 10 ms
   if (vuelta % 25 == 0) Datos();
   if (vuelta % 500 == 0) meta->SetCaption(Legend::Goal());

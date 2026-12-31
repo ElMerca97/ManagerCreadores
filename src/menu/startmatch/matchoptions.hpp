@@ -51,7 +51,7 @@ class MatchOptionsPage : public Gui2Page {
     void UpdatePreview(); // la foto y los datos del estadio, a la derecha
 
   protected:
-    Gui2Choice *formatChoice, *difficultyChoice, *durationChoice, *stadiumChoice;
+    Gui2Choice *formatChoice, *difficultyChoice, *durationChoice, *stadiumChoice, *hourChoice;
     Gui2Choice *kitChoice[2] = { 0, 0 };
     MatchLooks looks;
     Gui2Image *kitImage[2][2] = { { 0, 0 }, { 0, 0 } }; // [lado][camiseta 1 o 2]

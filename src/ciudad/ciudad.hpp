@@ -15,6 +15,7 @@
 #include "scene/objects/camera.hpp"
 #include "scene/objects/light.hpp"
 #include "scene/objects/geometry.hpp"
+#include "systems/graphics/rendering/interface_renderer3d.hpp"
 #include "../menu/playerpreview.hpp"
 
 namespace Ciudad {
@@ -38,6 +39,7 @@ namespace Ciudad {
   struct Estado {
     float x = 0, y = 0, rumbo = 0, camara = 0; // jugador y cámara
     float minuto = 480, energia = 100;         // del día (0..1440) y 0..100
+    bool fiesta = false;                       // hoy hay partido: la hinchada se escucha cerca del estadio
     bool control = false;                      // se camina (hay una pantalla abierta: no)
     bool lista = false;                        // ya se cargó lo que rodea al jugador
     int cerca = -1;                            // lugar donde se puede entrar, índice en Lugares()
@@ -46,6 +48,7 @@ namespace Ciudad {
     int vehiculo = 0;                          // el que tiene (Datos), dónde quedó y si va arriba
     float vx = 0, vy = 0, vrumbo = 0, velocidad = 0;
     bool manejando = false, alVehiculo = false; // alVehiculo: está al lado, se puede subir
+    int charla = 0, vecino = 0;                // sube cada vez que un vecino te habla, y cuál fue
     bool cambia = false, entrega = false;      // pedidos: subir o bajar; dejar el recién comprado en la calle más cercana
   };
   Estado Ver();
@@ -53,6 +56,8 @@ namespace Ciudad {
   void Ajustar(float minuto, float energia);
   void Control(bool activo);
   void Destino(int lugar);
+  void Bocina();
+  void Fiesta(bool hay);             // hoy hay partido en el estadio
   void Subir();                      // o bajar, si va arriba y está casi parado
   void Entregar(int vehiculo);
   void Aspecto(const PlayerPreview::Look &look); // cómo se ve el jugador en la calle
@@ -60,6 +65,7 @@ namespace Ciudad {
   class Terreno;
   class Cuerpo;
   class Transito;
+  class Sonido;
 
   class Escena {
     public:
@@ -85,11 +91,14 @@ namespace Ciudad {
 
       boost::intrusive_ptr<blunted::Node> nodo;
       boost::intrusive_ptr<blunted::Camera> camara;
-      boost::intrusive_ptr<blunted::Light> sol, focos[8];
+      boost::intrusive_ptr<blunted::Light> sol;
       boost::intrusive_ptr<blunted::Geometry> vehiculos[VEHICULOS];
       Terreno *terreno;
       Cuerpo *cuerpo;
       Transito *transito;
+      Sonido *sonido;
+      blunted::LucesFX luces; // las de este cuadro
+      blunted::Vector3 ojo;
       std::map<int, Cuadra> cuadras; // la tocan el hilo de carga y Put: siempre con mutex
       std::mutex mutex;
       std::thread hilo;
@@ -98,7 +107,8 @@ namespace Ciudad {
       blunted::Vector3 origen; // el mundo se dibuja corrido para que el jugador esté cerca del (0, 0)
       float vel = 0, z = 0, camYaw = 0, camPitch = 0.2f, camDist = 4.4f, manual = 0, calleEn = 0, volante = 0;
       double antesMs = 0;
-      bool camaraLista = false, enCielo = false, adentro = false;
+      int estadio = -1;
+      bool camaraLista = false, enCielo = false, adentro = false, frena = false;
   };
 
 }

@@ -110,6 +110,7 @@ class Match {
     void Exit();
 
     void SetRandomSunParams();
+    void Luz(float hora); // sol, cielo y torres según la hora
     void RandomizeAdboards(boost::intrusive_ptr<Node> stadiumNode);
     std::string stadiumDir; // carpeta del estadio elegido (media/objects/stadiums/<nombre>); vacía con el estadio viejo
     void UpdateControllerSetup();
@@ -233,6 +234,8 @@ class Match {
     boost::signals2::signal<void(Match*)> sig_OnExitedMatch;
 
   protected:
+    float horaInicio = 14.5f, horaPuesta = -1; // hora del día al empezar y la que tiene puesta la luz
+    std::vector<Vector3> torres;               // las lámparas del estadio, encendidas de noche
     void GetReplaySpatials(std::list < boost::intrusive_ptr<Spatial> > &spatials);
     void CaptureReplayFrame(unsigned long replayTime_ms);
     bool CheckForGoal(signed int side);

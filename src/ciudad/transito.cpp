@@ -16,9 +16,24 @@ namespace Ciudad {
   namespace {
     const int VECINOS = 12, AUTOS = 7;
     const float LEJOS = 130; // más allá desaparecen y nacen en otro lado
+    const float CERCA = 65; // a pie, los vecinos nacen a esta distancia: si no, casi no te cruzás con nadie
     float Dif(float a) { while (a > pi) a -= 2 * pi; while (a < -pi) a += 2 * pi; return a; }
     float Rumbo(const Vector3 &d) { return std::atan2(-d.coords[0], d.coords[1]); }
     bool Avenida(const Calle &c) { return c.ancho >= 9 || (c.mano && c.ancho > 7 && c.ancho < 7.5f); } // anchos de tools/ciudad/ciudad.py: las de barrio miden 7.6
+  }
+
+  void Faros(LucesFX &luces, const Vector3 &p, const Vector3 &origen, const Vector3 &ojo, float rumbo, const Vehiculo &v, float fuerza, bool frena, bool alumbra) {
+    const Vector3 f(-std::sin(rumbo), std::cos(rumbo), 0), d(f.coords[1], -f.coords[0], 0), q = p - origen, mira = (ojo - p).GetNormalized(Vector3(0, 0, 1));
+    const bool moto = v.ancho < 1;
+    const float alto = moto ? 0.95f : v.largo > 9 ? 0.85f : 0.55f + v.largo * 0.05f, frente = mira.GetDotProduct(f), medio = v.largo * 0.5f;
+    const Vector3 blanca(1.0f, 0.93f, 0.80f), roja(1.0f, 0.06f, 0.03f);
+    for (int lado = moto ? 0 : -1; lado <= 1; lado += 2) {
+      const Vector3 w = moto ? Vector3(0) : d * (lado * (v.ancho * 0.5f - 0.27f));
+      if (frente > 0.05f) luces.Brillo(q + f * medio + w + Vector3(0, 0, alto), moto ? 0.24f : 0.32f, blanca * (3.0f * fuerza * std::sqrt(frente)));
+      if (frente < -0.05f) luces.Brillo(q - f * medio + w + Vector3(0, 0, moto ? 0.35f : alto + 0.15f), moto ? 0.18f : 0.26f, roja * ((frena ? 4.0f : 1.3f) * std::max(fuerza, frena ? 0.6f : 0.0f) * std::sqrt(-frente)));
+      if (moto) break;
+    }
+    if (alumbra) luces.Foco(q + f * (medio + 0.15f) + Vector3(0, 0, alto), moto ? 18.0f : 34.0f, (f + Vector3(0, 0, moto ? -0.16f : -0.07f)).GetNormalized(), moto ? 0.86f : 0.88f, blanca * ((moto ? 4.0f : 9.0f) * fuerza), moto ? 0.02f : 0.035f);
   }
 
   Transito::Transito(boost::intrusive_ptr<Node> padre, Terreno *terreno) : terreno(terreno), azar(std::random_device{}()) {
@@ -86,6 +101,7 @@ namespace Ciudad {
       v.velMax = k == 3 ? 8 : 9 + k * 0.4f;
       const float medios[AUTOS] = { 2, 2.4f, 2.8f, 6, 2, 2.4f, 2 };
       v.medio = medios[k];
+      v.ancho = k == 3 ? 2.5f : 1.8f;
       v.g->Disable();
       padre->AddObject(v.g);
       moviles.push_back(v);
@@ -151,14 +167,14 @@ namespace Ciudad {
     return true;
   }
 
-  bool Transito::Nacer(Movil &m, const Vector3 &p, float camYaw) {
+  bool Transito::Nacer(Movil &m, const Vector3 &p, float camYaw, float lejos) {
     const std::vector<Calle> &calles = terreno->Calles();
-    for (int intento = 0; intento < 40; intento++) {
+    for (int intento = 0; intento < 120; intento++) {
       int c = std::uniform_int_distribution<int>(0, calles.size() - 1)(azar);
       const Calle &k = calles[c];
       if (k.servicio || (m.medio > 4 && !Avenida(k))) continue;
       int i = std::uniform_int_distribution<int>(0, k.p.size() - 2)(azar);
-      if ((k.p[i] - p).GetLength() > LEJOS + 60) continue;
+      if ((k.p[i] - p).GetLength() > lejos + 60) continue;
       m.calle = c;
       m.sentido = (m.auto_ && k.mano) || azar() % 2 ? 1 : -1;
       m.tramo = m.sentido > 0 ? i : i + 1;
@@ -167,7 +183,7 @@ namespace Ciudad {
       if (m.auto_ ? !Carril(m, &m.lado) : !Vereda(m)) continue;
       Vector3 d, q = Lugar(m, &d), r = q - p;
       float l = r.GetLength(), frente = std::fabs(Dif(Rumbo(r) - camYaw));
-      if (l > LEJOS - 10 || l < 25 || (frente < 0.9f && l < (m.auto_ ? 90 : 70))) continue; // que no aparezcan a la vista
+      if (l > lejos - 10 || l < 25 || (frente < 0.9f && l < lejos * (m.auto_ ? 0.7f : 0.55f))) continue; // que no aparezcan a la vista
       if (terreno->En(q.coords[0], q.coords[1]) != (m.auto_ ? 1 : 0)) continue;
       bool ocupado = false;
       for (const Movil &o : moviles) ocupado |= &o != &m && o.vivo && (o.pos - q).GetLength() < o.medio + m.medio + 2;
@@ -236,17 +252,22 @@ namespace Ciudad {
       const Calle &c = terreno->Calles()[m.calle];
       if ((c.p[m.tramo + m.sentido] - m.pos).GetLength() < 16 && cruces[c.nodo[m.tramo + m.sentido]].size() > 1) quiere = std::min(quiere, 5.0f);
       Vector3 f(-std::sin(m.rumbo), std::cos(m.rumbo), 0);
+      m.porVos = false;
       auto frenar = [&](const Vector3 &q, float medio, float ancho) {
         Vector3 r = q - m.pos;
         float a = r.GetDotProduct(f) - m.medio - medio, l = std::fabs(r.coords[0] * f.coords[1] - r.coords[1] * f.coords[0]);
         if (a > -medio && a < 9 && l < ancho) quiere = std::min(quiere, std::max(0.0f, (a - 1.8f) * 1.2f));
       };
+      const float libre = quiere;
       for (const Obstaculo &o : frente) frenar(o.pos, o.medio, 1.9f);
+      m.porVos = quiere < libre && quiere < 0.5f;
       for (const Movil &o : moviles) if (&o != &m && o.vivo && !(m.parado > 3 && o.auto_ && o.parado > 3 && &m < &o)) frenar(o.pos, o.auto_ ? o.medio : 0.3f, o.auto_ ? 1.8f : 1.5f); // trabados entre dos: pasa uno
     } else {
       if (!maneja && (jugador - m.pos).GetLength() < 1.1f) quiere = 0; // se para a mirarte
+      if (m.charla > 0) { m.charla -= dt; quiere = 0; giro = Dif(Rumbo(jugador - m.pos) - m.rumbo); } // te habla: se da vuelta hacia vos
       if (std::fabs(giro) > 0.9f) quiere = std::min(quiere, 0.3f); // gira en el lugar
     }
+    m.frena = quiere < m.vel - 0.4f || m.vel < 0.3f;
     m.vel += clamp(quiere - m.vel, -9.0f * dt, 3.0f * dt);
     m.parado = m.vel < 0.2f ? m.parado + dt : 0;
     if (m.parado > 15 && !alaVista) { m.vivo = false; return; }
@@ -291,17 +312,21 @@ namespace Ciudad {
     m.g->OnUpdateGeometryData(false);
   }
 
-  void Transito::Paso(const Vector3 &p, float camYaw, const Vector3 &origen, float noche, float dt, const std::vector<Obstaculo> &obstaculos, bool maneja) {
+  void Transito::Paso(const Vector3 &p, float camYaw, const Vector3 &origen, float noche, float dt, const std::vector<Obstaculo> &obstaculos, bool maneja, LucesFX &luces, const Vector3 &ojo, float faros) {
     vuelta++;
+    ruido = 0; bocina = false; habla = -1;
+    callado -= dt; sinBocina -= dt;
+    std::vector<std::pair<float, size_t>> alumbran;
     frente = obstaculos;
     int gente = 0, sombras = 1; // sin mapa de sombras: la 0 es el jugador (ciudad.cpp) y siguen los peatones cercanos
     for (size_t k = 0; k < moviles.size(); k++) {
       Movil &m = moviles[k];
       if (!m.auto_ && noche > 0.6f && ++gente > VECINOS / 3) { if (m.vivo && (m.pos - p).GetLength() > 50) { m.vivo = false; m.g->Disable(); } if (!m.vivo) continue; }
-      if (m.vivo && (m.pos - p).GetLength() > LEJOS + 25) m.vivo = false;
+      const float lejos = m.auto_ || maneja ? LEJOS : CERCA;
+      if (m.vivo && (m.pos - p).GetLength() > lejos + 25) m.vivo = false;
       if (!m.vivo) {
         m.g->Disable();
-        if ((vuelta + k) % 10 != 0 || !Nacer(m, p, camYaw)) continue;
+        if ((vuelta + k) % 10 != 0 || !Nacer(m, p, camYaw, lejos)) continue;
         m.g->Enable();
       }
       Vector3 r = m.pos - p;
@@ -309,6 +334,11 @@ namespace Ciudad {
       bool alaVista = std::fabs(Dif(Rumbo(r) - camYaw)) < 1.0f || l < 6;
       Andar(m, p, dt, maneja, alaVista);
       if (!m.vivo) { m.g->Disable(); continue; }
+      if (m.auto_) {
+        ruido = std::max(ruido, clamp(1 - l / 45, 0.0f, 1.0f) * clamp(1 - l / 45, 0.0f, 1.0f) * (0.25f + 0.75f * std::min(1.0f, m.vel / 9)));
+        if (m.porVos && m.parado > 2.2f && l < 15 && sinBocina < 0) { bocina = true; sinBocina = 7; }
+        if (faros > 0 && l < 90) alumbran.push_back({ l, k });
+      } else if (!maneja && callado < 0 && l < 5 && m.velMax > 0 && alaVista) { habla = k; m.charla = 5; callado = 16; }
       Dibujar(m, alaVista && (l < 30 || (vuelta + k) % 3 == 0));
       Quaternion q; q.SetAngleAxis(m.rumbo + (m.auto_ ? 0 : pi), Vector3(0, 0, 1)); // los autos miran a +y; la gente, a -y
       m.g->SetPosition(m.pos - origen + Vector3(0, 0, terreno->En(m.pos.coords[0], m.pos.coords[1]) == 1 ? 0 : 0.15f), false);
@@ -316,6 +346,13 @@ namespace Ciudad {
       if (!m.auto_ && l < 35 && sombras < 14) { float *s = &blobShadows.data[sombras++ * 3]; s[0] = m.pos.coords[0] - origen.coords[0]; s[1] = m.pos.coords[1] - origen.coords[1]; s[2] = 1.8f; }
     }
     blobShadows.count = sombras;
+    std::sort(alumbran.begin(), alumbran.end());
+    for (size_t i = 0; i < alumbran.size(); i++) {
+      const Movil &m = moviles[alumbran[i].second];
+      Vehiculo v = {};
+      v.largo = m.medio * 2; v.ancho = m.ancho;
+      Faros(luces, m.pos, origen, ojo, m.rumbo, v, faros, m.frena, i < (graphicsQuality <= e_Quality_Low ? 2 : 5));
+    }
 
     static const bool perf = getenv("CREADORES_PERF") != 0; // control: autos con una rueda fuera de la calle, atravesados o encimados, y gente fuera de la vereda
     static int n = 0, fuera = 0, cruzados = 0, encima = 0, gentes = 0, enCalle = 0, tapados = 0;

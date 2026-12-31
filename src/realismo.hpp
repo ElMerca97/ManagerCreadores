@@ -18,7 +18,8 @@ namespace Realismo {
     e_Arquero = 512,    // el arquero va adonde la pelota va a cruzar la línea
     e_Red = 1024,       // la red es una tela
     e_CamaraTV = 2048,  // teleobjetivo de TV y repetición en cámara lenta
-    e_Todo = 4095
+    e_Aire = 4096,      // luz en el aire por raymarching: rayos de sol y haces de los focos
+    e_Todo = 8191
   };
 
   extern int mask;

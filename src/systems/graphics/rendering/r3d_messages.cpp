@@ -4,7 +4,12 @@
 
 #include "r3d_messages.hpp"
 
+#include <algorithm>
+
+#include "../graphics_system.hpp"
 #include "../resources/texture.hpp"
+#include "managers/environmentmanager.hpp"
+#include "realismo.hpp"
 
 namespace blunted {
 
@@ -192,6 +197,7 @@ namespace blunted {
     const float skyDepth = cinemaFX.ciudad ? 0.999999f : 0.999f; // desde qué profundidad es cielo
     renderer->SetUniformFloat("ambient", "skyDepth", skyDepth);
     renderer->SetUniformFloat("ambient", "ambiente", cinemaFX.ambiente);
+    renderer->SetUniformFloat("ambient", "ventanas", cinemaFX.ventanas);
 
     renderer->SetDepthTesting(false);
     renderer->SetDepthMask(false);
@@ -222,11 +228,28 @@ namespace blunted {
     renderer->SetDepthTesting(false);
     renderer->SetDepthMask(false);
 
+    const LucesFX luces = lucesFX;
+    for (int i = 0; i < std::min(luces.superficie, luces.focos); i++) {
+      const float *f = luces.foco + i * 12;
+      LightQueueEntry l;
+      l.hasShadow = l.shadow = false;
+      l.type = 2;
+      l.position = Vector3(f[0], f[1], f[2]); l.radius = f[3];
+      for (int k = 0; k < 4; k++) l.cone[k] = f[4 + k];
+      l.color = Vector3(f[8], f[9], f[10]);
+      buffer.visibleLights.push_back(l);
+    }
     renderer->RenderLights(buffer.visibleLights, projectionMatrix, viewMatrix);
     renderer->RenderContacts(projectionMatrix, viewMatrix, view.renderWidth, view.renderHeight, uvX, uvY);
+    renderer->RenderBrillos(projectionMatrix, viewMatrix, view.renderHeight, uvX, uvY);
     renderer->ProfileMark("d_sol");
 
     renderer->SetBlendingMode(e_BlendingMode_Off);
+    const LightQueueEntry *sol = 0;
+    for (const LightQueueEntry &l : buffer.visibleLights) if (l.type == 0 && l.hasShadow) { sol = &l; break; }
+    renderer->RenderEfectos(projectionMatrix, viewMatrix, view, sol, skyDepth);
+    renderer->ProfileMark("d_y_efectos");
+
     renderer->SetDepthMask(true);
     renderer->SetCullingMode(e_CullingMode_Off);
 
@@ -263,9 +286,20 @@ namespace blunted {
     renderer->SetUniformFloat("postprocess", "skyDepth", skyDepth);
     renderer->SetUniformFloat("postprocess", "horizonte", cinemaFX.ciudad ? cinemaFX.horizonte : -1.0f);
     renderer->SetUniformFloat2("postprocess", "cameraClip", depthParamNear, depthParamFar);
+    renderer->SetUniformInt("postprocess", "cielo", cinemaFX.cielo);
+    renderer->SetUniformMatrix4("postprocess", "inverseProjectionViewMatrix", inverseProjectionViewMatrix);
+    const Vector3 ojo = viewMatrix.GetInverse().GetTranslation();
+    renderer->SetUniformFloat3("postprocess", "cameraPosition", ojo.coords[0], ojo.coords[1], ojo.coords[2]);
+    renderer->SetUniformFloat3("postprocess", "solDir", cinemaFX.sol[0], cinemaFX.sol[1], cinemaFX.sol[2]);
+    renderer->SetUniformFloat3("postprocess", "solColor", cinemaFX.solColor[0], cinemaFX.solColor[1], cinemaFX.solColor[2]);
+    renderer->SetUniformFloat("postprocess", "tarde", cinemaFX.tarde);
+    renderer->SetUniformFloat("postprocess", "time", (EnvironmentManager::GetInstance().GetTime_ms() % 3600000) * 0.001f);
+    renderer->SetUniformInt("postprocess", "aireOn", renderer->hayAire);
 
     renderer->SetViewport(view.x, height - (view.y + view.height), view.width, view.height);
 
+    renderer->SetTextureUnit(3);
+    renderer->BindTexture(view.efectosTex);
     renderer->SetTextureUnit(2);
     renderer->BindTexture(view.gBuffer_DepthTexID);
     renderer->SetTextureUnit(1);
@@ -281,6 +315,8 @@ namespace blunted {
     renderer->SetFramebufferGammaCorrection(false);
     renderer->ProfileMark("e_post");
 
+    renderer->SetTextureUnit(3);
+    renderer->BindTexture(0);
     renderer->SetTextureUnit(2);
     renderer->BindTexture(0);
     renderer->SetTextureUnit(1);

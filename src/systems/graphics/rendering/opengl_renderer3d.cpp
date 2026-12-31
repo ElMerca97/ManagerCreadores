@@ -52,7 +52,7 @@
 #include "realismo.hpp"
 
 
-namespace blunted { CinemaFX cinemaFX; }
+namespace blunted { CinemaFX cinemaFX; LucesFX lucesFX; }
 boost::mutex creadoresShotMutex;
 std::string creadoresShotPath;
 
@@ -348,6 +348,78 @@ struct GLfunctions {
     mapping.glBindVertexArray(0);
   }
 
+  void OpenGLRenderer3D::RenderBrillos(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int height, float uvX, float uvY) {
+    static LucesFX luces;
+    luces = lucesFX;
+    const int count = std::min(luces.brillos, (int)LucesFX::BRILLOS);
+    if (count <= 0) return;
+    UseShader("brillo");
+    SetUniformMatrix4("brillo", "projectionMatrix", projectionMatrix);
+    SetUniformMatrix4("brillo", "viewMatrix", viewMatrix);
+    SetUniformFloat2("brillo", "uvScale", uvX, uvY);
+    SetUniformFloat("brillo", "pixel", 2 * std::tan(FOV * 0.5f * pi / 180.0f) / std::max(height, 1));
+    mapping.glUniform4fv(mapping.glGetUniformLocation(currentShader->second.programID, "brillos"), count * 2, luces.brillo);
+    SetCullingMode(e_CullingMode_Off);
+    SetDepthTesting(false);
+    SetBlendingMode(e_BlendingMode_On);
+    mapping.glBlendFunc(GL_ONE, GL_ONE);
+    if (!sinDatos) mapping.glGenVertexArrays(1, &sinDatos);
+    mapping.glBindVertexArray(sinDatos);
+    mapping.glDrawArraysInstanced(GL_TRIANGLES, 0, 6, count);
+    mapping.glBindVertexArray(0);
+  }
+
+  // efectos.frag, a un cuarto de la ventana. Espera la profundidad en la unidad 2 y deja la 0 cambiada
+  void OpenGLRenderer3D::RenderEfectos(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, View &view, const LightQueueEntry *sol, float skyDepth) {
+    static LucesFX luces;
+    luces = lucesFX;
+    static const int PASOS[] = { 6, 6, 8, 12, 16, 8 };
+    // sin mapa de sombras los rayos salen de la imagen: si el sol no está adelante no hay nada que calcular
+    const Matrix4 pv = projectionMatrix * viewMatrix;
+    float s[4];
+    for (int k = 0; k < 4; k++) s[k] = pv.elements[k * 4] * cinemaFX.sol[0] + pv.elements[k * 4 + 1] * cinemaFX.sol[1] + pv.elements[k * 4 + 2] * cinemaFX.sol[2];
+    const float adelante = std::min(1.0f, std::max(0.0f, (s[3] - 0.05f) / 0.4f));
+    const int pasos = cinemaFX.densidad > 0 && (sol || adelante > 0) ? PASOS[std::min(std::max(graphicsQuality, 0), 5)] : 0, focos = std::min(luces.focos, (int)LucesFX::FOCOS);
+    if (!Realismo::On(Realismo::e_Aire) || (focos <= 0 && pasos <= 0)) { hayAire = false; return; }
+    hayAire = true;
+    UseShader("efectos");
+    SetDepthTesting(false);
+    SetDepthMask(false);
+    SetCullingMode(e_CullingMode_Off);
+    SetViewport(0, 0, view.efectosWidth, view.efectosHeight);
+    SetUniformFloat2("efectos", "tam", (float)view.efectosWidth, (float)view.efectosHeight);
+    SetUniformFloat2("efectos", "uvScale", view.renderWidth / (float)view.allocWidth, view.renderHeight / (float)view.allocHeight);
+    const Vector3 ojo = viewMatrix.GetInverse().GetTranslation();
+    SetUniformMatrix4("efectos", "inverseProjectionViewMatrix", (projectionMatrix * viewMatrix).GetInverse());
+    SetUniformFloat3("efectos", "cameraPosition", ojo.coords[0], ojo.coords[1], ojo.coords[2]);
+    SetUniformFloat("efectos", "skyDepth", skyDepth);
+    SetUniformInt("efectos", "pasos", pasos);
+    SetUniformFloat("efectos", "densidad", cinemaFX.densidad);
+    SetUniformFloat("efectos", "alcance", cinemaFX.ciudad ? 75.0f : 160.0f);
+    SetUniformFloat3("efectos", "solDir", cinemaFX.sol[0], cinemaFX.sol[1], cinemaFX.sol[2]);
+    SetUniformFloat3("efectos", "solColor", cinemaFX.solColor[0], cinemaFX.solColor[1], cinemaFX.solColor[2]);
+    SetUniformInt("efectos", "cuantos", focos);
+    if (focos) mapping.glUniform4fv(mapping.glGetUniformLocation(currentShader->second.programID, "focos"), focos * 3, luces.foco);
+    SetUniformInt("efectos", "muestras", graphicsQuality <= e_Quality_Low ? 3 : 6);
+    SetUniformFloat4("efectos", "solPantalla", adelante > 0 ? s[0] / s[3] * 0.5f + 0.5f : 0, adelante > 0 ? s[1] / s[3] * 0.5f + 0.5f : 0, sol ? 0.0f : 1.0f, adelante);
+    if (pasos && sol) {
+      Matrix4 toTexCoords(MATRIX4_IDENTITY);
+      toTexCoords.SetTranslation(Vector3(0.5f, 0.5f, 0.5f));
+      toTexCoords.SetScale(Vector3(0.5f, 0.5f, 0.5f));
+      SetUniformMatrix4("efectos", "lightViewProjectionMatrix", toTexCoords * sol->lightProjectionMatrix * sol->lightViewMatrix);
+      SetTextureUnit(7);
+      BindTexture(sol->shadowMapTexture->GetResource()->GetID());
+    }
+    SetTextureUnit(0);
+    BindTexture(0);
+    BindFrameBuffer(view.efectos);
+    SetRenderTargets(std::vector<e_TargetAttachment>(1, e_TargetAttachment_Color0));
+    mapping.glBindVertexArray(quadBuffer.vertexArrayID);
+    mapping.glDrawArrays(GL_TRIANGLES, 0, 6);
+    mapping.glBindVertexArray(0);
+    if (pasos && sol) { SetTextureUnit(7); BindTexture(0); SetTextureUnit(0); }
+  }
+
   void OpenGLRenderer3D::RenderLights(std::deque<LightQueueEntry> &lightQueue, const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix) {
     Vector3 cameraPos = viewMatrix.GetInverse().GetTranslation();
 
@@ -385,12 +457,18 @@ struct GLfunctions {
 
       // siempre un cuadrado de pantalla entera; las luces puntuales (faroles de la ciudad) se recortan a donde llegan
       bool recorte = false;
-      if (light.type == 1) {
+      SetUniformFloat4(currentShader->first, "lightCone", light.cone[0], light.cone[1], light.cone[2], light.cone[3]);
+      if (light.type != 0) {
+        // la esfera que alcanza; la de un haz va del foco a la punta
+        Vector3 centro = light.position;
+        float radio = light.radius;
+        if (light.type == 2 && light.cone[3] > 0.72f) { radio = light.radius / (2 * light.cone[3]); centro += Vector3(light.cone[0], light.cone[1], light.cone[2]) * radio; }
+        if (viewMatrix.elements[8] * centro.coords[0] + viewMatrix.elements[9] * centro.coords[1] + viewMatrix.elements[10] * centro.coords[2] + viewMatrix.elements[11] > radio) { lightIter++; continue; } // toda atrás de la cámara
         const Matrix4 m = projectionMatrix * viewMatrix;
         float x0 = 1, y0 = 1, x1 = -1, y1 = -1;
         recorte = true;
         for (int c = 0; c < 8 && recorte; c++) {
-          const float p[3] = { light.position.coords[0] + (c & 1 ? light.radius : -light.radius), light.position.coords[1] + (c & 2 ? light.radius : -light.radius), light.position.coords[2] + (c & 4 ? light.radius : -light.radius) };
+          const float p[3] = { centro.coords[0] + (c & 1 ? radio : -radio), centro.coords[1] + (c & 2 ? radio : -radio), centro.coords[2] + (c & 4 ? radio : -radio) };
           auto fila = [&](int k) { return (float)(m.elements[k * 4] * p[0] + m.elements[k * 4 + 1] * p[1] + m.elements[k * 4 + 2] * p[2] + m.elements[k * 4 + 3]); };
           float w = fila(3);
           if (w < 0.2f) { recorte = false; break; } // la cámara está adentro o al lado: pantalla entera
@@ -398,6 +476,7 @@ struct GLfunctions {
           x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y);
         }
         if (recorte) {
+          if (x1 <= x0 || y1 <= y0) { lightIter++; continue; } // fuera de cuadro
           GLint v[4];
           mapping.glGetIntegerv(GL_VIEWPORT, v);
           mapping.glEnable(GL_SCISSOR_TEST);
@@ -668,6 +747,8 @@ struct GLfunctions {
     LoadShader("cinema", "media/shaders/cinema");
     LoadShader("grass", "media/shaders/grass");
     LoadShader("contact", "media/shaders/contact");
+    LoadShader("brillo", "media/shaders/brillo");
+    LoadShader("efectos", "media/shaders/efectos");
 
     currentShader = shaders.begin();
 
@@ -847,6 +928,15 @@ struct GLfunctions {
 
     if (!CheckFrameBufferStatus()) Log(e_FatalError, "OpenGLRenderer3D", "CreateView", "Could not create Accumulation buffer");
 
+    view.efectosWidth = std::max(1, view.width / 4);
+    view.efectosHeight = std::max(1, view.height / 4);
+    view.efectos = CreateFrameBuffer();
+    BindFrameBuffer(view.efectos);
+    view.efectosTex = CreateTexture(e_InternalPixelFormat_R11G11B10F, e_PixelFormat_RGB, view.efectosWidth, view.efectosHeight, false, false, false, true, false);
+    SetFrameBufferTexture2D(e_TargetAttachment_Color0, view.efectosTex);
+    SetRenderTargets(std::vector<e_TargetAttachment>(1, e_TargetAttachment_Color0));
+    mapping.glClear(GL_COLOR_BUFFER_BIT);
+
     BindFrameBuffer(0);
 
     targets.push_back(e_TargetAttachment_Back);
@@ -888,6 +978,10 @@ struct GLfunctions {
 
     DeleteTexture(view->accumBuffer_AccumTexID);
     DeleteTexture(view->accumBuffer_ModifierTexID);
+    BindFrameBuffer(view->efectos);
+    SetFrameBufferTexture2D(e_TargetAttachment_Color0, 0);
+    DeleteFrameBuffer(view->efectos);
+    DeleteTexture(view->efectosTex);
     BindFrameBuffer(0);
   }
 
@@ -2223,7 +2317,11 @@ struct GLfunctions {
       mapping.glBindFragDataLocation(shader.programID, 1, "stdout1");
       mapping.glBindFragDataLocation(shader.programID, 2, "stdout2");
     }
-    if (name == "contact") {
+    if (name == "efectos") {
+      mapping.glBindAttribLocation(shader.programID, 0, "position");
+      mapping.glBindFragDataLocation(shader.programID, 0, "stdout");
+    }
+    if (name == "contact" || name == "brillo") {
       mapping.glBindFragDataLocation(shader.programID, 0, "stdout0");
       mapping.glBindFragDataLocation(shader.programID, 1, "stdout1");
     }
@@ -2262,7 +2360,11 @@ struct GLfunctions {
     if (name == "grass") {
       for (int i = 0; i < 4; i++) SetUniformInt("grass", "pitch" + int_to_str(i + 1), i);
     }
-    if (name == "contact") SetUniformInt("contact", "map_depth", 2);
+    if (name == "contact" || name == "brillo") SetUniformInt(name, "map_depth", 2);
+    if (name == "efectos") {
+      SetUniformInt("efectos", "map_depth", 2);
+      SetUniformInt("efectos", "map_shadow", 7);
+    }
     if (name == "simple") {
       SetUniformInt("simple", "map_albedo", 0);
       SetUniformInt("simple", "map_normal", 1);
@@ -2307,6 +2409,7 @@ struct GLfunctions {
       SetUniformInt("postprocess", "map_accumulation", 0);
       SetUniformInt("postprocess", "map_modifier", 1);
       SetUniformInt("postprocess", "map_depth", 2);
+      SetUniformInt("postprocess", "map_aire", 3); // en la 4 RenderOverlay2D pone el ruido
       SetUniformFloat2("postprocess", "uvScale", 1.0f, 1.0f);
       SetUniformInt("postprocess", "ssaoOn", GetGraphicsPreset().ssao ? 1 : 0); // sin SSAO no hace falta su blur
 
@@ -2419,6 +2522,13 @@ struct GLfunctions {
       uniformCache.insert(std::pair<std::string, GLint>(shaderName + "_var_" + varName, location));
     }
     mapping.glUniform3f(location, value1, value2, value3);
+  }
+
+  void OpenGLRenderer3D::SetUniformFloat4(const std::string &shaderName, const std::string &varName, float value1, float value2, float value3, float value4) {
+    auto iter = uniformCache.find(shaderName + "_var_" + varName);
+    if (iter == uniformCache.end()) iter = uniformCache.insert(std::make_pair(shaderName + "_var_" + varName, mapping.glGetUniformLocation(shaders.find(shaderName)->second.programID, varName.c_str()))).first;
+    const float v[4] = { value1, value2, value3, value4 };
+    mapping.glUniform4fv(iter->second, 1, v);
   }
 
   void OpenGLRenderer3D::SetUniformFloat3Array(const std::string &shaderName, const std::string &varName, int count, float *values) {

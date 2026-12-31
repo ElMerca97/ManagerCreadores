@@ -11,6 +11,7 @@
 #include "../pagefactory.hpp"
 #include "../uistyle.hpp"
 #include "../career.hpp"
+#include "../legend.hpp"
 #include "utils/database.hpp"
 #include "base/math/bluntmath.hpp"
 
@@ -162,7 +163,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   UiStyle::Text(windowManager, this, "matchoptions_vs", 46.6, 22, 8, "VS", UiStyle::GOLD);
 
   // como las condiciones del partido del FC: las opciones a la izquierda y a la derecha la foto del estadio, la pelota y el
-  // árbitro elegidos. Nueve filas de 3,8 + 1 de margen: 43,2; los paneles terminan antes de la barra de ayudas (93)
+  // árbitro elegidos. Diez filas de 3,4 + 1 de margen: 44; los paneles terminan antes de la barra de ayudas (93)
   UiStyle::Panel(windowManager, this, "matchoptions_panel", 8, 41, 47, 49.5f);
   Gui2Grid *grid = new Gui2Grid(windowManager, "matchoptions_grid", 10, 43.5f, 43, 44);
   UiStyle::Panel(windowManager, this, "matchoptions_preview", 57, 41, 35, 49.5f);
@@ -182,14 +183,15 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   refName = UiStyle::Text(windowManager, this, "matchoptions_ref_n", 76, 84.2f, 2.4f, "", UiStyle::MUTED);
   for (Gui2Caption *c : { stadiumName, stadiumInfo, ballName, refName }) c->SetMaxWidth(c == refName ? 15.0f : c == ballName ? 16.0f : photoW);
 
+  const float FILA = 3.4f;
   // nombre en el medio y flechas a los lados; se guarda el mismo valor 0..1 que usaba la barra
   // F8 (la de siempre, la de la carrera) o F11 en la cancha grande; LoadingMatchPage lo aplica con SetMatchFormat
-  formatChoice = new Gui2Choice(windowManager, "matchoptions_choice_format", 0, 0, 43, 3.8f, Tr("Modalidad", "Format"));
+  formatChoice = new Gui2Choice(windowManager, "matchoptions_choice_format", 0, 0, 43, FILA, Tr("Modalidad", "Format"));
   formatChoice->AddOption(Tr("Fútbol 8", "8-a-side"));
   formatChoice->AddOption(Tr("Fútbol 11", "11-a-side"));
   formatChoice->SetIndex(fixed ? (nextMatchF11 ? 1 : 0) : GetConfiguration()->GetInt("match_format", 8) == 11 ? 1 : 0);
 
-  difficultyChoice = new Gui2Choice(windowManager, "matchoptions_choice_difficulty", 0, 0, 43, 3.8f, Tr("Dificultad", "Difficulty"));
+  difficultyChoice = new Gui2Choice(windowManager, "matchoptions_choice_difficulty", 0, 0, 43, FILA, Tr("Dificultad", "Difficulty"));
   const char *levels[5][2] = { { "Principiante", "Beginner" }, { "Amateur", "Amateur" }, { "Profesional", "Professional" }, { "Clase mundial", "World class" }, { "Leyenda", "Legendary" } };
   for (int i = 0; i < 5; i++) difficultyChoice->AddOption(Tr(levels[i][0], levels[i][1]));
   float difficulty = GetConfiguration()->GetReal("match_difficulty", _default_Difficulty);
@@ -197,7 +199,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   for (int i = 1; i < 5; i++) if (fabs(difficultyValues[i] - difficulty) < fabs(difficultyValues[level] - difficulty)) level = i;
   difficultyChoice->SetIndex(level);
 
-  durationChoice = new Gui2Choice(windowManager, "matchoptions_choice_duration", 0, 0, 43, 3.8f, Tr("Duración", "Duration"));
+  durationChoice = new Gui2Choice(windowManager, "matchoptions_choice_duration", 0, 0, 43, FILA, Tr("Duración", "Duration"));
   float minutes = 90 * (GetConfiguration()->GetReal("match_duration", _default_MatchDuration) * 0.2f + 0.05f); // match.cpp: matchDurationFactor de 90 minutos
   int nearest = 0;
   for (int i = 0; i < 6; i++) {
@@ -206,7 +208,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   }
   durationChoice->SetIndex(nearest);
 
-  stadiumChoice = new Gui2Choice(windowManager, "matchoptions_choice_stadium", 0, 0, 43, 3.8f, Tr("Estadio", "Stadium"));
+  stadiumChoice = new Gui2Choice(windowManager, "matchoptions_choice_stadium", 0, 0, 43, FILA, Tr("Estadio", "Stadium"));
   std::string stadium = GetConfiguration()->Get("match_stadium", "bombonera");
   for (int i = 0; i < stadiumCount; i++) {
     stadiumChoice->AddOption(stadiums[i][1]);
@@ -217,20 +219,26 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2P
   bool careerStadium = !fixedStadium.empty();
   if (careerStadium) for (int i = 0; i < stadiumCount; i++) if (Career::MatchStadium() == stadiums[i][0]) stadiumChoice->SetIndex(i);
 
-  buttonStart = new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 43, 3.8f, Tr("Empezar partido", "Start match"));
+  // Match::SetRandomSunParams; en Ser Leyenda se juega a la hora que es en la ciudad
+  hourChoice = new Gui2Choice(windowManager, "matchoptions_choice_hour", 0, 0, 43, FILA, Tr("Horario", "Kick-off time"));
+  const char *hours[5][2] = { { "Automático", "Automatic" }, { "Mañana", "Morning" }, { "Tarde", "Afternoon" }, { "Atardecer", "Sunset" }, { "Noche", "Night" } };
+  for (int i = 0; i < 5; i++) hourChoice->AddOption(Tr(hours[i][0], hours[i][1]));
+  hourChoice->SetIndex(clamp(GetConfiguration()->GetInt("match_hour", 0), 0, 4));
+
+  buttonStart = new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 43, FILA, Tr("Empezar partido", "Start match"));
 
   // lo que decide el modo (la modalidad; en la carrera, el estadio) queda fuera de la lista, pero se ve a la derecha
   int row = 0;
-  for (Gui2Choice *c : { formatChoice, difficultyChoice, durationChoice, stadiumChoice }) {
-    if ((c == formatChoice && fixed) || (c == stadiumChoice && careerStadium)) { this->AddView(c); c->Hide(); continue; }
+  for (Gui2Choice *c : { formatChoice, difficultyChoice, durationChoice, stadiumChoice, hourChoice }) {
+    if ((c == hourChoice && Legend::MatchPending()) || (c == formatChoice && fixed) || (c == stadiumChoice && careerStadium)) { this->AddView(c); c->Hide(); continue; }
     grid->AddView(c, row++, 0);
   }
-  looks.Create(windowManager, this, "matchoptions_looks", 43, 3.8f, 9.0f);
+  looks.Create(windowManager, this, "matchoptions_looks", 43, FILA, 9.0f);
   grid->AddView(looks.ball, row++, 0);
   grid->AddView(looks.referee, row++, 0);
   // equipamiento de cada lado: titular (camiseta 1) o alternativo (2), si el club lo tiene
   for (int side = 0; side < 2; side++) {
-    kitChoice[side] = new Gui2Choice(windowManager, "matchoptions_choice_kit" + int_to_str(side), 0, 0, 43, 3.8f, side == 0 ? Tr("Equip. local", "Home kit") : Tr("Equip. visita", "Away kit"));
+    kitChoice[side] = new Gui2Choice(windowManager, "matchoptions_choice_kit" + int_to_str(side), 0, 0, 43, FILA, side == 0 ? Tr("Equip. local", "Home kit") : Tr("Equip. visita", "Away kit"));
     kitChoice[side]->AddOption(Tr("Titular", "Home"));
     if (kitImage[side][1]) kitChoice[side]->AddOption(Tr("Alternativo", "Away"));
     kitChoice[side]->SetIndex(std::min(GetMenuTask()->GetTeamKitNum(side), kitChoice[side]->GetCount()) - 1);
@@ -290,6 +298,7 @@ void MatchOptionsPage::GoLoadingMatchPage() {
   GetConfiguration()->Set("match_difficulty", (real)difficultyValues[difficultyChoice->GetIndex()]);
   GetConfiguration()->Set("match_duration", (real)((durationMinutes[durationChoice->GetIndex()] / 90.0f - 0.05f) / 0.2f));
   if (fixedStadium.empty()) GetConfiguration()->Set("match_stadium", std::string(stadiums[stadiumChoice->GetIndex()][0]));
+  GetConfiguration()->Set("match_hour", hourChoice->GetIndex());
   if (!fixed) {
     GetConfiguration()->Set("match_format", formatChoice->GetIndex() == 1 ? 11 : 8);
     nextMatchF11 = formatChoice->GetIndex() == 1;

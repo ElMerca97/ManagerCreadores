@@ -5,6 +5,8 @@
 #ifndef _HPP_RENDERER3D
 #define _HPP_RENDERER3D
 
+#include <cstring>
+
 #include "types/thread.hpp"
 #include "types/resource.hpp"
 
@@ -30,10 +32,35 @@ namespace blunted {
     float ambiente = 1;     // ciudad: luz de ambiente según la hora
     float night = 0;     // 1 = partido de noche: cielo oscuro y destellos en los focos (postprocess)
     float natural = 0;   // 1 = imagen natural para el video: sin el contraste, tinte, halo y viñeta del juego (postprocess)
+    // hora del día (src/luzdeldia.hpp), en el partido y en la ciudad
+    bool cielo = false;     // cielo con sol, nubes, luna y estrellas; si no, el degradé de los menús
+    float sol[3] = { 0, 0, 1 }, solColor[3] = { 0, 0, 0 }; // hacia dónde está y su luz
+    float tarde = 0;        // 1 = sol bajo
+    float densidad = 0;     // del aire: cuánto se ven los rayos de sol
+    float ventanas = 0;     // luz de las ventanas encendidas de la ciudad
     int logo = 0;        // 1 Nexora, 2 Maldonado Creadores: las imágenes "cinema_*" se dibujan con el shader cinema
     unsigned long logoStart_ms = 0; // EnvironmentManager::GetTime_ms al empezar el logo (el render lo anima con el reloj continuo, no a pasos de 10 ms)
   };
   extern CinemaFX cinemaFX;
+
+  // Luces chicas del cuadro, sin pasar por la escena: haces (faros, faroles, torres) y lámparas encendidas. Las arma de una vez
+  // el hilo del juego y las lee el dibujado, como blobShadows.
+  struct LucesFX {
+    enum { FOCOS = 16, BRILLOS = 96 };
+    int superficie = 0, focos = 0, brillos = 0; // superficie: los primeros, que además alumbran; el resto sólo se ve en el aire
+    float foco[FOCOS * 12], brillo[BRILLOS * 8]; // efectos.frag y brillo.vert
+    void Foco(const Vector3 &p, float radio, const Vector3 &dir, float borde, const Vector3 &color, float aire) { // borde: coseno del haz; -2 = para todos lados
+      if (focos >= FOCOS) return;
+      const float v[12] = { p.coords[0], p.coords[1], p.coords[2], radio, dir.coords[0], dir.coords[1], dir.coords[2], borde, color.coords[0], color.coords[1], color.coords[2], aire };
+      memcpy(foco + focos++ * 12, v, sizeof(v));
+    }
+    void Brillo(const Vector3 &p, float radio, const Vector3 &color) {
+      if (brillos >= BRILLOS) return;
+      const float v[8] = { p.coords[0], p.coords[1], p.coords[2], radio, color.coords[0], color.coords[1], color.coords[2], 0 };
+      memcpy(brillo + brillos++ * 8, v, sizeof(v));
+    }
+  };
+  extern LucesFX lucesFX;
 
   struct Overlay2DQueueEntry {
     boost::intrusive_ptr < Resource<Texture> > texture;
@@ -98,6 +125,8 @@ namespace blunted {
     int accumBufferID;
     int accumBuffer_AccumTexID;
     int accumBuffer_ModifierTexID;
+
+    int efectos, efectosTex, efectosWidth, efectosHeight; // un cuarto de la ventana: la luz en el aire
   };
 
   struct LightQueueEntry {
@@ -106,7 +135,8 @@ namespace blunted {
     Matrix4 lightViewMatrix;
     boost::intrusive_ptr < Resource<Texture> > shadowMapTexture;
     Vector3 position;
-    int type; // 0 == directional, 1 == point
+    int type; // 0 == directional, 1 == point, 2 == faro (cone)
+    float cone[4] = { 0, 0, 0, -2 }; // dirección y coseno del borde
     Vector3 color;
     float radius;
     bool shadow;
@@ -233,6 +263,9 @@ namespace blunted {
       virtual void RenderLights(std::deque<LightQueueEntry> &lightQueue, const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix) = 0;
       virtual void RenderGrass(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height) {} // hojas de pasto (realismo.hpp), en el G-buffer
       virtual void RenderContacts(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height, float uvX, float uvY) {} // sombra de botines y pelota, sobre la luz
+      virtual void RenderBrillos(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int height, float uvX, float uvY) {} // lámparas encendidas (lucesFX)
+      bool hayAire = false; // en este cuadro RenderEfectos dibujó algo
+      virtual void RenderEfectos(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, View &view, const LightQueueEntry *sol, float skyDepth) {} // luz en el aire, a su textura
 
 
       // --- new & improved
@@ -317,6 +350,7 @@ namespace blunted {
       virtual void SetUniformFloat(const std::string &shaderName, const std::string &varName, float value) = 0;
       virtual void SetUniformFloat2(const std::string &shaderName, const std::string &varName, float value1, float value2) = 0;
       virtual void SetUniformFloat3(const std::string &shaderName, const std::string &varName, float value1, float value2, float value3) = 0;
+      virtual void SetUniformFloat4(const std::string &shaderName, const std::string &varName, float value1, float value2, float value3, float value4) = 0;
       virtual void SetUniformFloat3Array(const std::string &shaderName, const std::string &varName, int count, float *values) = 0;
       virtual void SetUniformMatrix4(const std::string &shaderName, const std::string &varName, const Matrix4 &mat) = 0;
 

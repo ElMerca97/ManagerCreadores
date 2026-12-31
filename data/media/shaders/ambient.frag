@@ -23,6 +23,7 @@ uniform float contextY;
 uniform vec2 cameraClip;
 uniform float skyDepth; // desde acá es cielo
 uniform float ambiente; // 1 = de día; la ciudad la baja de noche
+uniform float ventanas; // ciudad: luz de las ventanas encendidas
 uniform vec2 uvScale; // resolución dinámica: la parte de los buffers que se dibujó (1,1 = entera)
 
 const int SSAO_kernelSize = 32; // don't make larger than this: 32 is hardcoded in source, so no more sample positions exist
@@ -71,7 +72,7 @@ void main(void) {
 
   vec3 worldPosition = GetWorldPosition(texCoord, depth);
 
-  vec3 base = texture2D(map_albedo, uv).xyz;
+  vec3 base = texture2D(map_albedo, uv).xyz, albedo = base;
 
   // luz de cielo: lo que mira arriba recibe el cielo (azulado) y lo que mira abajo el rebote del pasto, más tenue;
   // a media altura queda como antes (0.15 con tinte azul). Le da volumen a lo que está a la sombra.
@@ -141,6 +142,7 @@ void main(void) {
   float self_illumination = aux.w;
 
   vec3 fragColor = vec3(clamp(base * (1.0 + self_illumination), 0.0, 1.0));
+  fragColor += (albedo * 1.8 + 0.10) * vec3(1.0, 0.70, 0.38) * self_illumination * ventanas;
 
   //stdout0 = vec4(vec3(depth / 2.0f), 1.0);
   stdout0 = vec4(fragColor * SSAO, 1.0);

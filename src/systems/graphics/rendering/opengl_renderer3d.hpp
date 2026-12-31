@@ -43,6 +43,8 @@ namespace blunted {
       virtual void RenderLights(std::deque<LightQueueEntry> &lightQueue, const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix);
       virtual void RenderGrass(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height);
       virtual void RenderContacts(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int width, int height, float uvX, float uvY);
+      virtual void RenderBrillos(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, int height, float uvX, float uvY);
+      virtual void RenderEfectos(const Matrix4 &projectionMatrix, const Matrix4 &viewMatrix, View &view, const LightQueueEntry *sol, float skyDepth);
 
 
       // --- new & improved
@@ -129,6 +131,7 @@ namespace blunted {
       virtual void SetUniformFloat(const std::string &shaderName, const std::string &varName, float value);
       virtual void SetUniformFloat2(const std::string &shaderName, const std::string &varName, float value1, float value2);
       virtual void SetUniformFloat3(const std::string &shaderName, const std::string &varName, float value1, float value2, float value3);
+      virtual void SetUniformFloat4(const std::string &shaderName, const std::string &varName, float value1, float value2, float value3, float value4);
       virtual void SetUniformFloat3Array(const std::string &shaderName, const std::string &varName, int count, float *values);
       virtual void SetUniformMatrix4(const std::string &shaderName, const std::string &varName, const Matrix4 &mat);
 

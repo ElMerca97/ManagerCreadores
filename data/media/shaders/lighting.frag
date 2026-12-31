@@ -32,6 +32,7 @@ uniform vec3 pitch_mow; // medio largo y medio ancho de la cancha, metros por pa
 uniform vec3 lightPosition;
 uniform vec3 lightColor;
 uniform float lightRadius;
+uniform vec4 lightCone; // faros: hacia dónde apunta y coseno del borde del haz; -2 = para todos lados
 
 out vec4 stdout0;
 out vec4 stdout1;
@@ -66,6 +67,15 @@ void main(void) {
 
   vec3 lightDir = normalize(lightPosition - worldPosition.xyz);
 
+  // linear
+  float falloff = max(0.0, lightRadius - dist) / lightRadius;
+  // exp
+  falloff = falloff * falloff;
+  if (lightCone.w > -1.5) falloff *= smoothstep(lightCone.w, mix(lightCone.w, 1.0, 0.6), dot(-lightDir, lightCone.xyz));
+  // la luz se suma (blend One, One): fuera de su radio aporta 0, y el cielo lo repinta postprocess.frag (depth > 0.999).
+  // Saltear esos píxeles da la misma imagen sin leer el mapa de sombras.
+  if (falloff <= 0.0 || depth > skyDepth) discard;
+
   vec4 normalshine = texture2D(map_normal, uv);
   vec3 normal = normalize(normalshine.xyz);
 
@@ -85,13 +95,6 @@ void main(void) {
 
   float shininess = normalshine.w;
 
-  // linear
-  float falloff = max(0.0, lightRadius - dist) / lightRadius;
-  // exp
-  falloff = falloff * falloff;
-  // la luz se suma (blend One, One): fuera de su radio aporta 0, y el cielo lo repinta postprocess.frag (depth > 0.999).
-  // Saltear esos píxeles da la misma imagen sin leer el mapa de sombras.
-  if (falloff <= 0.0 || depth > skyDepth) discard;
   // (above calculation is highly incorrect but gives a nice mix between exp and linear. see
   // http://tomdalling.com/blog/modern-opengl/07-more-lighting-ambient-specular-attenuation-gamma/ for more info about the correct methods
   // (basically: "1.0 / (1.0 + x ^ 2)" )

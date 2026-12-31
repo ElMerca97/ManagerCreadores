@@ -14,6 +14,15 @@ uniform float contextY;
 uniform float night; // 1 = partido de noche (cinemática): cielo oscuro y destellos en forma de estrella sobre los focos
 uniform float natural; // 1 = video con imagen natural: poco contraste extra, sin tinte, viñeta y halo mínimos
 uniform float skyDepth;  // desde acá es cielo
+uniform int cielo;       // 1 = cielo de verdad: sol, nubes, luna y estrellas según la hora (partido y ciudad); 0 = degradé (menús)
+uniform mat4 inverseProjectionViewMatrix;
+uniform vec3 cameraPosition;
+uniform vec3 solDir;
+uniform vec3 solColor;
+uniform float tarde;     // 1 = sol bajo, amanecer o atardecer
+uniform float time;
+uniform sampler2D map_aire;    // 3: efectos.frag, a un cuarto de resolución
+uniform int aireOn;            // 1 = hay luz en el aire
 uniform float horizonte; // ciudad: altura del horizonte en la pantalla, y bruma a lo lejos; negativo = no hay ciudad
 uniform vec2 cameraClip;
 uniform int ssaoOn;     // 0 = calidad sin SSAO: su blur no hace falta
@@ -81,7 +90,47 @@ vec3 FXAA(vec2 uv, vec3 rgbM, vec3 rgbNW, vec3 rgbNE, vec3 rgbSW, vec3 rgbSE, ve
   return (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
 }
 
-vec3 Hot(vec3 c) { return vec3(max(min(c.r, min(c.g, c.b)) - 0.93, 0.0) * 10.0); }
+float Azar(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float Ruido(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(Azar(i), Azar(i + vec2(1, 0)), f.x), mix(Azar(i + vec2(0, 1)), Azar(i + vec2(1, 1)), f.x), f.y);
+}
+
+// el color del aire en esa dirección, sin nubes ni astros: también es el de la bruma
+vec3 Aire(vec3 d) {
+  float az = dot(normalize(d.xy + 0.0001), normalize(solDir.xy + 0.0001)) * 0.5 + 0.5;
+  vec3 horiz = mix(vec3(0.60, 0.74, 0.91), mix(vec3(0.44, 0.36, 0.46), vec3(1.0, 0.50, 0.20), az * az), tarde);
+  vec3 zenit = mix(vec3(0.10, 0.27, 0.72), vec3(0.10, 0.16, 0.40), tarde);
+  horiz = mix(horiz, vec3(0.045, 0.06, 0.12), night);
+  zenit = mix(zenit, vec3(0.004, 0.007, 0.022), night);
+  return mix(zenit, horiz, exp(-max(d.z, 0.0) * 3.0));
+}
+
+vec3 Cielo(vec3 d) {
+  vec3 c = Aire(d);
+  float s = max(dot(d, solDir), 0.0), dia = 1.0 - night;
+  if (d.z > 0.0) {
+    if (night > 0.05) { // estrellas y luna
+      vec3 p = d * 85.0, q = floor(p);
+      float h = Azar(q.xy + q.z * 17.0);
+      vec3 o = vec3(Azar(q.yz), Azar(q.zx + 3.0), Azar(q.xy + 5.0)) * 0.5 - 0.25;
+      c += vec3(0.8, 0.88, 1.0) * step(0.965, h) * smoothstep(0.13, 0.03, length(fract(p) - 0.5 - o)) * (h - 0.955) * 22.0 * night * smoothstep(0.02, 0.25, d.z);
+      vec3 luna = normalize(vec3(0.55, 0.6, 0.6));
+      float m = dot(d, luna);
+      c += vec3(0.85, 0.88, 0.95) * (smoothstep(0.99972, 0.99980, m) * (0.75 + 0.25 * Ruido(d.xy * 160.0)) + pow(max(m, 0.0), 700.0) * 0.12) * night;
+    }
+    vec2 p = d.xy / (d.z + 0.12) * 1.3 + vec2(time * 0.004, time * 0.002);
+    float n = Ruido(p) * 0.5 + Ruido(p * 2.1 + 7.0) * 0.27 + Ruido(p * 4.3 + 3.0) * 0.15 + Ruido(p * 8.9) * 0.08;
+    float nube = smoothstep(0.52, 0.78, n) * smoothstep(0.01, 0.16, d.z);
+    vec3 alta = mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.58, 0.40), tarde) * (0.82 + 0.35 * pow(s, 6.0)), baja = mix(vec3(0.62, 0.68, 0.78), vec3(0.38, 0.28, 0.38), tarde);
+    vec3 color = mix(mix(alta, baja, smoothstep(0.62, 0.9, n)), vec3(0.018, 0.022, 0.038), night);
+    c = mix(c, color, nube * 0.8);
+    c += solColor * dia * (smoothstep(0.99965, 0.9998, s) * 3.0 * (1.0 - nube * 0.7)); // el disco
+  }
+  c += solColor * dia * (pow(s, 90.0) * 0.30 + pow(s, 9.0) * 0.10 * (0.4 + tarde)); // y su halo
+  return c;
+}
 
 void main(void) {
   vec2 texCoord = gl_FragCoord.xy;
@@ -135,25 +184,19 @@ void main(void) {
 
   // sin niebla ni brillo difuso alrededor de lo claro: la imagen queda nítida
 
-  // de noche: destello en estrella (largo en horizontal, corto en vertical) sobre lo que brilla mucho, como los focos
-  if (night > 0.0 && horizonte < 0.0) {
-    vec3 flare = vec3(0.0);
-    for (int i = 1; i <= 4; i++) {
-      float d = float(i) * 9.0;
-      float w = 1.0 - float(i) * 0.2;
-      flare += (Hot(texture2D(map_accumulation, uv + vec2(d / contextWidth, 0) * uvScale).rgb) +
-                Hot(texture2D(map_accumulation, uv - vec2(d / contextWidth, 0) * uvScale).rgb)) * w;
-      if (i <= 2) flare += (Hot(texture2D(map_accumulation, uv + vec2(0, d / contextHeight) * uvScale).rgb) +
-                            Hot(texture2D(map_accumulation, uv - vec2(0, d / contextHeight) * uvScale).rgb)) * w;
-    }
-    fragColor += flare * vec3(0.8, 0.9, 1.0) * 0.12 * night;
-  }
-
-  if (horizonte > -0.5) {
-    vec3 sky = mix(horizonColor, zenithColor, smoothstep(horizonte, horizonte + 0.9, texCoord.y));
-    float d = cameraClip.y / (depth - cameraClip.x);
-    fragColor = depth > skyDepth ? sky : mix(fragColor, horizonColor, smoothstep(90.0, 440.0, d) * 0.96); // bruma: tapa el borde de lo cargado
+  if (cielo != 0) {
+    vec4 w = inverseProjectionViewMatrix * vec4(texCoord * 2.0 - 1.0, 1.0, 1.0);
+    vec3 dir = normalize(w.xyz / w.w - cameraPosition);
+    if (depth > skyDepth) fragColor = Cielo(dir) + base; // base: las lámparas encendidas que se recortan contra el cielo
+    else if (horizonte > -0.5) fragColor = mix(fragColor, Aire(normalize(vec3(dir.xy, 0.02))), smoothstep(90.0, 440.0, cameraClip.y / (depth - cameraClip.x)) * 0.96); // bruma: tapa el borde de lo cargado
+  } else if (horizonte > -0.5) {
+    if (depth > skyDepth) fragColor = mix(horizonColor, zenithColor, smoothstep(horizonte, horizonte + 0.9, texCoord.y)); // editor de aspecto, en la ciudad
   } else if (depth > skyDepth) fragColor = mix(horizonColor, zenithColor, smoothstep(0.35f, 1.0f, texCoord.y)); // cielo
+
+  if (aireOn != 0) {
+    vec2 q = vec2(1.0) / vec2(textureSize(map_aire, 0));
+    fragColor += 0.25 * (texture(map_aire, texCoord + vec2(q.x, q.y)).rgb + texture(map_aire, texCoord + vec2(-q.x, q.y)).rgb + texture(map_aire, texCoord + vec2(q.x, -q.y)).rgb + texture(map_aire, texCoord - q).rgb);
+  }
 
   float brightness = 1.0f;
   float contrastBias = mix(0.35f, 0.1f, natural); // 0 == normal .. 1 == 'fake hdri'

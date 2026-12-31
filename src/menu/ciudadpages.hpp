@@ -26,7 +26,11 @@ class CiudadPage : public Gui2Page {
     Gui2Caption *hora = 0, *plata = 0, *calle = 0, *accion = 0, *meta = 0, *lejos = 0, *velocidad = 0, *ayuda = 0, *cargando = 0;
     std::vector<Gui2View*> aviso; // la noticia del partido o del entrenamiento, unos segundos
     unsigned long avisoHasta = 0, guardado = 0;
-    int vuelta = 0, cerca = -2, energia = -1;
+    int vuelta = 0, cerca = -2, energia = -1, charla = 0;
+    void Hablar(const std::string &quien, const std::string &que); // el globo de lo que te dicen
+    Gui2Image *globo = 0;
+    Gui2Caption *quien = 0, *dicho[2] = { 0, 0 };
+    unsigned long dichoHasta = 0;
 };
 
 class CiudadMapaPage : public Gui2Page {

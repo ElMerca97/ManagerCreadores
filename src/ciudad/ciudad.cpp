@@ -1,12 +1,15 @@
 #include "ciudad.hpp"
 
+#include <atomic>
 #include <cmath>
 #include <fstream>
 #include <set>
 #include <SDL2/SDL.h>
 
 #include "../main.hpp"
+#include "../luzdeldia.hpp"
 #include "cuerpo.hpp"
+#include "sonido.hpp"
 #include "terreno.hpp"
 #include "transito.hpp"
 #include "managers/usereventmanager.hpp"
@@ -25,12 +28,14 @@ namespace Ciudad {
     Estado estado;
     PlayerPreview::Look aspecto;
     int versionAspecto = 0, versionLugar = 0;
+    std::atomic<bool> tocaBocina(false);
 
     const float VISTA = 430, CERCA = 105; // metros hasta el centro de la cuadra: calles y casas / árboles, autos y muebles completos
     const float FOV = 52;
 
     float Dif(float a) { while (a > pi) a -= 2 * pi; while (a < -pi) a += 2 * pi; return a; }
     float Suave(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0f, 1.0f); return x * x * (3 - 2 * x); }
+    float Metros(int lugar, float x, float y) { return lugar < 0 ? 1e9f : std::hypot(Lugares()[lugar].x - x, Lugares()[lugar].y - y); }
     Vector3 Adelante(float rumbo) { return Vector3(-std::sin(rumbo), std::cos(rumbo), 0); }
     double Ahora() { return SDL_GetPerformanceCounter() * 1000.0 / SDL_GetPerformanceFrequency(); }
   }
@@ -98,6 +103,8 @@ namespace Ciudad {
   void Poner(const Estado &e) { std::lock_guard<std::mutex> l(estadoMutex); bool lista = estado.lista && std::hypot(e.x - estado.x, e.y - estado.y) < 40; estado = e; estado.lista = lista; versionLugar++; }
   void Ajustar(float minuto, float energia) { std::lock_guard<std::mutex> l(estadoMutex); estado.minuto = minuto; estado.energia = energia; }
   void Control(bool activo) { std::lock_guard<std::mutex> l(estadoMutex); estado.control = activo; }
+  void Bocina() { tocaBocina = true; }
+  void Fiesta(bool hay) { std::lock_guard<std::mutex> l(estadoMutex); estado.fiesta = hay; }
   void Subir() { std::lock_guard<std::mutex> l(estadoMutex); estado.cambia = true; }
   void Entregar(int vehiculo) { std::lock_guard<std::mutex> l(estadoMutex); estado.vehiculo = vehiculo; estado.manejando = false; estado.entrega = true; }
   void Destino(int lugar) { std::lock_guard<std::mutex> l(estadoMutex); estado.destino = lugar; }
@@ -128,17 +135,14 @@ namespace Ciudad {
     camara->SetCapping(0.2f, 650.0f);
     nodo->AddObject(camara);
 
-    for (int i = 0; i < 9; i++) {
-      boost::intrusive_ptr<Light> l = boost::static_pointer_cast<Light>(ObjectFactory::GetInstance().CreateObject(i ? "ciudad_foco" + int_to_str(i) : "ciudad_sol", e_ObjectType_Light));
-      GetScene3D()->CreateSystemObjects(l);
-      l->SetType(i ? e_LightType_Point : e_LightType_Directional);
-      l->SetShadow(i == 0 && GetGraphicsPreset().shadowMapSize != 0);
-      l->SetRadius(i ? 17.0f : 1000000.0f);
-      l->SetColor(Vector3(0));
-      if (i) l->Disable();
-      nodo->AddObject(l);
-      (i ? focos[i - 1] : sol) = l;
-    }
+    sol = boost::static_pointer_cast<Light>(ObjectFactory::GetInstance().CreateObject("ciudad_sol", e_ObjectType_Light));
+    GetScene3D()->CreateSystemObjects(sol);
+    sol->SetType(e_LightType_Directional);
+    sol->SetShadow(GetGraphicsPreset().shadowMapSize != 0);
+    sol->SetRadius(1000000.0f);
+    sol->SetColor(Vector3(0));
+    nodo->AddObject(sol);
+    sonido = new Sonido();
     cuerpo = 0;
     transito = new Transito(nodo, terreno);
     for (int i = 1; i < VEHICULOS; i++) if ((vehiculos[i] = terreno->Modelo(Datos(i).modelo, Datos(i).color))) { vehiculos[i]->Disable(); nodo->AddObject(vehiculos[i]); }
@@ -154,17 +158,18 @@ namespace Ciudad {
     hilo.join();
     blobShadows.count = 0;
     creadoresMouseCamera = false;
+    delete sonido;
     delete transito;
     delete cuerpo;
     GetGraphicsSystem()->getPhaseMutex.lock();
     PlayerPreview::Destroy(nodo);
     cuadras.clear();
     camara.reset(); sol.reset();
-    for (auto &f : focos) f.reset();
     for (auto &v : vehiculos) v.reset();
     GetScene3D()->DeleteNode(nodo);
     nodo.reset();
-    cinemaFX.ciudad = false; cinemaFX.night = 0; cinemaFX.ambiente = 1;
+    cinemaFX = CinemaFX();
+    lucesFX = LucesFX();
     GetGraphicsSystem()->getPhaseMutex.unlock();
     delete terreno;
     Limpiar();
@@ -294,6 +299,7 @@ namespace Ciudad {
 
   void Escena::Mover(float dt) {
     static int visto = -1;
+    if (estadio < 0) estadio = Buscar("estadio", 0, 0);
     Estado e;
     {
       std::lock_guard<std::mutex> l(estadoMutex);
@@ -311,6 +317,7 @@ namespace Ciudad {
       for (float g : { 0.0f, 0.5f, -0.5f, 0.9f, -0.9f, 1.3f, -1.3f, 1.7f, -1.7f }) if (lugar(g) >= 3.8f) { camYaw = Dif(e.camara + g); break; }
     }
     float quiere = 0, rumbo = e.rumbo, gas = 0, giro = 0;
+    frena = false;
     const Vehiculo &v = Datos(e.vehiculo);
     bool maneja = e.manejando && e.vehiculo > 0;
     auto alAuto = [&](float a, float b) { // metros hasta el borde del vehículo estacionado
@@ -370,6 +377,7 @@ namespace Ciudad {
       else if (gas > 0.05f) vel += vel < 0 ? 12 * dt : v.acel * gas * std::min(1.0f, 2.5f * (1 - vel / tope)) * dt;
       else if (gas < -0.05f) vel = vel > 0.3f ? vel - 13 * dt : std::max(-4.0f, vel - 3 * dt);
       else vel -= clamp(vel, -2.5f * dt, 2.5f * dt);
+      frena = gas < -0.05f && vel > 0.3f;
       volante += (giro - volante) * (1 - std::exp(-dt * 7));
       const float r = rumbo + volante * std::min(1 / v.radio, 6.5f / std::max(1.0f, vel * vel)) * vel * dt, eje = v.largo * 0.3f; // a más velocidad, dobla menos
       Vector3 q = Vector3(px, py, 0) + Adelante(rumbo) * (vel * dt - eje) + Adelante(r) * eje;
@@ -464,6 +472,7 @@ namespace Ciudad {
     Quaternion giro, inclina;
     giro.SetAngleAxis(camYaw, Vector3(0, 0, 1));
     inclina.SetAngleAxis(pi * 0.5f - camPitch, Vector3(1, 0, 0));
+    this->ojo = p;
     camara->SetPosition(p - origen, false);
     camara->SetRotation(giro * inclina, true);
     cinemaFX.horizonte = 0.5f + std::tan(camPitch) / (2 * std::tan(FOV * pi / 360));
@@ -471,17 +480,20 @@ namespace Ciudad {
 
   void Escena::Luz() {
     Estado e = Ver();
-    float h = std::fmod(e.minuto / 60, 24.0f), a = (h - 6) / 13 * pi; // sale a las 6 y se pone a las 19
-    float alto = std::sin(a), dia = Suave(-0.12f, 0.12f, alto), noche = 1 - dia, tarde = Suave(0.45f, 0.05f, alto) * dia;
-    if (dia > 0.05f) {
-      sol->SetPosition(Vector3(std::cos(a), alto * 0.55f, std::max(0.12f, alto * 0.85f + 0.1f)).GetNormalized() * 10000.0f); // hemisferio sur: va por el norte
-      sol->SetColor((Vector3(0.95f, 0.9f, 0.88f) * 1.35f * (1 - tarde) + Vector3(1.35f, 0.85f, 0.58f) * 1.1f * tarde) * dia);
-    } else {
-      sol->SetPosition(Vector3(0.3f, 0.4f, 1).GetNormalized() * 10000.0f);
-      sol->SetColor(Vector3(0.12f, 0.16f, 0.28f)); // luna
+    const float h = std::fmod(e.minuto / 60, 24.0f);
+    const LuzDelDia luz(h);
+    const float noche = luz.noche;
+    if (luz.dia > 0.05f) {
+      sol->SetPosition(luz.sol * 10000.0f);
+      sol->SetColor(luz.color);
+    } else { // la luna, donde la dibuja postprocess.frag
+      sol->SetPosition(Vector3(0.55f, 0.6f, 0.6f).GetNormalized() * 10000.0f);
+      sol->SetColor(Vector3(0.12f, 0.16f, 0.28f));
     }
-    cinemaFX.night = noche;
+    luz.Cielo();
     cinemaFX.ambiente = 1 - noche * 0.72f;
+    cinemaFX.ventanas = noche * (h > 22.5f || h < 6 ? 0.9f : 2.0f);
+    luces = LucesFX();
 
     std::vector<std::pair<float, Vector3>> cerca;
     if (noche > 0.3f) {
@@ -489,15 +501,14 @@ namespace Ciudad {
       Vector3 centro = Vector3(px, py, 0) + Adelante(camYaw) * 9; // las que se ven
       for (auto &c : cuadras) for (const Vector3 &f : c.second.faroles) {
         float d = std::hypot(f.coords[0] - centro.coords[0], f.coords[1] - centro.coords[1]);
-        if (d < 60) cerca.push_back({ d, f });
+        if (d < 180) cerca.push_back({ d, f });
       }
       std::sort(cerca.begin(), cerca.end(), [](const std::pair<float, Vector3> &a, const std::pair<float, Vector3> &b) { return a.first < b.first; });
     }
-    for (size_t i = 0; i < 8; i++) {
-      if (i >= cerca.size()) { focos[i]->Disable(); continue; }
-      focos[i]->Enable();
-      focos[i]->SetPosition(cerca[i].second - origen);
-      focos[i]->SetColor(Vector3(1.0f, 0.78f, 0.5f) * 2.2f * Suave(0.3f, 0.8f, noche) * Suave(60, 35, cerca[i].first));
+    for (size_t i = 0; i < cerca.size() && i < 50; i++) {
+      const Vector3 p = cerca[i].second - origen, color = Vector3(1.0f, 0.78f, 0.5f) * Suave(0.3f, 0.8f, noche);
+      if (i < (graphicsQuality <= e_Quality_Low ? 5 : 8) && cerca[i].first < 60) luces.Foco(p, 17, Vector3(0), -2, color * 2.2f * Suave(60, 35, cerca[i].first), 0.055f);
+      luces.Brillo(p, 0.6f, color * 1.6f);
     }
   }
 
@@ -538,7 +549,22 @@ namespace Ciudad {
     const float medio = Datos(e.vehiculo).largo * 0.5f;
     std::vector<Transito::Obstaculo> obstaculos = { { Vector3(px, py, 0), e.manejando ? medio : 0.3f, e.rumbo, false } };
     if (e.vehiculo && !e.manejando) obstaculos.push_back({ Vector3(e.vx, e.vy, 0), medio, e.vrumbo, true });
-    transito->Paso(Vector3(px, py, 0), camYaw, origen, cinemaFX.night, dt, obstaculos, e.manejando);
+    const float faros = Suave(0.25f, 0.6f, cinemaFX.night);
+    if (e.manejando && faros > 0) Faros(luces, Vector3(e.vx, e.vy, z), origen, ojo, e.vrumbo, Datos(e.vehiculo), faros, frena, true);
+    const bool enPantalla = !e.control;
+    transito->Paso(Vector3(px, py, 0), camYaw, origen, cinemaFX.night, dt, obstaculos, e.manejando || enPantalla, luces, ojo, faros);
+    luces.superficie = luces.focos;
+    lucesFX = luces;
+    if (transito->habla >= 0) { std::lock_guard<std::mutex> l(estadoMutex); estado.charla++; estado.vecino = transito->habla; }
+
+    Sonido::Escucha oido;
+    oido.dt = dt; oido.minuto = e.minuto; oido.noche = cinemaFX.night;
+    oido.paso = e.manejando ? 0 : vel;
+    oido.vehiculo = e.manejando ? e.vehiculo : 0; oido.velocidad = vel; oido.maxima = Datos(e.vehiculo).vmax;
+    oido.transito = transito->ruido; oido.otraBocina = transito->bocina; oido.bocina = tocaBocina.exchange(false) && e.manejando;
+    oido.plaza = std::hypot(px, py); oido.estadio = estadio >= 0 ? Metros(estadio, px, py) : 1e9f; oido.hayPartido = e.fiesta;
+    oido.adentro = enPantalla;
+    sonido->Paso(oido);
     parte(3);
     if (perf && ++cuadros == 200) { Log(e_Notice, "Ciudad", "perf", "mover " + real_to_str(suma[0] / cuadros) + " luz " + real_to_str(suma[1] / cuadros) + " cuerpo " + real_to_str(suma[2] / cuadros) + " transito " + real_to_str(suma[3] / cuadros) + " ms"); cuadros = 0; for (double &x : suma) x = 0; }
 
@@ -549,6 +575,8 @@ namespace Ciudad {
       camara->SetPosition(Vector3(0, 0, 300));
       cinemaFX.horizonte = 0;
       cinemaFX.night = 0; cinemaFX.ambiente = 1;
+      cinemaFX.cielo = false; cinemaFX.densidad = cinemaFX.ventanas = 0;
+      lucesFX = LucesFX();
     } else if (enCielo) { enCielo = false; camara->SetCapping(0.2f, 650.0f); }
     PlayerPreview::Process(camara, nodo);
     if (!enCielo) camara->SetCapping(0.2f, 650.0f); // Process la cambia al ocultarse

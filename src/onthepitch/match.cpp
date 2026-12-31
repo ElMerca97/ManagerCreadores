@@ -9,6 +9,8 @@
 
 #include "proceduralpitch.hpp"
 #include "../realismo.hpp"
+#include "../luzdeldia.hpp"
+#include "../ciudad/ciudad.hpp"
 #include "player/humanoid/pies.hpp"
 #include "systems/graphics/graphics_system.hpp" // blobShadows
 
@@ -242,6 +244,17 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
     for (unsigned int m = 0; m < stadiumMesh.size(); m++) {
       int n = stadiumMesh.at(m).verticesDataSize / GetTriangleMeshElementCount();
       for (int i = 0; i < n; i++) stadiumMesh.at(m).vertices[i] *= stadiumScaleXYZ.coords[i % 3];
+      // las lámparas modeladas (material "foco" de tools/blender): una luz por caja; las bajas son las del túnel
+      if (stadiumMesh.at(m).material.diffuseTexture && stadiumMesh.at(m).material.diffuseTexture->GetIdentString().find("foco") != std::string::npos) {
+        std::map<std::pair<int, int>, std::pair<Vector3, int>> cajas;
+        for (int i = 0; i + 2 < n; i += 3) {
+          const Vector3 v(stadiumMesh.at(m).vertices[i], stadiumMesh.at(m).vertices[i + 1], stadiumMesh.at(m).vertices[i + 2]);
+          if (v.coords[2] < 6) continue;
+          auto &c = cajas[{ int(std::floor(v.coords[0] / 7)), int(std::floor(v.coords[1] / 7)) }];
+          c.first += v; c.second++;
+        }
+        for (auto &c : cajas) torres.push_back(c.second.first / (float)c.second.second);
+      }
     }
     iter++;
   }
@@ -486,6 +499,8 @@ void Match::Exit() {
   if (Verbose()) printf("exiting match.. ");
   for (int i = 0; i < 4; i++) Realismo::cancha.tex[i] = 0; // las texturas se borran: sin pasto hasta el próximo partido
   Realismo::contactos.count = 0;
+  cinemaFX = CinemaFX();
+  lucesFX = LucesFX();
   Pies::Olvidar();
 
   if (Verbose()) printf("\nscene3D tree before match Exit():\n");
@@ -587,41 +602,53 @@ void Match::SetRandomSunParams() {
 
   if (Verbose()) printf("setting random sun params\n");
 
-  float brightness = 1.0f;
-
-  Vector3 sunPos = Vector3(-1.2f, 0.4f, 1.0f); // sane default
-  float averageHeightMultiplier = 1.3f;
-  sunPos = Vector3(clamp(random(-1.7f, 1.7f), -1.0, 1.0), clamp(random(-1.7f, 1.7f), -1.0, 1.0), averageHeightMultiplier);
-  sunPos.Normalize();
-  if (random(0, 1) > 0.5f && sunPos.coords[1] > 0.25f) sunPos.coords[1] = -sunPos.coords[1]; // sun more often on (default) camera side (coming from front == clearer lighting on players)
-  sunNode->GetObject("sun")->SetPosition(sunPos * 10000.0f);
-
   float defaultRadius = 1000000.0f;
   float sunRadius = defaultRadius;
   static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetRadius(sunRadius);
 
-  Vector3 sunColorNoon(0.9, 0.8, 1.0); sunColorNoon *= 1.4f;
-  Vector3 sunColorDusk(1.4, 0.9, 0.7); sunColorDusk *= 1.2f;
-
-  float noonBias = pow(NormalizedClamp(sunPos.coords[2], 0.5f, 1.0f), 1.2f);
-  Vector3 sunColor = sunColorNoon * noonBias + sunColorDusk * (1.0f - noonBias);
-
-  Vector3 randomAddition(random(-0.1, 0.1), random(-0.1, 0.1), random(-0.1, 0.1));
-  randomAddition *= 1.2f;
-  sunColor += randomAddition;
-
-  if (Verbose()) printf("sunlight noonbias: %f, random addition: ", noonBias);
-  if (Verbose()) randomAddition.Print();
-
-  static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(sunColor * brightness);
-  if (getenv("CREADORES_SCRIPT")) { // guiones de prueba: siempre el mismo sol, para comparar tomas
-    sunNode->GetObject("sun")->SetPosition(Vector3(-0.6f, -0.45f, 1.0f).GetNormalized() * 10000.0f);
-    static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(sunColorNoon * 0.75f + sunColorDusk * 0.25f);
-  }
+  // a qué hora se juega: la que se eligió en las opciones; en automático, una cualquiera. En Ser Leyenda, la que es en la ciudad
+  static const float HORAS[5] = { 0, 10, 15, 17.3f, 21 }, SORTEO[6] = { 11, 14.5f, 16, 17.3f, 18.2f, 21 };
+  const int elegida = std::max(0, std::min(4, GetConfiguration()->GetInt("match_hour", 0)));
+  horaInicio = Legend::MatchPending() ? std::fmod(Ciudad::Ver().minuto / 60, 24.0f) : elegida ? HORAS[elegida] : SORTEO[rand() % 6];
+  if (getenv("CREADORES_SCRIPT")) horaInicio = getenv("CREADORES_HORA") ? (float)atof(getenv("CREADORES_HORA")) : 14.5f; // guiones de prueba: siempre la misma luz
+  if (!Cinematic::Enabled()) Luz(horaInicio);
   if (Cinematic::Enabled()) { // partido de noche: la luz viene de arriba y es blanca fría, como la de los focos
     sunNode->GetObject("sun")->SetPosition(Vector3(0.25f, -0.45f, 1.0f).GetNormalized() * 10000.0f);
     static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(Vector3(0.9f, 0.97f, 1.12f) * 0.85f);
   }
+}
+
+void Match::Luz(float hora) {
+  horaPuesta = hora;
+  const LuzDelDia luz(hora);
+  // el sol queda del lado de la cámara, para que los jugadores no se vean a contraluz; al atardecer se corre para adelante. Nunca
+  // tan bajo que las tribunas tapen toda la cancha. De noche alumbran las torres, desde arriba
+  Vector3 sol(luz.sol.coords[0], -luz.sol.coords[1] + 0.35f * luz.tarde, std::max(0.38f, luz.sol.coords[2]));
+  sol.Normalize();
+  const bool noche = luz.noche > 0.5f; // el cambio se hace con el sol casi apagado: las sombras no cruzan la cancha
+  sunNode->GetObject("sun")->SetPosition((noche ? Vector3(0.25f, -0.45f, 1.0f).GetNormalized() : sol) * 10000.0f);
+  const float torre = noche ? (luz.noche - 0.5f) * 2 : 0, dia = noche ? 0 : 1 - luz.noche * 2;
+  const Vector3 pleno = luz.dia > 0.01f ? luz.color / luz.dia : Vector3(0);
+  static_pointer_cast<Light>(sunNode->GetObject("sun"))->SetColor(pleno * (dia * (1 + 0.35f * luz.tarde)) + Vector3(0.98f, 1.03f, 1.15f) * torre + Vector3(0.10f, 0.12f, 0.18f));
+
+  luz.Cielo();
+  for (int i = 0; i < 3; i++) cinemaFX.sol[i] = sol.coords[i];
+  cinemaFX.densidad *= 0.6f; // la cancha se mira de más lejos que la calle
+  if (noche) cinemaFX.densidad = 0;
+  cinemaFX.ambiente = 1 - luz.noche * 0.55f; // las tribunas quedan más oscuras que la cancha
+
+  LucesFX l;
+  const float prendidas = clamp((luz.noche + luz.tarde * 0.5f - 0.3f) * 2, 0.0f, 1.0f); // las torres se prenden al atardecer
+  if (prendidas > 0 && !torres.empty()) {
+    const size_t haces = std::min(torres.size(), (size_t)8), lamparas = std::min(torres.size(), (size_t)60);
+    for (size_t i = 0; i < haces; i++) {
+      const Vector3 &t = torres[i * torres.size() / haces];
+      const Vector3 al = Vector3(t.coords[0] * 0.25f, t.coords[1] * 0.1f, 0) - t;
+      l.Foco(t, al.GetLength() * 0.95f, al.GetNormalized(), 0.86f, Vector3(0.80f, 0.90f, 1.08f) * prendidas, 0.10f);
+    }
+    for (size_t i = 0; i < lamparas; i++) l.Brillo(torres[i * torres.size() / lamparas], 2.2f, Vector3(1.0f, 1.05f, 1.15f) * (2.2f * prendidas));
+  }
+  lucesFX = l;
 }
 
 void Match::RandomizeAdboards(boost::intrusive_ptr<Node> stadiumNode) {
@@ -1741,8 +1768,9 @@ void Match::Put() {
 
   if (GetIterations() < 2) return; // no processes done yet (todo: this is not the correct way to measure that :p)
 
-  // fun!
-  //sunNode->SetPosition(Vector3(sin(buf_actualTime_ms * 0.001) * 3000, cos(buf_actualTime_ms * 0.001) * 3000, 1000.0));
+  // el día avanza con el partido: los 90 minutos son dos horas. De a un minuto, que no se nota
+  const float hora = horaInicio + fetchedbuf_matchTime_ms / 2700000.0f;
+  if (!Cinematic::Enabled() && std::fabs(hora - horaPuesta) > 1 / 60.0f) Luz(hora);
 
 /*
   unsigned long time_ms = EnvironmentManager::GetInstance().GetTime_ms();

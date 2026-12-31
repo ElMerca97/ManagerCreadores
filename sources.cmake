@@ -535,6 +535,7 @@ set(MENU_HEADERS
    src/ciudad/terreno.hpp
    src/ciudad/cuerpo.hpp
    src/ciudad/transito.hpp
+   src/ciudad/sonido.hpp
    src/menu/ingame/phasemenu.hpp
    src/menu/ingame/replaymenu.hpp
    src/menu/ingame/tacticsdebug.hpp
@@ -560,6 +561,7 @@ set(MENU_SOURCES
    src/ciudad/terreno.cpp
    src/ciudad/cuerpo.cpp
    src/ciudad/transito.cpp
+   src/ciudad/sonido.cpp
    src/menu/league/league_system.cpp
    src/menu/league/league_team.cpp
    src/menu/league/league_management.cpp
